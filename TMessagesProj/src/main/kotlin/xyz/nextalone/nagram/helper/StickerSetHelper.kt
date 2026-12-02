@@ -5,7 +5,6 @@ import org.telegram.messenger.AndroidUtilities
 import org.telegram.messenger.MediaDataController
 import org.telegram.messenger.MessageObject
 import org.telegram.messenger.NotificationCenter
-import org.telegram.messenger.UserConfig
 import org.telegram.tgnet.ConnectionsManager
 import org.telegram.tgnet.TLObject
 import org.telegram.tgnet.TLRPC.TL_error
@@ -48,7 +47,7 @@ object StickerSetHelper {
             AndroidUtilities.runOnUIThread {
                 if (response is TL_messages_stickerSet) {
                     MediaDataController.getInstance(currentAccount).toggleStickerSet(null, response, 2, null, false, false)
-                    AndroidUtilities.runOnUIThread({ NotificationCenter.getInstance(UserConfig.selectedAccount).postNotificationNameOnUIThread(NotificationCenter.customStickerCreated, false, response) }, 250)
+                    AndroidUtilities.runOnUIThread({ NotificationCenter.getInstance(currentAccount).postNotificationNameOnUIThread(NotificationCenter.customStickerCreated, false, response) }, 250)
                 }
                 if (error != null) {
                     BulletinFactory.showError(error)
