@@ -14,8 +14,10 @@ import org.telegram.ui.ActionBar.BaseFragment;
 import java.util.ArrayList;
 import java.util.Map;
 
+import top.nkbe.niagram.filters.RegexFiltersSettingActivity;
 import top.nkbe.niagram.settings.BaseNekoSettingsActivity;
 import top.nkbe.niagram.settings.BaseNekoXSettingsActivity;
+import top.nkbe.niagram.settings.GhostModeActivity;
 import top.nkbe.niagram.settings.NekoAboutActivity;
 import top.nkbe.niagram.settings.NekoChatSettingsActivity;
 import top.nkbe.niagram.settings.NekoEmojiSettingsActivity;
@@ -31,7 +33,9 @@ public class SettingsHelper {
 
     public static void processDeepLink(Activity activity, Uri uri, Callback callback, Runnable unknown) {
         if (uri == null) {
-            unknown.run();
+            if (unknown != null) {
+                unknown.run();
+            }
             return;
         }
         var segments = uri.getPathSegments();
@@ -64,6 +68,14 @@ public class SettingsHelper {
                 case "spymode":
                     fragment = nekox_fragment = new SpyModeActivity();
                     break;
+                case "ghost":
+                case "ghostmode":
+                    fragment = neko_fragment = new GhostModeActivity();
+                    break;
+                case "filters":
+                case "regex":
+                    fragment = neko_fragment = new RegexFiltersSettingActivity();
+                    break;
                 case "emoji":
                     fragment = neko_fragment = new NekoEmojiSettingsActivity();
                     break;
@@ -84,7 +96,9 @@ public class SettingsHelper {
                     sendLogs(activity, false);
                     return;
                 default:
-                    unknown.run();
+                    if (unknown != null) {
+                        unknown.run();
+                    }
                     return;
             }
         }
@@ -128,7 +142,7 @@ public class SettingsHelper {
         fragments.add(new NekoTranslatorSettingsActivity());
 
         String n_title = getString(R.string.NekoSettings);
-        for (BaseNekoXSettingsActivity fragment: fragments) {
+        for (BaseNekoXSettingsActivity fragment : fragments) {
             int uid = fragment.getBaseGuid();
             int drawable = fragment.getDrawable();
             String f_title = fragment.getTitle();
@@ -152,6 +166,52 @@ public class SettingsHelper {
                 );
                 items.add(result);
             }
+        }
+
+        ArrayList<BaseNekoSettingsActivity> legacyFragments = new ArrayList<>();
+        legacyFragments.add(new GhostModeActivity());
+        if (!PasscodeHelper.isSettingsHidden()) {
+            legacyFragments.add(new NekoPasscodeSettingsActivity());
+        }
+        legacyFragments.add(new NekoEmojiSettingsActivity());
+        legacyFragments.add(new RegexFiltersSettingActivity());
+
+        for (BaseNekoSettingsActivity fragment : legacyFragments) {
+            fragment.ensureSearchRowsPrepared();
+            int uid = fragment.getBaseGuid();
+            int drawable = fragment.getDrawable();
+            String f_title = fragment.getTitle();
+            for (Map.Entry<Integer, String> entry : fragment.getRowMapReverse().entrySet()) {
+                Integer i = entry.getKey();
+                String key = entry.getValue();
+                if (key == null || key.equals(String.valueOf(i))) {
+                    continue;
+                }
+                int guid = uid + i;
+                String title = getString(key);
+                if (title == null || title.isEmpty()) {
+                    continue;
+                }
+                Runnable open = () -> {
+                    callback.presentFragment(fragment);
+                    AndroidUtilities.runOnUIThread(() -> fragment.scrollToRow(key, null));
+                };
+                items.add(new SettingsSearchResult(
+                        guid, title, n_title, f_title, drawable, open
+                ));
+            }
+        }
+
+        String fontTitle = getString(R.string.FontSettings);
+        if (!TextUtils.isEmpty(fontTitle)) {
+            items.add(new SettingsSearchResult(
+                    19000,
+                    fontTitle,
+                    n_title,
+                    fontTitle,
+                    R.drawable.msg_theme,
+                    () -> callback.presentFragment(new NekoFontSettingsActivity())
+            ));
         }
         return items;
     }

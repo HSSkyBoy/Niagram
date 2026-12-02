@@ -201,34 +201,44 @@ public class NekoPasscodeSettingsActivity extends BaseNekoSettingsActivity {
     }
 
     @Override
-    protected void updateRows() {
+    public int getBaseGuid() {
+        return 16000;
+    }
+
+    @Override
+    public int getDrawable() {
+        return R.drawable.msg_secret;
+    }
+
+    @Override
+    public void updateRows() {
         super.updateRows();
 
-        showInSettingsRow = rowCount++;
-        showInSettings2Row = rowCount++;
+        showInSettingsRow = addRow("PasscodeShowInSettings");
+        showInSettings2Row = addRow();
 
-        accountsStartRow = rowCount++;
+        accountsStartRow = addRow();
         rowCount += accounts.size();
-        accountsEndRow = rowCount++;
+        accountsEndRow = addRow();
 
-        setPanicCodeRow = rowCount++;
+        setPanicCodeRow = addRow("PasscodePanicCodeSet");
         if (!PasscodeHelper.hasPanicCode()) {
             removePanicCodeRow = -1;
         } else {
-            removePanicCodeRow = rowCount++;
+            removePanicCodeRow = addRow("PasscodePanicCodeRemove");
         }
-        panicCode2Row = rowCount++;
+        panicCode2Row = addRow();
 
         if (BuildConfig.DEBUG) {
-            clearPasscodesRow = rowCount++;
-            clearPasscodes2Row = rowCount++;
+            clearPasscodesRow = addRow();
+            clearPasscodes2Row = addRow();
         } else {
             clearPasscodesRow = -1;
             clearPasscodes2Row = -1;
         }
 
-        showNotificationContentWhenLockedRow = rowCount++;
-        showNotificationContentWhenLocked2Row = rowCount++;
+        showNotificationContentWhenLockedRow = addRow("PasscodeShowMessagePreviewWhenLocked");
+        showNotificationContentWhenLocked2Row = addRow();
     }
 
     private class ListAdapter extends BaseListAdapter {

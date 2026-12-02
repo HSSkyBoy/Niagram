@@ -271,6 +271,10 @@ public abstract class BaseNekoSettingsActivity extends BaseFragment {
         }
     }
 
+    public void ensureSearchRowsPrepared() {
+        updateRows();
+    }
+
     protected void updateRows() {
         rowCount = 0;
         rowMap.clear();

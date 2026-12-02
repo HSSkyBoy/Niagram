@@ -194,13 +194,23 @@ public class NekoEmojiSettingsActivity extends BaseNekoSettingsActivity implemen
     }
 
     @Override
-    protected void updateRows() {
+    public int getBaseGuid() {
+        return 17000;
+    }
+
+    @Override
+    public int getDrawable() {
+        return R.drawable.msg_emoji_smiles;
+    }
+
+    @Override
+    public void updateRows() {
         super.updateRows();
 
         updatePacks();
 
         generalRow = addRow();
-        useSystemEmojiRow = addRow("useSystemEmoji");
+        useSystemEmojiRow = addRow("EmojiUseDefault", "useSystemEmoji");
         general2Row = addRow();
 
         useCustomEmojiRow = addRow();

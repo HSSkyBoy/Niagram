@@ -64,7 +64,22 @@ public class RegexFiltersSettingActivity extends BaseNekoSettingsActivity {
     }
 
     @Override
-    protected void updateRows() {
+    public int getBaseGuid() {
+        return 18000;
+    }
+
+    @Override
+    public int getDrawable() {
+        return R.drawable.spy_mode_solar;
+    }
+
+    @Override
+    protected String getKey() {
+        return "filters";
+    }
+
+    @Override
+    public void updateRows() {
         super.updateRows();
 
         filtersOptionHeaderRow = -1;
@@ -81,19 +96,19 @@ public class RegexFiltersSettingActivity extends BaseNekoSettingsActivity {
         chatFiltersEndRow = -1;
         addChatFilterBtnRow = -1;
 
-        filtersOptionHeaderRow = rowCount++;
-        regexFiltersEnableInChatsRow = rowCount++;
-        ignoreBlockedRow = rowCount++;
-        hideForwardedFromBlockedRow = rowCount++;
-        filtersOptionDividerRow = rowCount++;
+        filtersOptionHeaderRow = addRow();
+        regexFiltersEnableInChatsRow = addRow("RegexFiltersEnableInChats");
+        ignoreBlockedRow = addRow("IgnoreBlocked");
+        hideForwardedFromBlockedRow = addRow("HideForwardedFromBlocked");
+        filtersOptionDividerRow = addRow();
 
-        filtersHeaderRow = rowCount++;
-        sharedFiltersPageRow = rowCount++;
-        userFiltersPageRow = rowCount++;
-        dividerRow = rowCount++;
+        filtersHeaderRow = addRow();
+        sharedFiltersPageRow = addRow("RegexFiltersSharedHeader");
+        userFiltersPageRow = addRow("ShadowBan");
+        dividerRow = addRow();
         // Chat-specific filters section
-        chatFiltersHeaderRow = rowCount++;
-        addChatFilterBtnRow = rowCount++;
+        chatFiltersHeaderRow = addRow();
+        addChatFilterBtnRow = addRow("RegexFiltersAdd");
         var chatEntries = checkChatFilters(AyuFilter.getChatFilterEntries());
         chatFiltersStartRow = rowCount;
         rowCount += chatEntries.size();

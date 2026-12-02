@@ -76,7 +76,7 @@ public class SpyModeActivity extends BaseNekoXSettingsActivity {
 
     @Override
     public int getBaseGuid() {
-        return 13000;
+        return 14000;
     }
 
     @Override

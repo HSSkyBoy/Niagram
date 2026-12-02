@@ -49,17 +49,32 @@ public class GhostModeActivity extends BaseNekoSettingsActivity {
     private boolean ghostModeMenuExpanded;
 
     @Override
-    protected void updateRows() {
+    public int getBaseGuid() {
+        return 15000;
+    }
+
+    @Override
+    public int getDrawable() {
+        return R.drawable.ayu_ghost;
+    }
+
+    @Override
+    protected String getKey() {
+        return "ghost";
+    }
+
+    @Override
+    public void updateRows() {
         super.updateRows();
 
         ghostEssentialsHeaderRow = addRow();
-        ghostModeToggleRow = addRow();
+        ghostModeToggleRow = addRow("GhostMode");
         if (ghostModeMenuExpanded) {
-            sendReadMessagePacketsRow = addRow();
-            sendReadStoriesPacketsRow = addRow();
-            sendOnlinePacketsRow = addRow();
-            sendUploadProgressRow = addRow();
-            sendOfflinePacketAfterOnlineRow = addRow();
+            sendReadMessagePacketsRow = addRow("DontSendReadMessagePackets");
+            sendReadStoriesPacketsRow = addRow("DontReadStoriesPackets");
+            sendOnlinePacketsRow = addRow("DontSendOnlinePackets");
+            sendUploadProgressRow = addRow("DontSendUploadProgress");
+            sendOfflinePacketAfterOnlineRow = addRow("SendOfflinePacketAfterOnline");
             ghostModeNoticeRow = addRow();
         } else {
             sendReadMessagePacketsRow = -1;
@@ -69,12 +84,12 @@ public class GhostModeActivity extends BaseNekoSettingsActivity {
             sendOfflinePacketAfterOnlineRow = -1;
             ghostModeNoticeRow = -1;
         }
-        markReadAfterSendRow = addRow();
+        markReadAfterSendRow = addRow("MarkReadAfterSend");
         markReadAfterSendNoticeRow = addRow();
-        sendWithoutSoundRow = addRow();
+        sendWithoutSoundRow = addRow("SilentMessageByDefault");
         sendWithoutSoundNoticeRow = addRow();
-        showGhostInDrawerRow = addRow();
-        showGhostModeStatusRow = addRow();
+        showGhostInDrawerRow = addRow("GhostModeInDrawer");
+        showGhostModeStatusRow = addRow("GhostModeStatusIndicator");
     }
 
     @Override
