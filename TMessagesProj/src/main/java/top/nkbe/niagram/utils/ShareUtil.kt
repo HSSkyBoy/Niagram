@@ -1,5 +1,6 @@
 package top.nkbe.niagram.utils
 
+import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import androidx.core.content.FileProvider
@@ -27,6 +28,9 @@ object ShareUtil {
 
         i.putExtra(Intent.EXTRA_STREAM, uri)
         i.setClass(ctx, LaunchActivity::class.java)
+        if (ctx !is Activity) {
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
 
         ctx.startActivity(i)
 
