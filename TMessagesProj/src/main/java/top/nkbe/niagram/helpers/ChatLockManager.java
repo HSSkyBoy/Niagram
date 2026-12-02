@@ -122,7 +122,7 @@ public class ChatLockManager {
             fragmentActivity = LaunchActivity.instance;
         }
 
-        if (fragmentActivity == null) {
+        if (fragmentActivity == null || fragmentActivity.isFinishing() || fragmentActivity.isDestroyed()) {
             if (callback != null) {
                 callback.run(false);
             }
@@ -130,56 +130,67 @@ public class ChatLockManager {
         }
 
         final FragmentActivity finalActivity = fragmentActivity;
-        try {
-            BiometricPrompt.PromptInfo.Builder promptInfoBuilder = new BiometricPrompt.PromptInfo.Builder()
-                    .setTitle(LocaleController.getString(R.string.ChatLocked))
-                    .setSubtitle(LocaleController.getString(R.string.ChatLockedDescription));
-
-            int authenticators;
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                authenticators = BiometricManager.Authenticators.BIOMETRIC_STRONG | BiometricManager.Authenticators.DEVICE_CREDENTIAL;
-            } else {
-                authenticators = BiometricManager.Authenticators.BIOMETRIC_WEAK | BiometricManager.Authenticators.DEVICE_CREDENTIAL;
+        org.telegram.messenger.AndroidUtilities.runOnUIThread(() -> {
+            if (finalActivity.isFinishing() || finalActivity.isDestroyed()) {
+                if (callback != null) {
+                    callback.run(false);
+                }
+                return;
             }
-
             try {
-                promptInfoBuilder.setAllowedAuthenticators(authenticators);
+                int authenticators;
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    authenticators = BiometricManager.Authenticators.BIOMETRIC_STRONG | BiometricManager.Authenticators.DEVICE_CREDENTIAL;
+                } else {
+                    authenticators = BiometricManager.Authenticators.BIOMETRIC_WEAK | BiometricManager.Authenticators.DEVICE_CREDENTIAL;
+                }
+
+                BiometricPrompt.PromptInfo promptInfo;
+                try {
+                    promptInfo = new BiometricPrompt.PromptInfo.Builder()
+                            .setTitle(LocaleController.getString(R.string.ChatLocked))
+                            .setSubtitle(LocaleController.getString(R.string.ChatLockedDescription))
+                            .setAllowedAuthenticators(authenticators)
+                            .build();
+                } catch (Exception e) {
+                    promptInfo = new BiometricPrompt.PromptInfo.Builder()
+                            .setTitle(LocaleController.getString(R.string.ChatLocked))
+                            .setSubtitle(LocaleController.getString(R.string.ChatLockedDescription))
+                            .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
+                            .setNegativeButtonText(LocaleController.getString(R.string.Cancel))
+                            .build();
+                }
+
+                BiometricPrompt biometricPrompt = new BiometricPrompt(finalActivity, ContextCompat.getMainExecutor(finalActivity), new BiometricPrompt.AuthenticationCallback() {
+                    @Override
+                    public void onAuthenticationSucceeded(@NonNull BiometricPrompt.AuthenticationResult result) {
+                        unlockedDialogs.add(dialogId);
+                        if (callback != null) {
+                            callback.run(true);
+                        }
+                    }
+
+                    @Override
+                    public void onAuthenticationError(int errorCode, @NonNull CharSequence errString) {
+                        FileLog.d("ChatLockManager onAuthenticationError: " + errorCode + " / " + errString);
+                        if (callback != null) {
+                            callback.run(false);
+                        }
+                    }
+
+                    @Override
+                    public void onAuthenticationFailed() {
+                        FileLog.d("ChatLockManager onAuthenticationFailed");
+                    }
+                });
+
+                biometricPrompt.authenticate(promptInfo);
             } catch (Exception e) {
-                promptInfoBuilder.setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG);
-                promptInfoBuilder.setNegativeButtonText(LocaleController.getString(R.string.Cancel));
+                FileLog.e(e);
+                if (callback != null) {
+                    callback.run(false);
+                }
             }
-
-            BiometricPrompt.PromptInfo promptInfo = promptInfoBuilder.build();
-
-            BiometricPrompt biometricPrompt = new BiometricPrompt(finalActivity, ContextCompat.getMainExecutor(finalActivity), new BiometricPrompt.AuthenticationCallback() {
-                @Override
-                public void onAuthenticationSucceeded(@NonNull BiometricPrompt.AuthenticationResult result) {
-                    unlockedDialogs.add(dialogId);
-                    if (callback != null) {
-                        callback.run(true);
-                    }
-                }
-
-                @Override
-                public void onAuthenticationError(int errorCode, @NonNull CharSequence errString) {
-                    FileLog.d("ChatLockManager onAuthenticationError: " + errorCode + " / " + errString);
-                    if (callback != null) {
-                        callback.run(false);
-                    }
-                }
-
-                @Override
-                public void onAuthenticationFailed() {
-                    FileLog.d("ChatLockManager onAuthenticationFailed");
-                }
-            });
-
-            biometricPrompt.authenticate(promptInfo);
-        } catch (Exception e) {
-            FileLog.e(e);
-            if (callback != null) {
-                callback.run(false);
-            }
-        }
+        });
     }
 }
