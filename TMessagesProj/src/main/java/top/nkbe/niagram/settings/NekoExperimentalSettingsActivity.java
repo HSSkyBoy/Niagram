@@ -195,6 +195,7 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
                     }
                 }
                 tooltip.showWithAction(0, UndoView.ACTION_NEED_RESTART, null, null);
+                addRowsToMap(cellGroup);
             } else if (key.equals(NyaConfig.INSTANCE.getSpringAnimationCrossfade().getKey())) {
                 tooltip.showWithAction(0, UndoView.ACTION_NEED_RESTART, null, null);
             } else if (key.equals(NyaConfig.INSTANCE.getPerformanceClass().getKey())) {
@@ -233,21 +234,41 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
     }
 
     @Override
+    public void onFragmentDestroy() {
+        if (animatorSet != null) {
+            animatorSet.cancel();
+            animatorSet = null;
+        }
+        super.onFragmentDestroy();
+    }
+
+    @Override
     protected void onCustomCellClick(View view, int position, float x, float y) {
         if (position == cellGroup.rows.indexOf(disableFilteringRow)) {
+            if (getParentActivity() == null) {
+                return;
+            }
             sensitiveEnabled = !sensitiveEnabled;
             TL_account.setContentSettings req = new TL_account.setContentSettings();
             req.sensitive_enabled = sensitiveEnabled;
             AlertDialog progressDialog = new AlertDialog(getParentActivity(), 3);
             progressDialog.show();
             getConnectionsManager().sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
-                progressDialog.dismiss();
+                try {
+                    if (progressDialog.isShowing()) {
+                        progressDialog.dismiss();
+                    }
+                } catch (Exception ignore) {
+                }
+                if (getParentActivity() == null) {
+                    return;
+                }
                 if (error == null) {
                     if (response instanceof TLRPC.TL_boolTrue && view instanceof TextCheckCell) {
                         ((TextCheckCell) view).setChecked(sensitiveEnabled);
                     }
                 } else {
-                    AndroidUtilities.runOnUIThread(() -> AlertsCreator.processError(currentAccount, error, this, req));
+                    AlertsCreator.processError(currentAccount, error, this, req);
                 }
             }));
         } else if (position == cellGroup.rows.indexOf(customAudioBitrateRow)) {
@@ -305,15 +326,23 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
     private void checkSensitive() {
         TL_account.getContentSettings req = new TL_account.getContentSettings();
         getConnectionsManager().sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
-            if (error == null) {
-                TL_account.contentSettings settings = (TL_account.contentSettings) response;
+            if (getParentActivity() == null) {
+                return;
+            }
+            if (error == null && response instanceof TL_account.contentSettings settings) {
                 sensitiveEnabled = settings.sensitive_enabled;
                 sensitiveCanChange = settings.sensitive_can_change;
+                if (listView == null) {
+                    return;
+                }
                 int count = listView.getChildCount();
                 ArrayList<Animator> animators = new ArrayList<>();
                 for (int a = 0; a < count; a++) {
                     View child = listView.getChildAt(a);
                     RecyclerListView.Holder holder = (RecyclerListView.Holder) listView.getChildViewHolder(child);
+                    if (holder == null) {
+                        continue;
+                    }
                     int position = holder.getAdapterPosition();
                     if (position == cellGroup.rows.indexOf(disableFilteringRow)) {
                         TextCheckCell checkCell = (TextCheckCell) holder.itemView;
@@ -340,8 +369,8 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
                         }
                     }
                 }
-            } else {
-                AndroidUtilities.runOnUIThread(() -> AlertsCreator.processError(currentAccount, error, this, req));
+            } else if (error != null) {
+                AlertsCreator.processError(currentAccount, error, this, req);
             }
         }));
     }
@@ -394,5 +423,6 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
                 listAdapter.notifyItemRemoved(index);
             }
         }
+        addRowsToMap(cellGroup);
     }
 }
