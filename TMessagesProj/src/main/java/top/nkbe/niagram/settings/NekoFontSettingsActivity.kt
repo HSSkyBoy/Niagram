@@ -26,6 +26,7 @@ import org.telegram.messenger.SharedConfig
 import org.telegram.ui.ActionBar.ActionBar
 import org.telegram.ui.ActionBar.AlertDialog
 import org.telegram.ui.ActionBar.BaseFragment
+import org.telegram.ui.ActionBar.EdgeToEdgeSupportMode
 import org.telegram.ui.ActionBar.Theme
 import org.telegram.ui.Cells.HeaderCell
 import org.telegram.ui.Cells.ShadowSectionCell
@@ -78,7 +79,10 @@ class NekoFontSettingsActivity : BaseFragment() {
         return ColorUtils.calculateLuminance(getThemedColor(Theme.key_windowBackgroundWhite)) > 0.7
     }
 
+    @Deprecated("Deprecated in BaseFragment")
     override fun isSupportEdgeToEdge(): Boolean = true
+
+    override fun getEdgeToEdgeSupportMode(): EdgeToEdgeSupportMode = EdgeToEdgeSupportMode.VERTICAL
 
     override fun onInsets(left: Int, top: Int, right: Int, bottom: Int) {
         listView?.setPadding(0, 0, 0, bottom)

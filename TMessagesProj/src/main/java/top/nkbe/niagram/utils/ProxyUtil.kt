@@ -53,6 +53,7 @@ import java.io.File
 object ProxyUtil {
 
     private var networkCallbackRegistered = false
+    private var proxyObserversGroup: NotificationCenter.ObserversGroup? = null
     @Volatile
     private var isInternalProxyChange = false
 
@@ -119,7 +120,7 @@ object ProxyUtil {
         if (networkCallbackRegistered) return
         networkCallbackRegistered = true
 
-        NotificationCenter.getGlobalInstance().addObserver({ id, _, _ ->
+        proxyObserversGroup = NotificationCenter.getGlobalInstance().createObserversGroup { id, _, _ ->
             if (id == NotificationCenter.proxySettingsChanged) {
                 if (isInternalProxyChange) {
                     isInternalProxyChange = false
@@ -129,7 +130,7 @@ object ProxyUtil {
                     }
                 }
             }
-        }, NotificationCenter.proxySettingsChanged)
+        }.add(NotificationCenter.proxySettingsChanged)
 
         val connectivityManager = ApplicationLoader.applicationContext
             .getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return
