@@ -30,9 +30,11 @@ import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.LaunchActivity;
 
 import java.io.File;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.function.Function;
 
@@ -184,10 +186,13 @@ public final class SettingsBackupHelper {
         };
 
         for (Map.Entry<String, JsonElement> element : configJson.entrySet()) {
+            if (element.getValue() == null || !element.getValue().isJsonObject()) {
+                continue;
+            }
             String spName = element.getKey();
             SharedPreferences preferences = ApplicationLoader.applicationContext.getSharedPreferences(spName, Activity.MODE_PRIVATE);
             SharedPreferences.Editor editor = preferences.edit();
-            for (Map.Entry<String, JsonElement> config : ((JsonObject) element.getValue()).entrySet()) {
+            for (Map.Entry<String, JsonElement> config : element.getValue().getAsJsonObject().entrySet()) {
                 String key = config.getKey();
                 if ("nkmrcfg".equals(spName) && isDeviceSpecificPushKey(key)) {
                     continue;
@@ -307,7 +312,8 @@ public final class SettingsBackupHelper {
         builder.setPositiveButton(getString(R.string.ExportTheme), (dialog, which) -> {
             boolean includeApiKeys = checkBoxCell.isChecked();
             try {
-                File cacheFile = new File(AndroidUtilities.getCacheDir(), new Date() + ".nekox-settings.json");
+                String timestamp = new SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.US).format(new Date());
+                File cacheFile = new File(AndroidUtilities.getCacheDir(), "niagram-settings-" + timestamp + ".nekox-settings.json");
                 FileUtil.writeUtf8String(SettingsBackupHelper.backupSettingsJson(false, 4, includeApiKeys), cacheFile);
                 ShareUtil.shareFile(context, cacheFile);
             } catch (Exception e) {
