@@ -256,10 +256,10 @@ public class AndroidUtil {
         if (!NyaConfig.disableVibration.Bool()) {
             try {
                 Optional.ofNullable(LaunchActivity.getSafeLastFragment())
-                        .ifPresent(fragment ->
-                                fragment.getFragmentView()
-                                        .performHapticFeedback(HapticFeedbackConstants.LONG_PRESS,
-                                                HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING)
+                        .map(fragment -> fragment.getFragmentView())
+                        .ifPresent(view ->
+                                view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS,
+                                        HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING)
                         );
             } catch (Exception ignored) {
             }
