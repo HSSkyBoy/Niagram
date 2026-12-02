@@ -3137,6 +3137,8 @@ public class ChatActivityEnterView extends FrameLayout implements
                         drawIosBubbleSquare(canvas, expandStickersBubbleDrawable, child);
                     } else if (child == cancelBotButton) {
                         drawIosBubbleSquare(canvas, cancelBotBubbleDrawable, child);
+                    } else if (child == slowModeButton && !slowModeButton.isPremiumMode) {
+                        drawIosBubble(canvas, slowModeBubbleDrawable, child);
                     }
                 }
                 return super.drawChild(canvas, child, drawingTime);
@@ -5074,6 +5076,7 @@ public class ChatActivityEnterView extends FrameLayout implements
     private BlurredBackgroundDrawable emojiBubbleDrawable;
     private BlurredBackgroundDrawable expandStickersBubbleDrawable;
     private BlurredBackgroundDrawable cancelBotBubbleDrawable;
+    private BlurredBackgroundDrawable slowModeBubbleDrawable;
     private BlurredBackgroundDrawable aiBubbleDrawable;
     private BlurredBackgroundDrawable richBubbleDrawable;
     private BlurredBackgroundDrawable recordDeleteBubbleDrawable;
@@ -5134,6 +5137,8 @@ public class ChatActivityEnterView extends FrameLayout implements
         expandStickersBubbleDrawable.setRadius(dp(IOS_BUBBLE_RADIUS_DP));
         cancelBotBubbleDrawable = factory.create(sendButtonContainer, colorProvider);
         cancelBotBubbleDrawable.setRadius(dp(IOS_BUBBLE_RADIUS_DP));
+        slowModeBubbleDrawable = factory.create(sendButtonContainer, colorProvider);
+        slowModeBubbleDrawable.setRadius(dp(IOS_BUBBLE_RADIUS_DP));
         aiBubbleDrawable = factory.create(textFieldContainer, colorProvider);
         aiBubbleDrawable.setRadius(dp(IOS_BUBBLE_RADIUS_DP));
         richBubbleDrawable = factory.create(textFieldContainer, colorProvider);
@@ -7582,6 +7587,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         }
         if (slowModeButton != null) {
             slowModeButton.setPremiumMode(ChatObject.isPossibleRemoveChatRestrictionsByBoosts(chatInfo));
+            updateSlowModeButtonStyle();
         }
         if (ChatObject.isIgnoredChatRestrictionsForBoosters(chatInfo)) {
             return;
@@ -8810,7 +8816,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                         attachButtonAnimator = null;
                     }
 
-                    if (attachLayout != null) {
+                    if (attachLayout != null && !isIosButtonPlacement()) {
                         if (!NyaConfig.useChatAttachMediaMenu.Bool() || isStories) {
                             runningAnimation2 = new AnimatorSet();
                             ArrayList<Animator> animators = new ArrayList<>();
@@ -8956,7 +8962,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                         expandStickersButton.setAlpha(0.0f);
                         expandStickersButton.setVisibility(GONE);
                     }
-                    if (attachLayout != null) {
+                    if (attachLayout != null && !isIosButtonPlacement()) {
                         attachLayout.setVisibility(GONE);
                         if (delegate != null && getVisibility() == VISIBLE) {
                             delegate.onAttachButtonHidden();
@@ -9663,9 +9669,29 @@ public class ChatActivityEnterView extends FrameLayout implements
         }
     }
 
+    private void updateSlowModeButtonStyle() {
+        if (slowModeButton == null) {
+            return;
+        }
+        boolean iosCapsule = isIosInputAppearance() && !slowModeButton.isPremiumMode;
+        slowModeButton.setGravity(iosCapsule ? Gravity.CENTER : (Gravity.RIGHT | Gravity.CENTER_VERTICAL));
+        int horizontalPadding = iosCapsule ? 0 : dp(14);
+        slowModeButton.setPadding(horizontalPadding, 0, horizontalPadding, 0);
+    }
+
     private void setSlowModeButtonVisible(boolean visible) {
         slowModeButton.setVisibility(visible ? VISIBLE : GONE);
-        int padding = visible ? dp(slowModeButton.isPremiumMode ? 26 : 16) : 0;
+        updateSlowModeButtonStyle();
+        boolean iosMode = isIosButtonPlacement() || isIosInputAppearance();
+        if (messageEditTextContainer != null) {
+            MarginLayoutParams containerParams = (MarginLayoutParams) messageEditTextContainer.getLayoutParams();
+            int targetRightMargin = dp(visible && iosMode ? 74 : DEFAULT_HEIGHT);
+            if (containerParams != null && containerParams.rightMargin != targetRightMargin) {
+                containerParams.rightMargin = targetRightMargin;
+                messageEditTextContainer.setLayoutParams(containerParams);
+            }
+        }
+        int padding = (visible && !iosMode) ? dp(slowModeButton.isPremiumMode ? 26 : 16) : 0;
         if (messageEditText != null && messageEditText.getPaddingRight() != padding) {
             messageEditText.setPadding(0, dp(9), padding, dp(10));
         }
@@ -9695,6 +9721,9 @@ public class ChatActivityEnterView extends FrameLayout implements
             } else {
                 layoutParams.rightMargin = dp(2);
             }
+        }
+        if (isIosButtonPlacement() && emojiButton != null && emojiButton.getVisibility() == VISIBLE) {
+            layoutParams.rightMargin = Math.max(layoutParams.rightMargin, dp(fieldRightDp));
         }
         layoutParams.rightMargin = Math.max(layoutParams.rightMargin, Math.max(0, sendButton.width() - dp(DEFAULT_HEIGHT)));
         if (doneButton != null && doneButton.getVisibility() == VISIBLE) {
