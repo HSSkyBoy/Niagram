@@ -88,6 +88,7 @@ import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.VelocityTracker;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
 import android.view.accessibility.AccessibilityNodeInfo;
@@ -408,6 +409,11 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private SimpleTextView nameTextView;
     private String nameTextViewRightDrawableContentDescription = null;
     private String nameTextViewRightDrawable2ContentDescription = null;
+    private Runnable nameLongPressRunnable;
+    private boolean nameLongPressTracking;
+    private boolean nameLongPressTriggered;
+    private float nameLongPressDownX;
+    private float nameLongPressDownY;
     /** The status under the name, or the description of the photo while the avatar is expanded. */
     private AnimatedClickableSmallTextView onlineTextView;
     private RLottieImageView writeButton;
@@ -2516,6 +2522,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             AndroidUtilities.runOnUIThread(runnable);
         }
 
+        cancelNameLongPress();
         Bulletin.removeDelegate(this);
     }
 
@@ -3131,12 +3138,59 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             @Override
             public boolean dispatchTouchEvent(MotionEvent ev) {
                 if (pinchToZoomHelper.isInOverlayMode()) {
+                    cancelNameLongPress();
                     return pinchToZoomHelper.onTouchEvent(ev);
                 }
                 if (sharedMediaLayout != null && sharedMediaLayout.isInFastScroll() && sharedMediaLayout.isPinnedToTop()) {
+                    cancelNameLongPress();
                     return sharedMediaLayout.dispatchFastScrollEvent(ev);
                 }
                 if (sharedMediaLayout != null && sharedMediaLayout.checkPinchToZoom(ev)) {
+                    cancelNameLongPress();
+                    return true;
+                }
+                int action = ev.getActionMasked();
+                if (action == MotionEvent.ACTION_DOWN) {
+                    nameLongPressTriggered = false;
+                    cancelNameLongPress();
+                    if (ev.getPointerCount() == 1 && isTouchOnNameTextView(ev.getX(), ev.getY())) {
+                        nameLongPressTracking = true;
+                        nameLongPressDownX = ev.getX();
+                        nameLongPressDownY = ev.getY();
+                        nameLongPressRunnable = () -> {
+                            nameLongPressRunnable = null;
+                            if (!nameLongPressTracking || getParentActivity() == null) {
+                                nameLongPressTracking = false;
+                                return;
+                            }
+                            nameLongPressTracking = false;
+                            if (copyProfileName()) {
+                                nameLongPressTriggered = true;
+                                long now = SystemClock.uptimeMillis();
+                                MotionEvent cancelEvent = MotionEvent.obtain(now, now, MotionEvent.ACTION_CANCEL, nameLongPressDownX, nameLongPressDownY, 0);
+                                super.dispatchTouchEvent(cancelEvent);
+                                cancelEvent.recycle();
+                            }
+                        };
+                        AndroidUtilities.runOnUIThread(nameLongPressRunnable, ViewConfiguration.getLongPressTimeout());
+                    }
+                } else if (action == MotionEvent.ACTION_POINTER_DOWN) {
+                    cancelNameLongPress();
+                } else if (action == MotionEvent.ACTION_MOVE) {
+                    if (nameLongPressTracking) {
+                        float touchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
+                        if (Math.hypot(ev.getX() - nameLongPressDownX, ev.getY() - nameLongPressDownY) > touchSlop) {
+                            cancelNameLongPress();
+                        }
+                    }
+                } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                    cancelNameLongPress();
+                    if (nameLongPressTriggered) {
+                        nameLongPressTriggered = false;
+                        return true;
+                    }
+                }
+                if (nameLongPressTriggered) {
                     return true;
                 }
                 return super.dispatchTouchEvent(ev);
@@ -8307,6 +8361,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             }
         };
         simpleActionBar.setTitlesAlpha(0f);
+        simpleActionBar.setForceSkipTouches(true);
         if (!fragmentOpened && !hasMainTabs && playProfileAnimation != 0 && allowProfileAnimation && !disableProfileAnimation) {
             // opening from a chat the header comes in with the transition, over the chat's own until then
             simpleActionBar.setAlpha(0f);
@@ -10220,9 +10275,154 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         needLayout(false);
     }
 
+    private void cancelNameLongPress() {
+        nameLongPressTracking = false;
+        if (nameLongPressRunnable != null) {
+            AndroidUtilities.cancelRunOnUIThread(nameLongPressRunnable);
+            nameLongPressRunnable = null;
+        }
+    }
+
+    private String getProfileNameToCopy() {
+        if (nameTextView != null && !TextUtils.isEmpty(nameTextView.getText())) {
+            return nameTextView.getText().toString();
+        }
+        if (userId != 0) {
+            TLRPC.User user = getMessagesController().getUser(userId);
+            if (user != null) {
+                return UserObject.getUserName(user);
+            }
+        } else if (chatId != 0) {
+            if (isTopic) {
+                TLRPC.TL_forumTopic topic = getMessagesController().getTopicsController().findTopic(chatId, topicId);
+                if (topic != null && !TextUtils.isEmpty(topic.title)) {
+                    return topic.title;
+                }
+            }
+            TLRPC.Chat chat = getMessagesController().getChat(chatId);
+            if (chat != null && !TextUtils.isEmpty(chat.title)) {
+                return chat.title;
+            }
+        }
+        return null;
+    }
+
+    private boolean copyProfileName() {
+        String name = getProfileNameToCopy();
+        if (TextUtils.isEmpty(name)) {
+            return false;
+        }
+        if (AndroidUtilities.addToClipboard(name)) {
+            if (fragmentView != null && !NyaConfig.disableVibration.Bool()) {
+                fragmentView.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS, HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING);
+            }
+            BulletinFactory.of(this).createCopyBulletin(getString(R.string.TextCopied), resourcesProvider).show();
+            return true;
+        }
+        return false;
+    }
+
+    private boolean isTouchOnSimpleActionBarButton(float x, float y) {
+        if (simpleActionBar == null || simpleActionBar.getVisibility() != View.VISIBLE || simpleActionBar.getAlpha() <= 0.1f) {
+            return false;
+        }
+        float sx = x - simpleActionBar.getX();
+        float sy = y - simpleActionBar.getY();
+        if (sx < 0 || sx > simpleActionBar.getWidth() || sy < 0 || sy > simpleActionBar.getHeight()) {
+            return false;
+        }
+        View backButton = simpleActionBar.getBackButton();
+        if (backButton != null && backButton.getVisibility() == View.VISIBLE && backButton.getAlpha() > 0.1f) {
+            float bx = sx - backButton.getX();
+            float by = sy - backButton.getY();
+            if (bx >= 0 && bx <= backButton.getWidth() && by >= 0 && by <= backButton.getHeight()) {
+                return true;
+            }
+        }
+        if (sx >= simpleActionBar.getMenuPillLeft() - dp(4)) {
+            return true;
+        }
+        View doneButton = simpleActionBar.getDoneButton();
+        if (doneButton != null && doneButton.getVisibility() == View.VISIBLE && doneButton.getAlpha() > 0.1f) {
+            float dx = sx - doneButton.getX();
+            float dy = sy - doneButton.getY();
+            if (dx >= 0 && dx <= doneButton.getWidth() && dy >= 0 && dy <= doneButton.getHeight()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean transformPointToChild(View parent, View child, float[] pt) {
+        if (parent == null || child == null) {
+            return false;
+        }
+        pt[0] += parent.getScrollX() - child.getLeft();
+        pt[1] += parent.getScrollY() - child.getTop();
+        Matrix matrix = child.getMatrix();
+        if (!matrix.isIdentity()) {
+            Matrix inv = new Matrix();
+            if (!matrix.invert(inv)) {
+                return false;
+            }
+            inv.mapPoints(pt);
+        }
+        return true;
+    }
+
+    private boolean isTouchOnNameTextView(float x, float y) {
+        if (fragmentView == null || nameTextView == null || nameTextView.getVisibility() != View.VISIBLE || nameTextView.getAlpha() <= 0.1f) {
+            return false;
+        }
+        if (avatarContainer2 == null || avatarContainer2.getVisibility() != View.VISIBLE || avatarContainer2.getAlpha() <= 0.1f) {
+            return false;
+        }
+        if (searchMode || openAnimationInProgress || selectAnimatedEmojiDialog != null) {
+            return false;
+        }
+        if (simpleActionBar != null && (simpleActionBar.isSearchFieldVisible() || simpleActionBar.isActionModeShowed())) {
+            return false;
+        }
+        if (isTouchOnSimpleActionBarButton(x, y)) {
+            return false;
+        }
+        if (TextUtils.isEmpty(getProfileNameToCopy())) {
+            return false;
+        }
+        float[] pt = new float[]{x, y};
+        if (!transformPointToChild(fragmentView, avatarContainer2, pt)) {
+            return false;
+        }
+        if (!transformPointToChild(avatarContainer2, nameTextView, pt)) {
+            return false;
+        }
+        float localX = pt[0];
+        float localY = pt[1];
+        if (localY < -dp(6) || localY > nameTextView.getHeight() + dp(6)) {
+            return false;
+        }
+        float exactWidth = nameTextView.getExactWidth();
+        float contentWidth = nameTextView.getWidth();
+        if (exactWidth > 0) {
+            contentWidth = Math.min(contentWidth, Math.max(dp(40), nameTextView.getPaddingLeft() + exactWidth + nameTextView.getPaddingRight()));
+        }
+        if (localX < -dp(8) || localX > contentWidth + dp(8)) {
+            return false;
+        }
+        if (nameTextView.getRightDrawable() != null) {
+            float rx = nameTextView.getRightDrawableX();
+            float ry = nameTextView.getRightDrawableY();
+            if (rx > 0 && Math.abs(localX - rx) <= dp(14) && Math.abs(localY - ry) <= dp(14)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     @Override
     public void onPause() {
         super.onPause();
+        cancelNameLongPress();
         if (undoView != null) {
             undoView.hide(true, 0);
         }
