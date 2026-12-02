@@ -567,6 +567,9 @@
     <string name="DisableAiEditor">禁用 AI 编辑器</string>
     <string name="DisableRichEditor">禁用富文本编辑器</string>
     <string name="DisableAttachCamera">在相册选择器中禁用相机</string>
+    <string name="ChatAttachMenu">附件栏菜单</string>
+    <string name="AttachBots">机器人与小程序</string>
+    <string name="HideAttachPermissionBadge">隐藏附件栏权限警告红点</string>
     <string name="DefaultHidePinnedMessage">默认隐藏置顶消息</string>
     <string name="HideGroupSubscribers">隐藏频道和群组成员数</string>
     <string name="ForceForward">强制转发</string>

@@ -6865,7 +6865,8 @@ public class ChatAttachAlert extends BottomSheet implements NotificationCenter.N
                         attachButton.setTag(LAYOUT_TYPE_RICH);
                         needPremium = !MessagesController.getInstance(currentAccount).storyEntitiesAllowed();
                     }
-                    attachButton.glassTabView.setCounter(err ? "!" : null, err, false);
+                    final boolean showPermErr = err && !NyaConfig.INSTANCE.getHideAttachPermissionBadge().Bool();
+                    attachButton.glassTabView.setCounter(showPermErr ? "!" : null, showPermErr, false);
                     attachButton.glassTabView.setPremiumBadge(needPremium && !UserConfig.getInstance(currentAccount).isPremium());
                     break;
                 case VIEW_TYPE_BOT_BUTTON:
@@ -6899,7 +6900,7 @@ public class ChatAttachAlert extends BottomSheet implements NotificationCenter.N
         @Override
         public int getItemCount() {
             int count = buttonsCount;
-            if (editingMessageObject == null && baseFragment instanceof ChatActivity && !isPollAttach) {
+            if (NyaConfig.INSTANCE.getChatAttachShowBots().Bool() && editingMessageObject == null && baseFragment instanceof ChatActivity && !isPollAttach) {
                 count += MediaDataController.getInstance(currentAccount).inlineBots.size();
             }
             return count;
@@ -6972,33 +6973,37 @@ public class ChatAttachAlert extends BottomSheet implements NotificationCenter.N
                 TLRPC.Chat chat = baseFragment instanceof ChatActivity ? ((ChatActivity) baseFragment).getCurrentChat() : null;
                 final boolean paidUser = user != null && ((ChatActivity) baseFragment).getMessagesController().getSendPaidMessagesStars(user.id) > 0;
                 galleryButton = buttonsCount++;
-                documentButton = buttonsCount++;
-                if (MessagesController.getInstance(currentAccount).config.walletAvailable.get() && ((ChatActivity) baseFragment).getChatMode() == ChatActivity.MODE_DEFAULT && isMoneyTabRecipient(user)) {
+                if (NyaConfig.INSTANCE.getChatAttachShowDocument().Bool()) {
+                    documentButton = buttonsCount++;
+                }
+                if (NyaConfig.INSTANCE.getChatAttachShowMoney().Bool() && MessagesController.getInstance(currentAccount).config.walletAvailable.get() && ((ChatActivity) baseFragment).getChatMode() == ChatActivity.MODE_DEFAULT && isMoneyTabRecipient(user)) {
                     moneyButton = buttonsCount++;
                 }
 
-                if (plainTextEnabled) {
+                if (plainTextEnabled && NyaConfig.INSTANCE.getChatAttachShowLocation().Bool()) {
                     locationButton = buttonsCount++;
                 }
-                if (plainTextEnabled && MessagesController.getInstance(currentAccount).richEditorAvailable() && !NyaConfig.INSTANCE.getDisableRichEditor().Bool()) {
+                if (plainTextEnabled && NyaConfig.INSTANCE.getChatAttachShowRich().Bool() && MessagesController.getInstance(currentAccount).richEditorAvailable() && !NyaConfig.INSTANCE.getDisableRichEditor().Bool()) {
                     richButton = buttonsCount++;
                 }
 
-                if (pollsEnabled) {
+                if (pollsEnabled && NyaConfig.INSTANCE.getChatAttachShowPoll().Bool()) {
                     pollButton = buttonsCount++;
                 }
-                if (plainTextEnabled) {
+                if (plainTextEnabled && NyaConfig.INSTANCE.getChatAttachShowContact().Bool()) {
                     contactButton = buttonsCount++;
                 }
-                musicButton = buttonsCount++;
-                if (todoEnabled && UserConfig.getInstance(currentAccount).isPremium()) {
+                if (NyaConfig.INSTANCE.getChatAttachShowMusic().Bool()) {
+                    musicButton = buttonsCount++;
+                }
+                if (todoEnabled && NyaConfig.INSTANCE.getChatAttachShowTodo().Bool() && UserConfig.getInstance(currentAccount).isPremium()) {
                     todoButton = buttonsCount++;
                 }
-                if (baseFragment instanceof ChatActivity && ((ChatActivity) baseFragment).getChatMode() == 0 && user != null && !paidUser && !user.bot && QuickRepliesController.getInstance(currentAccount).hasReplies()) {
+                if (NyaConfig.INSTANCE.getChatAttachShowQuickReplies().Bool() && baseFragment instanceof ChatActivity && ((ChatActivity) baseFragment).getChatMode() == 0 && user != null && !paidUser && !user.bot && QuickRepliesController.getInstance(currentAccount).hasReplies()) {
                     quickRepliesButton = buttonsCount++;
                 }
 
-                if ((photosEnabled || videosEnabled) && !paidUser && (chat == null || !ChatObject.isMonoForum(chat))) {
+                if (NyaConfig.INSTANCE.getChatAttachShowBots().Bool() && (photosEnabled || videosEnabled) && !paidUser && (chat == null || !ChatObject.isMonoForum(chat))) {
                     if (baseFragment instanceof ChatActivity && !((ChatActivity) baseFragment).isInScheduleMode() && !((ChatActivity) baseFragment).isSecretChat() && ((ChatActivity) baseFragment).getChatMode() != ChatActivity.MODE_QUICK_REPLIES) {
                         ChatActivity chatActivity = (ChatActivity) baseFragment;
 

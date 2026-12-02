@@ -1731,6 +1731,22 @@ object NyaConfig {
             ConfigItem.configTypeBool,
             false
         )
+    val hideAttachPermissionBadge =
+        addConfig(
+            "HideAttachPermissionBadge",
+            ConfigItem.configTypeBool,
+            false
+        )
+    val chatAttachShowDocument = addConfig("ChatAttachShowDocument", ConfigItem.configTypeBool, true)
+    val chatAttachShowMoney = addConfig("ChatAttachShowMoney", ConfigItem.configTypeBool, true)
+    val chatAttachShowLocation = addConfig("ChatAttachShowLocation", ConfigItem.configTypeBool, true)
+    val chatAttachShowRich = addConfig("ChatAttachShowRich", ConfigItem.configTypeBool, true)
+    val chatAttachShowPoll = addConfig("ChatAttachShowPoll", ConfigItem.configTypeBool, true)
+    val chatAttachShowContact = addConfig("ChatAttachShowContact", ConfigItem.configTypeBool, true)
+    val chatAttachShowMusic = addConfig("ChatAttachShowMusic", ConfigItem.configTypeBool, true)
+    val chatAttachShowTodo = addConfig("ChatAttachShowTodo", ConfigItem.configTypeBool, true)
+    val chatAttachShowQuickReplies = addConfig("ChatAttachShowQuickReplies", ConfigItem.configTypeBool, true)
+    val chatAttachShowBots = addConfig("ChatAttachShowBots", ConfigItem.configTypeBool, true)
     val defaultHidePinnedMessage =
         addConfig(
             "DefaultHidePinnedMessage",

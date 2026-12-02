@@ -498,6 +498,20 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
         });
         builder.create().show();
     }));
+    private final AbstractConfigCell chatAttachMenuRow = cellGroup.appendCell(new ConfigCellTextCheckIcon(null, "ChatAttachMenu", null, R.drawable.msg_sendfile, false, () ->
+            showDialog(showConfigMenuWithIconAlert(this, R.string.ChatAttachMenu, new ArrayList<>() {{
+                add(new ConfigCellTextCheckIcon(NyaConfig.INSTANCE.getChatAttachShowDocument(), getString(R.string.ChatDocument), R.drawable.msg_sendfile));
+                add(new ConfigCellTextCheckIcon(NyaConfig.INSTANCE.getChatAttachShowMoney(), getString(R.string.WalletAttachMoney), R.drawable.msg_gift_premium));
+                add(new ConfigCellTextCheckIcon(NyaConfig.INSTANCE.getChatAttachShowLocation(), getString(R.string.ChatLocation), R.drawable.msg_location));
+                add(new ConfigCellTextCheckIcon(NyaConfig.INSTANCE.getChatAttachShowRich(), getString(R.string.AttachArticle), R.drawable.msg_edit));
+                add(new ConfigCellTextCheckIcon(NyaConfig.INSTANCE.getChatAttachShowPoll(), getString(R.string.Poll), R.drawable.msg_pollstop));
+                add(new ConfigCellTextCheckIcon(NyaConfig.INSTANCE.getChatAttachShowContact(), getString(R.string.AttachContact), R.drawable.msg_contacts));
+                add(new ConfigCellTextCheckIcon(NyaConfig.INSTANCE.getChatAttachShowMusic(), getString(R.string.AttachMusic), R.drawable.msg_filled_data_music));
+                add(new ConfigCellTextCheckIcon(NyaConfig.INSTANCE.getChatAttachShowTodo(), getString(R.string.Todo), R.drawable.msg_list));
+                add(new ConfigCellTextCheckIcon(NyaConfig.INSTANCE.getChatAttachShowQuickReplies(), getString(R.string.AttachQuickReplies), R.drawable.menu_reply));
+                add(new ConfigCellTextCheckIcon(NyaConfig.INSTANCE.getChatAttachShowBots(), getString(R.string.AttachBots), R.drawable.msg_bots));
+            }}))
+    ));
     private final AbstractConfigCell dividerMenuAndButtons = cellGroup.appendCell(new ConfigCellDivider());
 
     // Interactions
@@ -505,6 +519,7 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
     private final AbstractConfigCell disableAiEditorRow = cellGroup.appendCell(new ConfigCellTextCheck(NyaConfig.INSTANCE.getDisableAiEditor()));
     private final AbstractConfigCell disableRichEditorRow = cellGroup.appendCell(new ConfigCellTextCheck(NyaConfig.INSTANCE.getDisableRichEditor()));
     private final AbstractConfigCell disableAttachCameraRow = cellGroup.appendCell(new ConfigCellTextCheck(NyaConfig.INSTANCE.getDisableAttachCamera()));
+    private final AbstractConfigCell hideAttachPermissionBadgeRow = cellGroup.appendCell(new ConfigCellTextCheck(NyaConfig.INSTANCE.getHideAttachPermissionBadge()));
     private final AbstractConfigCell defaultHidePinnedMessageRow = cellGroup.appendCell(new ConfigCellTextCheck(NyaConfig.INSTANCE.getDefaultHidePinnedMessage()));
     private final AbstractConfigCell groupedMessageMenuRow = cellGroup.appendCell(new ConfigCellTextCheck(NyaConfig.INSTANCE.getGroupedMessageMenu(), getString(R.string.GroupedMessageMenuNotice)));
     private final AbstractConfigCell hideKeyboardOnChatScrollRow = cellGroup.appendCell(new ConfigCellTextCheck(NyaConfig.hideKeyboardOnChatScroll));

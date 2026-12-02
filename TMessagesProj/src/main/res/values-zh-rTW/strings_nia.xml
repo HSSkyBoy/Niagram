@@ -567,6 +567,9 @@
     <string name="DisableAiEditor">停用 AI 編輯器</string>
     <string name="DisableRichEditor">停用富文本編輯器</string>
     <string name="DisableAttachCamera">在相簿選擇器中停用相機</string>
+    <string name="ChatAttachMenu">附件列選單</string>
+    <string name="AttachBots">機器人與小程式</string>
+    <string name="HideAttachPermissionBadge">隱藏附件列權限警告紅點</string>
     <string name="DefaultHidePinnedMessage">預設隱藏置頂訊息</string>
     <string name="HideGroupSubscribers">隱藏頻道與群組成員數</string>
     <string name="ForceForward">強制轉傳</string>

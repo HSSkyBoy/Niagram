@@ -583,6 +583,9 @@
     <string name="DisableAiEditor">Disable AI Editor</string>
     <string name="DisableRichEditor">Disable Rich Editor</string>
     <string name="DisableAttachCamera">Disable Camera in Album Selector</string>
+    <string name="ChatAttachMenu">Attachment Menu</string>
+    <string name="AttachBots">Bots &amp; Mini Apps</string>
+    <string name="HideAttachPermissionBadge">Hide Attachment Permission Warning Badge</string>
     <string name="DefaultHidePinnedMessage">Default Hide Pinned Messages</string>
     <string name="HideGroupSubscribers">Hide Channel and Group Member Count</string>
     <string name="ForceForward">Force Forward</string>
