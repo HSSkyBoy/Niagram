@@ -116,23 +116,23 @@ public class GhostModeActivity extends BaseNekoSettingsActivity {
         } else if (position == sendReadMessagePacketsRow) {
             if (!view.isEnabled()) return;
             NyaConfig.sendReadMessagePackets.toggleConfigBool();
-            ((CheckBoxCell) view).setChecked(NyaConfig.sendReadMessagePackets.Bool(), true);
+            ((CheckBoxCell) view).setChecked(!NyaConfig.sendReadMessagePackets.Bool(), true);
             AyuState.setAllowReadPacket(false, -1);
             updateGhostViews();
         } else if (position == sendReadStoriesPacketsRow) {
             if (!view.isEnabled()) return;
             NyaConfig.sendReadStoriesPackets.toggleConfigBool();
-            ((CheckBoxCell) view).setChecked(NyaConfig.sendReadStoriesPackets.Bool(), true);
+            ((CheckBoxCell) view).setChecked(!NyaConfig.sendReadStoriesPackets.Bool(), true);
             updateGhostViews();
         } else if (position == sendOnlinePacketsRow) {
             if (!view.isEnabled()) return;
             NyaConfig.sendOnlinePackets.toggleConfigBool();
-            ((CheckBoxCell) view).setChecked(NyaConfig.sendOnlinePackets.Bool(), true);
+            ((CheckBoxCell) view).setChecked(!NyaConfig.sendOnlinePackets.Bool(), true);
             updateGhostViews();
         } else if (position == sendUploadProgressRow) {
             if (!view.isEnabled()) return;
             NyaConfig.sendUploadProgress.toggleConfigBool();
-            ((CheckBoxCell) view).setChecked(NyaConfig.sendUploadProgress.Bool(), true);
+            ((CheckBoxCell) view).setChecked(!NyaConfig.sendUploadProgress.Bool(), true);
             updateGhostViews();
         } else if (position == sendOfflinePacketAfterOnlineRow) {
             if (!view.isEnabled()) return;
@@ -280,10 +280,11 @@ public class GhostModeActivity extends BaseNekoSettingsActivity {
                         checkCell.setTextAndCheck(getString(R.string.GhostMode), isActive, true, true);
                         checkCell.setCollapseArrow(String.format(Locale.US, "%d/5", selectedCount), !ghostModeMenuExpanded, () -> {
                             NyaConfig.toggleGhostMode();
-                            String msg = isActive
-                                    ? getString(R.string.GhostModeDisabled)
-                                    : getString(R.string.GhostModeEnabled);
-                            BulletinFactory.of(getLastFragment()).createSuccessBulletin(msg).show();
+                            boolean activeAfter = NyaConfig.isGhostModeActive();
+                            String msg = activeAfter
+                                    ? getString(R.string.GhostModeEnabled)
+                                    : getString(R.string.GhostModeDisabled);
+                            BulletinFactory.of(GhostModeActivity.this).createSuccessBulletin(msg).show();
                             updateGhostViews();
                         });
                     }
