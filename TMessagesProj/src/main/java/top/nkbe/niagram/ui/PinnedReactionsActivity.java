@@ -262,7 +262,7 @@ public class PinnedReactionsActivity extends BaseFragment {
         if (hasUnsavedChanged()) {
             return false;
         }
-        if (viewPager.getCurrentPosition() > PAGE_CHATS) {
+        if (viewPager != null && viewPager.getCurrentPosition() > PAGE_CHATS) {
             return false;
         }
         return super.isSwipeBackEnabled(event);
@@ -298,7 +298,7 @@ public class PinnedReactionsActivity extends BaseFragment {
         Bulletin.addDelegate(this, new Bulletin.Delegate() {
             @Override
             public int getBottomOffset(int tag) {
-                if ((viewPager.getCurrentPosition() == PAGE_CHATS && chatsPage.emojiKeyboardVisible) || (viewPager.getCurrentPosition() == PAGE_CHANNELS && channelsPage.emojiKeyboardVisible)) {
+                if (viewPager != null && ((viewPager.getCurrentPosition() == PAGE_CHATS && chatsPage != null && chatsPage.emojiKeyboardVisible) || (viewPager.getCurrentPosition() == PAGE_CHANNELS && channelsPage != null && channelsPage.emojiKeyboardVisible))) {
                     return 0;
                 }
                 return dp(62);
