@@ -82,6 +82,10 @@ public final class SettingsBackupHelper {
         mainconfigBlacklist.add("appUpdateCheckTime");
         mainconfigBlacklist.add("appUpdate");
         mainconfigBlacklist.add("appUpdateBuild");
+        if (isCloud) {
+            mainconfigBlacklist.add("fons_size");
+            mainconfigBlacklist.add("iv_font_size");
+        }
 
         spToJSON("mainconfig", configJson, key -> !mainconfigBlacklist.contains(key));
         if (!isCloud) {
@@ -156,8 +160,12 @@ public final class SettingsBackupHelper {
         }
     }
 
-    @SuppressLint("ApplySharedPref")
     public static void importSettings(JsonObject configJson) throws JSONException {
+        importSettings(configJson, false);
+    }
+
+    @SuppressLint("ApplySharedPref")
+    public static void importSettings(JsonObject configJson, boolean isCloud) throws JSONException {
         Map<String, Integer> configTypes = new HashMap<>();
         try {
             configTypes.putAll(NyaConfig.INSTANCE.getConfigTypes());
@@ -182,6 +190,9 @@ public final class SettingsBackupHelper {
             for (Map.Entry<String, JsonElement> config : ((JsonObject) element.getValue()).entrySet()) {
                 String key = config.getKey();
                 if ("nkmrcfg".equals(spName) && isDeviceSpecificPushKey(key)) {
+                    continue;
+                }
+                if (isCloud && "mainconfig".equals(spName) && isCloudExcludedMainConfigKey(key)) {
                     continue;
                 }
                 if (config.getValue().isJsonArray()) {
@@ -312,5 +323,9 @@ public final class SettingsBackupHelper {
                 || key.equals(NyaConfig.INSTANCE.getPushServiceTypeUnifiedWebPushPrivateKey().getKey())
                 || key.equals(NyaConfig.INSTANCE.getPushServiceTypeUnifiedWebPushPublicKey().getKey())
                 || key.equals(NyaConfig.INSTANCE.getPushServiceTypeUnifiedWebPushAuthSecret().getKey());
+    }
+
+    private static boolean isCloudExcludedMainConfigKey(String key) {
+        return "fons_size".equals(key) || "iv_font_size".equals(key);
     }
 }

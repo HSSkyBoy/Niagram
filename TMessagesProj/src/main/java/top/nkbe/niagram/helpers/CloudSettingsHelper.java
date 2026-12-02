@@ -310,7 +310,7 @@ public class CloudSettingsHelper {
                     } else {
                         json = payload;
                     }
-                    SettingsBackupHelper.importSettings(GsonUtil.toJsonObject(json));
+                    SettingsBackupHelper.importSettings(GsonUtil.toJsonObject(json), true);
                     localSyncedDate = System.currentTimeMillis();
                     preferences.edit().putLong("updated_at", localSyncedDate).apply();
                     callback.run(true, null);
