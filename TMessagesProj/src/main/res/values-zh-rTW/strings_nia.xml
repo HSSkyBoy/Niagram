@@ -293,6 +293,7 @@
     <string name="MenuAndButtons">選單與按鈕</string>
     <string name="SettingsNax">設定</string>
     <string name="AccountSettingsNax">帳號設定</string>
+    <string name="SettingsManagement">設定管理</string>
     <string name="HideReactions">隱藏表情回應</string>
     <string name="DoubleTapIncoming">收到的訊息</string>
     <string name="DoubleTapOutgoing">傳送的訊息</string>

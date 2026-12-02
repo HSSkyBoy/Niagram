@@ -308,6 +308,7 @@
     <string name="MenuAndButtons">Menu and Buttons</string>
     <string name="SettingsNax">Settings</string>
     <string name="AccountSettingsNax">Account Settings</string>
+    <string name="SettingsManagement">Settings Management</string>
     <string name="HideReactions">Hide Reactions</string>
     <string name="DoubleTapIncoming">Incoming Messages</string>
     <string name="DoubleTapOutgoing">Outgoing Messages</string>
