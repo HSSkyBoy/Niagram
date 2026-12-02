@@ -1359,6 +1359,12 @@ object NyaConfig {
             ConfigItem.configTypeBool,
             true
         )
+    val chatMenuItemMyRecentMessages =
+        addConfig(
+            "ChatMenuItemMyRecentMessages",
+            ConfigItem.configTypeBool,
+            true
+        )
     val mediaViewerMenuItemForward =
         addConfig(
             "MediaViewerMenuItemForward",

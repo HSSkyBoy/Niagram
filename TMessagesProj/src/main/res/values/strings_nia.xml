@@ -659,6 +659,7 @@
     <string name="ChatLocked">Chat Locked</string>
     <string name="ChatLockedDescription">Verify your identity to open this chat.</string>
     <string name="ChatLockedMessage">Chat is locked</string>
+    <string name="MyRecentMessages">My Recent Messages</string>
 
     <!-- Bottom Style -->
     <string name="ChatActivityNavbarTransparent">Fully Transparent Chat Navigation Bar</string>

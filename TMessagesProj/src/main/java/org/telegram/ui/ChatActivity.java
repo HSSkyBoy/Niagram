@@ -511,6 +511,7 @@ public class ChatActivity extends BaseFragment implements
     private final static int nkbtn_clearDeleted = 2100;
     private final static int nkbtn_viewDeleted = 2101;
     private final static int nkbtn_lock_chat = 2102;
+    private final static int nkbtn_my_recent_messages = 2103;
 
     public int shareAlertDebugMode = DEBUG_SHARE_ALERT_MODE_NORMAL;
     public boolean shareAlertDebugTopicsSlowMotion;
@@ -5065,6 +5066,13 @@ public class ChatActivity extends BaseFragment implements
             boolean addedSettings = false;
             if (NyaConfig.INSTANCE.getChatMenuItemToBeginning().Bool()) headerItem.lazilyAddSubItem(to_the_beginning, R.drawable.ic_upward, getString(R.string.ToTheBeginning));
             if (NyaConfig.INSTANCE.getChatMenuItemGoToMessage().Bool()) headerItem.lazilyAddSubItem(to_the_message, R.drawable.msg_go_up, getString(R.string.ToTheMessage));
+            if (NyaConfig.INSTANCE.getChatMenuItemMyRecentMessages().Bool()
+                    && dialog_id != 0 && !isInPreviewMode() && !inBubbleMode && searchItem != null
+                    && (!isThreadChat() || isTopic)
+                    && getUserConfig().getCurrentUser() != null && !UserObject.isReplyUser(currentUser)
+                    && (currentChat == null || ChatObject.isMegagroup(currentChat) || !ChatObject.isChannel(currentChat))) {
+                headerItem.lazilyAddSubItem(nkbtn_my_recent_messages, R.drawable.menu_recent, getString(R.string.MyRecentMessages));
+            }
             if (NyaConfig.INSTANCE.getShowAddToBookmark().Bool()) {
                 bookmarksItem = headerItem.lazilyAddSubItem(nkbtn_bookmarks_manager, R.drawable.msg_fave, getString(R.string.BookmarksManager));
                 headerItem.setSubItemShown(nkbtn_bookmarks_manager, BookmarksHelper.getBookmarkedMessageIds(currentAccount, dialog_id).length > 0);
@@ -38617,6 +38625,10 @@ public class ChatActivity extends BaseFragment implements
 
     boolean preventReopenSearchWithText = false;
     private void openSearchWithUser(TLRPC.User user) {
+        openSearchWithUser(user, false);
+    }
+
+    private void openSearchWithUser(TLRPC.User user, boolean showAsList) {
         boolean delay = false;
         if (savedMessagesHint != null && savedMessagesHint.shown()) {
             savedMessagesHint.hide();
@@ -38627,7 +38639,7 @@ public class ChatActivity extends BaseFragment implements
             delay = true;
         }
         if (delay) {
-            AndroidUtilities.runOnUIThread(() -> openSearchWithUser(user), 200);
+            AndroidUtilities.runOnUIThread(() -> openSearchWithUser(user, showAsList), 200);
             return;
         }
         if (!actionBar.isSearchFieldVisible()) {
@@ -38675,8 +38687,12 @@ public class ChatActivity extends BaseFragment implements
             searchItem.openSearch(openSearchKeyboard = false);
             preventReopenSearchWithText = false;
         }
+        createSearchContainer();
         searchUserMessages(user, null);
         updatePinnedMessageView(true);
+        if (showAsList) {
+            showMessagesSearchListView(true);
+        }
     }
     private void openSearchWithChat(TLRPC.Chat chat) {
         boolean delay = false;
@@ -47812,6 +47828,11 @@ public class ChatActivity extends BaseFragment implements
             }
         } else if (id == nkbtn_viewDeleted) {
             presentFragment(new AyuViewDeleted(dialog_id));
+        } else if (id == nkbtn_my_recent_messages) {
+            TLRPC.User self = getUserConfig().getCurrentUser();
+            if (self != null) {
+                openSearchWithUser(self, true);
+            }
         } else if (id == nkbtn_lock_chat) {
             if (dialog_id != 0) {
                 boolean isLocked = top.nkbe.niagram.helpers.ChatLockManager.isChatLocked(currentAccount, dialog_id);

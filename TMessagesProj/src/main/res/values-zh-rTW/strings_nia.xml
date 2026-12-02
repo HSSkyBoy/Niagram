@@ -639,6 +639,7 @@
     <string name="ChatLocked">聊天已鎖定</string>
     <string name="ChatLockedDescription">驗證身分以開啟此聊天。</string>
     <string name="ChatLockedMessage">聊天已鎖定</string>
+    <string name="MyRecentMessages">我最近傳送的訊息</string>
 
     <!-- Bottom Style -->
     <string name="ChatActivityNavbarTransparent">聊天頁面底部導覽列全透明</string>

@@ -274,6 +274,7 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
                 add(new ConfigCellTextCheckIcon(NyaConfig.INSTANCE.getChatMenuItemLinkedChat(), getString(R.string.LinkedGroupChat), R.drawable.msg_discussion));
                 add(new ConfigCellTextCheckIcon(NyaConfig.INSTANCE.getChatMenuItemToBeginning(), getString(R.string.ToTheBeginning), R.drawable.ic_upward));
                 add(new ConfigCellTextCheckIcon(NyaConfig.INSTANCE.getChatMenuItemGoToMessage(), getString(R.string.ToTheMessage), R.drawable.msg_go_up));
+                add(new ConfigCellTextCheckIcon(NyaConfig.INSTANCE.getChatMenuItemMyRecentMessages(), getString(R.string.MyRecentMessages), R.drawable.menu_recent));
                 add(new ConfigCellTextCheckIcon(NyaConfig.INSTANCE.getChatMenuItemHideTitle(), getString(R.string.HideTitle), R.drawable.hide_title));
                 add(new ConfigCellTextCheckIcon(NyaConfig.INSTANCE.getChatMenuItemViewDeleted(), getString(R.string.ViewDeleted), R.drawable.msg_view_file));
                 add(new ConfigCellTextCheckIcon(NyaConfig.INSTANCE.getChatMenuItemClearDeleted(), getString(R.string.ClearDeleted), R.drawable.msg_clear));
