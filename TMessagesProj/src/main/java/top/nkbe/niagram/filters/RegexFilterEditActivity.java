@@ -104,8 +104,9 @@ public class RegexFilterEditActivity extends BaseFragment {
 
     public RegexFilterEditActivity(int filterIdx) {
         this.filterIdx = filterIdx; // use -1 to CREATE, not EDIT
-        this.filterModel = AyuFilter.getRegexFilters().get(filterIdx);
-        this.caseInsensitive = filterModel.caseInsensitive;
+        ArrayList<AyuFilter.FilterModel> filters = AyuFilter.getRegexFilters();
+        this.filterModel = filterIdx >= 0 && filterIdx < filters.size() ? filters.get(filterIdx) : null;
+        this.caseInsensitive = this.filterModel == null || this.filterModel.caseInsensitive;
         this.targetDialogId = 0L;
         this.chatFilterIdx = -1;
         this.prefillText = null;
@@ -138,7 +139,7 @@ public class RegexFilterEditActivity extends BaseFragment {
                     } catch (PatternSyntaxException e) {
                         var errorText = e.getMessage();
                         if (!TextUtils.isEmpty(errorText)) {
-                            errorText = errorText.replace(text, "");
+                            errorText = TextUtils.htmlEncode(errorText.replace(text, ""));
                         }
 
                         errorTextView.setText(LocaleUtil.INSTANCE.htmlToString("<b>" + errorText + "</b>"));
