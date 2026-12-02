@@ -889,6 +889,10 @@
             </intent-filter>
         </service>
 
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@drawable/notification_niagram" />
+
         <provider
             android:authorities="${applicationId}.streaming"
             android:name="top.nkbe.niagram.streaming.MediaStreamingProvider"
