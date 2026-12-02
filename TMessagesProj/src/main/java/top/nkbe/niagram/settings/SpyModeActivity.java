@@ -292,8 +292,11 @@ public class SpyModeActivity extends BaseNekoXSettingsActivity {
 
     public void refreshAyuDataSize() {
         if (listAdapter != null) {
-            ((ConfigCellTextCheckIcon) clearMessageDatabaseRow).setValue(AyuData.totalSize > 0 ? AndroidUtilities.formatFileSize(AyuData.totalSize) : "...");
-            listAdapter.notifyItemChanged(cellGroup.rows.indexOf(clearMessageDatabaseRow));
+            ((ConfigCellTextCheckIcon) clearMessageDatabaseRow).setValue(AndroidUtilities.formatFileSize(Math.max(0L, AyuData.totalSize)));
+            int index = cellGroup.rows.indexOf(clearMessageDatabaseRow);
+            if (index != -1) {
+                listAdapter.notifyItemChanged(index);
+            }
         }
     }
 
