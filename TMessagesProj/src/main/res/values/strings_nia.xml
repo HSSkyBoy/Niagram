@@ -959,4 +959,5 @@
     <string name="HideBotInfoNotice">Hide the "What can this bot do?" introduction card in bot chats.</string>
     <string name="HideBotInfoMedia">Hide Media in Bot Introduction</string>
     <string name="HideBotInfoMediaNotice">Only hide photos and videos in the bot introduction card while keeping the text description.</string>
+    <string name="NekoAboutTagline">Minimal · Open Source · Privacy First</string>
 </resources>

@@ -933,4 +933,5 @@
     <string name="HideBotInfoNotice">在機器人對話中隱藏 "這個機器人能做什麼？" 提示卡片。</string>
     <string name="HideBotInfoMedia">隱藏機器人介紹中的媒體</string>
     <string name="HideBotInfoMediaNotice">僅隱藏機器人介紹卡片中的圖片或影片，保留文字描述。</string>
+    <string name="NekoAboutTagline">簡約 · 開源 · 注重隱私</string>
 </resources>

@@ -935,4 +935,5 @@
     <string name="HideBotInfoNotice">在机器人对话中隐藏 "这个机器人能做什么？" 提示卡片。</string>
     <string name="HideBotInfoMedia">隐藏机器人介绍中的媒体</string>
     <string name="HideBotInfoMediaNotice">仅隐藏机器人介绍卡片中的图片或视频，保留文字描述。</string>
+    <string name="NekoAboutTagline">简约 · 开源 · 注重隐私</string>
 </resources>
