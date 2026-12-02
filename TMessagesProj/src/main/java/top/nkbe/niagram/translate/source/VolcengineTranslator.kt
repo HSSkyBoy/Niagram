@@ -31,9 +31,9 @@ object VolcengineTranslator : Translator {
     override suspend fun doTranslate(
         from: String, to: String, query: String, entities: ArrayList<TLRPC.MessageEntity>
     ): TLRPC.TL_textWithEntities {
-        val targetLang = when {
-            to.equals("zh-CN", ignoreCase = true) -> "zh-Hans"
-            to.equals("zh-TW", ignoreCase = true) || to.equals("zh-HK", ignoreCase = true) -> "zh-Hant"
+        val targetLang = when (to.lowercase(java.util.Locale.ROOT)) {
+            "zh-cn", "zh-hans" -> "zh-Hans"
+            "zh-tw", "zh-hk", "zh-hant" -> "zh-Hant"
             else -> to
         }
         if (targetLang !in targetLanguages) {

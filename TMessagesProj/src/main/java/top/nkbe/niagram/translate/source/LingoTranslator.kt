@@ -25,7 +25,8 @@ object LingoTranslator : Translator {
     ): TLRPC.TL_textWithEntities {
         FileLog.d("doTranslate: from=$from, to=$to, query=$query")
 
-        if (to !in listOf("zh", "en", "es", "fr", "ja", "ru")) {
+        val targetLang = if (to.startsWith("zh", ignoreCase = true)) "zh" else to.lowercase(java.util.Locale.ROOT)
+        if (targetLang !in listOf("zh", "en", "es", "fr", "ja", "ru")) {
             throw UnsupportedOperationException(getString(R.string.TranslateApiUnsupported) + " " + to)
         }
 
@@ -50,7 +51,7 @@ object LingoTranslator : Translator {
 
         val requestJsonPayload = JSONObject().apply {
             put("source", sourceJsonArray)
-            put("trans_type", "${from}2$to")
+            put("trans_type", "${from}2$targetLang")
             put("request_id", SystemClock.elapsedRealtime().toString())
             put("detect", true)
         }.toString()

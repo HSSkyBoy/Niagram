@@ -286,6 +286,13 @@ interface Translator {
 
             if (language == "in") language = "id"
             if (country.lowercase() == "duang") country = "CN"
+            if (country.isEmpty()) {
+                country = when (to.script) {
+                    "Hant" -> "TW"
+                    "Hans" -> "CN"
+                    else -> ""
+                }
+            }
             val countryUpperCase = country.uppercase(Locale.ROOT)
 
             when (provider) {

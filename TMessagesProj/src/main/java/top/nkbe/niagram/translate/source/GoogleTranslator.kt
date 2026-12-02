@@ -148,8 +148,9 @@ object GoogleTranslator : Translator {
         val result = StringBuilder()
         for (j in parts.indices) {
             result.append(parts[j])
-            if (j < parts.size - 1 && j < originalNewlinePattern.size) {
-                repeat(originalNewlinePattern[j]) { result.append('\n') }
+            if (j < parts.size - 1) {
+                val count = if (j < originalNewlinePattern.size) originalNewlinePattern[j] else 1
+                repeat(count) { result.append('\n') }
             }
         }
         return result.toString()

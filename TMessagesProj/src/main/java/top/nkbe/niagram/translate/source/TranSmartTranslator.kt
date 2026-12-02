@@ -37,7 +37,8 @@ object TranSmartTranslator : Translator {
         from: String, to: String, query: String, entities: ArrayList<TLRPC.MessageEntity>
     ): TLRPC.TL_textWithEntities {
 
-        if (to.lowercase() !in targetLanguages.map { it.lowercase() }) {
+        val targetLang = if (to.startsWith("zh", ignoreCase = true)) "zh" else to
+        if (targetLang.lowercase() !in targetLanguages.map { it.lowercase() }) {
             throw UnsupportedOperationException(getString(R.string.TranslateApiUnsupported) + " " + to)
         }
 
@@ -74,7 +75,7 @@ object TranSmartTranslator : Translator {
                 put("text_list", sourceJsonArray)
             })
             put("target", JSONObject().apply {
-                put("lang", to)
+                put("lang", targetLang)
             })
             put("model_category", "normal")
             put("text_domain", "")

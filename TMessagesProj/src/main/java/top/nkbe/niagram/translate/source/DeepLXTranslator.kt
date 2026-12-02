@@ -70,7 +70,14 @@ object DeepLXTranslator : Translator {
 
         val translated = try {
             val json = JSONObject(responseString)
-            if (json.has("error")) error(json.optString("message", json.getString("error")))
+            val errObj = json.opt("error")
+            if (errObj != null && errObj != JSONObject.NULL && errObj != false) {
+                error(json.optString("message").ifEmpty { errObj.toString() })
+            }
+            val code = json.optInt("code", 200)
+            if (code != 200) {
+                error(json.optString("message").ifEmpty { "DeepLX error code $code" })
+            }
             json.getString("data")
         } catch (e: JSONException) {
             error("DeepLX response parsing failed: ${e.message}")
