@@ -906,10 +906,14 @@ public class ImageLoader {
                 if (cacheImage.filter != null) {
                     String[] args = cacheImage.filter.split("_");
                     if (args.length >= 2) {
-                        float w_filter = Float.parseFloat(args[0]);
-                        float h_filter = Float.parseFloat(args[1]);
-                        w = (int) (w_filter * AndroidUtilities.density);
-                        h = (int) (h_filter * AndroidUtilities.density);
+                        try {
+                            float w_filter = Float.parseFloat(args[0]);
+                            float h_filter = Float.parseFloat(args[1]);
+                            w = (int) (w_filter * AndroidUtilities.density);
+                            h = (int) (h_filter * AndroidUtilities.density);
+                        } catch (NumberFormatException e) {
+                            FileLog.e(e);
+                        }
                     }
                 }
 
@@ -1077,10 +1081,14 @@ public class ImageLoader {
                 if (cacheImage.filter != null) {
                     String[] args = cacheImage.filter.split("_");
                     if (args.length >= 2) {
-                        float w_filter = Float.parseFloat(args[0]);
-                        float h_filter = Float.parseFloat(args[1]);
-                        if (w_filter <= 90 && h_filter <= 90 && !cacheImage.filter.contains("nolimit")) {
-                            limitFps = true;
+                        try {
+                            float w_filter = Float.parseFloat(args[0]);
+                            float h_filter = Float.parseFloat(args[1]);
+                            if (w_filter <= 90 && h_filter <= 90 && !cacheImage.filter.contains("nolimit")) {
+                                limitFps = true;
+                            }
+                        } catch (NumberFormatException e) {
+                            FileLog.e(e);
                         }
                     }
                     for (int i = 0; i < args.length; i++) {
@@ -1142,10 +1150,14 @@ public class ImageLoader {
                     if (cacheImage.filter != null) {
                         String[] args = cacheImage.filter.split("_");
                         if (args.length >= 2) {
-                            float w_filter = Float.parseFloat(args[0]);
-                            float h_filter = Float.parseFloat(args[1]);
-                            w = (int) (w_filter * AndroidUtilities.density);
-                            h = (int) (h_filter * AndroidUtilities.density);
+                            try {
+                                float w_filter = Float.parseFloat(args[0]);
+                                float h_filter = Float.parseFloat(args[1]);
+                                w = (int) (w_filter * AndroidUtilities.density);
+                                h = (int) (h_filter * AndroidUtilities.density);
+                            } catch (NumberFormatException e) {
+                                FileLog.e(e);
+                            }
                         }
                     }
                     boolean createDecoder = fistFrame || (cacheImage.filter != null && ("d".equals(cacheImage.filter) || cacheImage.filter.contains("_d")));
@@ -1231,8 +1243,12 @@ public class ImageLoader {
                     if (cacheImage.filter != null) {
                         String[] args = cacheImage.filter.split("_");
                         if (args.length >= 2) {
-                            w_filter = Float.parseFloat(args[0]) * AndroidUtilities.density;
-                            h_filter = Float.parseFloat(args[1]) * AndroidUtilities.density;
+                            try {
+                                w_filter = Float.parseFloat(args[0]) * AndroidUtilities.density;
+                                h_filter = Float.parseFloat(args[1]) * AndroidUtilities.density;
+                            } catch (NumberFormatException e) {
+                                FileLog.e(e);
+                            }
                         }
                         if (cacheImage.filter.contains("b2r")) {
                             blurType = 4;
