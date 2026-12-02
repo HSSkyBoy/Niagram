@@ -40,6 +40,7 @@ object PresetRegistry {
         OLLAMA_CLOUD to R.string.LlmProviderOllamaCloudModel,
         OPENROUTER to R.string.LlmProviderOpenRouterModel,
         VERCEL_AI_GATEWAY to R.string.LlmProviderVercelAIGatewayModel,
+        GOOGLE_AGENT_PLATFORM to R.string.LlmProviderGeminiModel,
     )
 
     @JvmStatic
