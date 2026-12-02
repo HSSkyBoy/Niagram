@@ -542,6 +542,7 @@
     <string name="StickerCopied">Sticker copied to clipboard.</string>
     <string name="StrokeOnViews">Glare Effects</string>
     <string name="FolderTabsStroke">Folder Tab Highlight Stroke</string>
+    <string name="HideFolderTabsShadow">Hide Folder Tabs Shadow</string>
     <string name="HideBottomNavigationBar">Hide Bottom Navigation Bar</string>
     <string name="TranslatorMode">With Original Text</string>
     <string name="TranslatorWithOriginalTextOff">Off</string>
@@ -553,6 +554,7 @@
     <string name="TabletModeOff">Off</string>
     <string name="TabletModeLandscape">Landscape Only</string>
     <string name="HideDialogsSearchField">Hide Search Box</string>
+    <string name="MoveDialogsSearchToMenu">Move Search Button to Menu</string>
     <string name="DeepLTranslateKey">DeepL API Key</string>
     <string name="DeepLTranslateKeyNotice">Configure DeepL API Key, leave blank to use built-in credentials.</string>
     <string name="DefaultScheduleDelay">Default delay</string>

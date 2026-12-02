@@ -526,6 +526,7 @@
     <string name="StickerCopied">貼圖已複製到剪貼簿</string>
     <string name="StrokeOnViews">眩光效果</string>
     <string name="FolderTabsStroke">資料夾分頁醒目描邊</string>
+    <string name="HideFolderTabsShadow">隱藏資料夾分頁陰影</string>
     <string name="HideBottomNavigationBar">隱藏底部導覽列</string>
     <string name="TranslatorMode">附加原文</string>
     <string name="TranslatorWithOriginalTextOff">關閉</string>
@@ -537,6 +538,7 @@
     <string name="TabletModeOff">關閉</string>
     <string name="TabletModeLandscape">僅橫向</string>
     <string name="HideDialogsSearchField">隱藏搜尋欄</string>
+    <string name="MoveDialogsSearchToMenu">將搜尋按鈕移至選單</string>
     <string name="DeepLTranslateKey">DeepL API 金鑰</string>
     <string name="DeepLTranslateKeyNotice">設定 DeepL API 金鑰，留空則使用內建金鑰。</string>
     <string name="DefaultScheduleDelay">預設延遲</string>

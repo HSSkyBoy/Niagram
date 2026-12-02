@@ -1943,6 +1943,12 @@ object NyaConfig {
             ConfigItem.configTypeBool,
             true
         )
+    val hideFolderTabsShadow =
+        addConfig(
+            "HideFolderTabsShadow",
+            ConfigItem.configTypeBool,
+            false
+        )
     val liquidGlassAngle =
         addConfig(
             "LiquidGlassAngle",
@@ -1964,6 +1970,12 @@ object NyaConfig {
     val hideDialogsSearchField =
         addConfig(
             "HideDialogsSearchField",
+            ConfigItem.configTypeBool,
+            false
+        )
+    val moveDialogsSearchToMenu =
+        addConfig(
+            "MoveDialogsSearchToMenu",
             ConfigItem.configTypeBool,
             false
         )

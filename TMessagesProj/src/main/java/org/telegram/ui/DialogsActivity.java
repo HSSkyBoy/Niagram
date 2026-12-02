@@ -3225,15 +3225,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         ActionBarMenu menu = actionBar.createMenu();
         menu.setTranslationX(-dp(5));
         searchItem = menu.addItem(0, R.drawable.outline_header_search).setIsSearchField(true, false);
+        searchItem.setOnClickListener(v -> openDialogsSearch());
+        /*
         searchItem.setOnClickListener(v -> {
-            showSearch(true, false, true);
-            fragmentSearchFieldWatcher.toggleSearch(true);
-            AndroidUtilities.runOnUIThread(() -> {
-                fragmentSearchField.editText.requestFocus();
-                AndroidUtilities.showKeyboard(fragmentSearchField.editText);
-            }, 100);
-
-            /*
             AnimatorSet animatorSet = new AnimatorSet();
             animatorSet.playTogether(ObjectAnimator.ofFloat(this, SCROLL_Y, hasStories ? -dp(DialogStoriesCell.HEIGHT_IN_DP) : 0));
             animatorSet.setInterpolator(CubicBezierInterpolator.DEFAULT);
@@ -3249,8 +3243,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 }
             });
             animatorSet.start();
-            */
         });
+        */
         if (initialDialogsType == DIALOGS_TYPE_ADD_USERS_TO || isArchive() && getDialogsArray(currentAccount, initialDialogsType, folderId, false).isEmpty()) {
             searchItem.setVisibility(View.GONE);
         }
@@ -5262,7 +5256,12 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         }
 
         if (filterTabsView != null) {
-            BlurredBackgroundDrawable filterTabsViewBackground = iBlur3FactoryLiquidGlass.create(filterTabsView, BlurredBackgroundProviderImpl.topPanel(resourceProvider));
+            BlurredBackgroundDrawable filterTabsViewBackground = iBlur3FactoryLiquidGlass.create(
+                filterTabsView,
+                NyaConfig.INSTANCE.getHideFolderTabsShadow().Bool()
+                    ? BlurredBackgroundProviderImpl.topPanelNoShadow(resourceProvider)
+                    : BlurredBackgroundProviderImpl.topPanel(resourceProvider)
+            );
             filterTabsViewBackground.setRadius(dp(18));
             filterTabsViewBackground.setPadding(dp(6.666f));
             filterTabsView.setPadding(0, dp(7), 0, dp(7));
@@ -13734,6 +13733,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     });
             if (!NyaConfig.INSTANCE.getHideDividers().Bool()) io.addGap();
         }
+            if (isSupportSearch() && NyaConfig.INSTANCE.getMoveDialogsSearchToMenu().Bool()) {
+                io.add(R.drawable.msg_search, getString(R.string.Search), this::openDialogsSearch);
+            }
             if (hideBottomNavigationBar) {
                 io.add(R.drawable.left_status_profile, getString(R.string.MyProfile), () -> {
                     Bundle args = new Bundle();
@@ -14191,8 +14193,23 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         FragmentFloatingButton.setAnimatedVisibility(speedItem, factor);
     }
 
+    private void openDialogsSearch() {
+        if (fragmentSearchField == null) {
+            return;
+        }
+        showSearch(true, false, true);
+        fragmentSearchFieldWatcher.toggleSearch(true);
+        AndroidUtilities.runOnUIThread(() -> {
+            if (fragmentSearchField != null) {
+                fragmentSearchField.editText.requestFocus();
+                AndroidUtilities.showKeyboard(fragmentSearchField.editText);
+            }
+        }, 100);
+    }
+
     private void checkUi_itemSearchVisibility() {
-        final float factor0 = isSupportSearch() ? 1 : 0;
+        final boolean movedToMenu = optionsItem != null && NyaConfig.INSTANCE.getMoveDialogsSearchToMenu().Bool();
+        final float factor0 = isSupportSearch() && !movedToMenu ? 1 : 0;
         final float factor1 = animatorSearchButtonVisible.getFloatValue();
         final float factor2 = 1f - getRightSlidingProgress();
         final float factor3 = 1f - animatorDoneButtonVisible.getFloatValue();

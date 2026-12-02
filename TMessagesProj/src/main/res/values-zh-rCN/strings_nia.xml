@@ -527,6 +527,7 @@
     <string name="StickerCopied">贴纸已复制到剪贴板。</string>
     <string name="StrokeOnViews">眩光效果</string>
     <string name="FolderTabsStroke">文件夹标签高亮描边</string>
+    <string name="HideFolderTabsShadow">隐藏文件夹标签阴影</string>
     <string name="HideBottomNavigationBar">隐藏底部导航栏</string>
     <string name="TranslatorMode">追加原文</string>
     <string name="TranslatorWithOriginalTextOff">关闭</string>
@@ -538,6 +539,7 @@
     <string name="TabletModeOff">关闭</string>
     <string name="TabletModeLandscape">仅横屏</string>
     <string name="HideDialogsSearchField">隐藏搜索框</string>
+    <string name="MoveDialogsSearchToMenu">将搜索按钮移至菜单</string>
     <string name="DeepLTranslateKey">DeepL API 密钥</string>
     <string name="DeepLTranslateKeyNotice">输入 DeepL API 密钥，留空以使用内置凭据。</string>
     <string name="DefaultScheduleDelay">默认延迟</string>
