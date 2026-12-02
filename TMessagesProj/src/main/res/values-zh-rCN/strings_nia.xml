@@ -254,6 +254,8 @@
     <string name="MessageSavingSaveMediaInPublicGroups">… 公开群组</string>
     <string name="MessageSavingSaveMediaInPrivateGroups">… 私有群组</string>
     <string name="TelegramUIAutoTranslate">翻译整个聊天</string>
+    <string name="AutoTranslateChannelMinimize">自动翻译频道并最小化</string>
+    <string name="AutoTranslateChannelMinimizeDesc">打开外语频道时自动开启“翻译整个聊天”并最小化顶部翻译栏。</string>
     <string name="ShowCocoonAttribution">显示 Cocoon 信息</string>
     <string name="ShowCocoonAttributionDescription">在翻译菜单中显示 Cocoon AI 的来源标注横幅。</string>
     <string name="Translated">已翻译</string>

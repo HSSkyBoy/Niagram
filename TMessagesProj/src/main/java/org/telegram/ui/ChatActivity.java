@@ -31847,6 +31847,9 @@ public class ChatActivity extends BaseFragment implements
         }
 
         boolean showRestartTopic = !isInPreviewMode() && forumTopic != null && forumTopic.closed && !forumTopic.hidden && ChatObject.canManageTopic(currentAccount, currentChat, forumTopic);
+        if (getMessagesController().getTranslateController().maybeAutoTranslateAndMinimizeChannel(getDialogId(), false)) {
+            updateTranslateItemVisibility();
+        }
         boolean showTranslate = (
             true /*getUserConfig().isPremium()*/ ?
                 getMessagesController().getTranslateController().isDialogTranslatable(getDialogId()) && !getMessagesController().getTranslateController().isTranslateDialogHidden(getDialogId()) :

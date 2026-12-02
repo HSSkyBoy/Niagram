@@ -418,6 +418,34 @@ public class TranslateController extends BaseController {
         }
     }
 
+    public boolean maybeAutoTranslateAndMinimizeChannel(long dialogId) {
+        return maybeAutoTranslateAndMinimizeChannel(dialogId, true);
+    }
+
+    public boolean maybeAutoTranslateAndMinimizeChannel(long dialogId, boolean notifyImmediately) {
+        if (!NyaConfig.autoTranslateChannelMinimize.Bool() || !isFeatureAvailable(dialogId) || dialogId >= 0) {
+            return false;
+        }
+        TLRPC.Chat chat = getMessagesController().getChat(-dialogId);
+        if (!ChatObject.isChannelAndNotMegaGroup(chat) || !isDialogTranslatable(dialogId)) {
+            return false;
+        }
+        synchronized (this) {
+            if (translatingDialogs.indexOfKey(dialogId) >= 0 || hideTranslateDialogs.contains(dialogId)) {
+                return false;
+            }
+            hideTranslateDialogs.add(dialogId);
+            translatingDialogs.put(dialogId, true);
+        }
+        saveTranslatingDialogsCache();
+        if (notifyImmediately) {
+            NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.dialogTranslate, dialogId, true);
+        } else {
+            AndroidUtilities.runOnUIThread(() -> NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.dialogTranslate, dialogId, true));
+        }
+        return true;
+    }
+
     private static final List<String> languagesOrder = Arrays.asList(
         "en", "ar", "zh", "fr", "de", "it", "ja", "ko", "pt", "ru", "es", "uk"
     );
@@ -1001,6 +1029,7 @@ public class TranslateController extends BaseController {
             translatableDialogs.add(dialogId);
             translatableDialogMessages.remove((Long) dialogId);
             AndroidUtilities.runOnUIThread(() -> {
+                maybeAutoTranslateAndMinimizeChannel(dialogId, true);
                 NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.dialogIsTranslatable, dialogId);
             }, 450);
         }

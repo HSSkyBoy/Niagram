@@ -1206,6 +1206,7 @@ object NyaConfig {
             ConfigItem.configTypeBool,
             true
         )
+    @JvmField val autoTranslateChannelMinimize = addConfig("AutoTranslateChannelMinimize", ConfigItem.configTypeBool, false)
     val translatorMode =
         addConfig(
             "TranslatorMode",
