@@ -651,6 +651,7 @@
     <string name="DeleteAllFromSelfAdmin">使用管理员权限</string>
     <string name="DeleteAllFromSelfDone">您的所有消息都已删除</string>
     <string name="IgnoreBlocked">隐藏被屏蔽用户的消息</string>
+    <string name="HideForwardedFromBlocked">隐藏来自已屏蔽来源的转发</string>
     <string name="Connection">连接</string>
     <string name="NameOrder">姓名顺序</string>
     <string name="FirstLast">名字 姓氏</string>

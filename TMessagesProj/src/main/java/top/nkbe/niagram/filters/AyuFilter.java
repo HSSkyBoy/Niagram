@@ -474,6 +474,40 @@ public class AyuFilter {
         return NyaConfig.ignoreBlocked.Bool() && peerId > 0L && getCustomFilteredUsers().contains(peerId);
     }
 
+    public static boolean isPeerOrChannelBlocked(int account, long peerId) {
+        if (peerId == 0) {
+            return false;
+        }
+        if (peerId < 0L && getBlockedChannels().contains(peerId)) {
+            return true;
+        }
+        if (peerId > 0L && getCustomFilteredUsers().contains(peerId)) {
+            return true;
+        }
+        return MessagesController.getInstance(account).blockePeers.indexOfKey(peerId) >= 0;
+    }
+
+    public static boolean isForwardedFromBlocked(int account, TLRPC.Message message) {
+        if (!NyaConfig.hideForwardedFromBlocked.Bool() || message == null || message.fwd_from == null) {
+            return false;
+        }
+        TLRPC.MessageFwdHeader fwd = message.fwd_from;
+        if (fwd.from_id != null && isPeerOrChannelBlocked(account, MessageObject.getPeerId(fwd.from_id))) {
+            return true;
+        }
+        if (fwd.saved_from_peer != null && isPeerOrChannelBlocked(account, MessageObject.getPeerId(fwd.saved_from_peer))) {
+            return true;
+        }
+        if (fwd.saved_from_id != null && isPeerOrChannelBlocked(account, MessageObject.getPeerId(fwd.saved_from_id))) {
+            return true;
+        }
+        return false;
+    }
+
+    public static boolean isForwardedFromBlocked(int account, MessageObject message) {
+        return message != null && isForwardedFromBlocked(account, message.messageOwner);
+    }
+
     public static void blockPeer(long dialogId) {
         HashSet<Long> set = new HashSet<>(getBlockedChannels());
         if (set.add(dialogId)) {

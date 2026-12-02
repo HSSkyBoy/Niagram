@@ -218,9 +218,11 @@ public class MessageHelper extends BaseController {
         NativeByteBuffer data = null;
         try {
             boolean ignoreBlocked = NyaConfig.ignoreBlocked.Bool();
+            boolean hideForwardedBlocked = NyaConfig.hideForwardedFromBlocked.Bool();
+            boolean checkBlocked = ignoreBlocked || hideForwardedBlocked;
             long currentUserId = UserConfig.getInstance(currentAccount).clientUserId;
-            HashMap<Long, HashMap<Long, TLRPC.Message>> replyMessageCache = ignoreBlocked ? new HashMap<>() : null;
-            String query = ignoreBlocked
+            HashMap<Long, HashMap<Long, TLRPC.Message>> replyMessageCache = checkBlocked ? new HashMap<>() : null;
+            String query = checkBlocked
                 ? String.format(Locale.US, "SELECT data,send_state,mid,date,replydata FROM messages_v2 WHERE uid = %d ORDER BY date DESC LIMIT %d,%d", dialogId, 0, 20)
                 : String.format(Locale.US, "SELECT data,send_state,mid,date FROM messages_v2 WHERE uid = %d ORDER BY date DESC LIMIT %d,%d", dialogId, 0, 20);
             cursor = getMessagesStorage().getDatabase().queryFinalized(query);
@@ -243,10 +245,15 @@ public class MessageHelper extends BaseController {
                 data.reuse();
                 data = null;
 
-                if (ignoreBlocked) {
-                    long fromId = MessageObject.getFromChatId(message);
-                    if (isBlockedUser(fromId) || AyuFilter.isBlockedChannel(fromId)) {
+                if (checkBlocked) {
+                    if (hideForwardedBlocked && AyuFilter.isForwardedFromBlocked(currentAccount, message)) {
                         continue;
+                    }
+                    if (ignoreBlocked) {
+                        long fromId = MessageObject.getFromChatId(message);
+                        if (isBlockedUser(fromId) || AyuFilter.isBlockedChannel(fromId)) {
+                            continue;
+                        }
                     }
                     if (message.reply_to != null && message.reply_to.reply_to_msg_id != 0) {
                         if (!cursor.isNull(4)) {
@@ -274,9 +281,14 @@ public class MessageHelper extends BaseController {
                             }
                         }
                         if (message.replyMessage != null) {
-                            fromId = MessageObject.getFromChatId(message.replyMessage);
-                            if (isBlockedUser(fromId) || AyuFilter.isBlockedChannel(fromId)) {
+                            if (hideForwardedBlocked && AyuFilter.isForwardedFromBlocked(currentAccount, message.replyMessage)) {
                                 continue;
+                            }
+                            if (ignoreBlocked) {
+                                long fromId = MessageObject.getFromChatId(message.replyMessage);
+                                if (isBlockedUser(fromId) || AyuFilter.isBlockedChannel(fromId)) {
+                                    continue;
+                                }
                             }
                         }
                     }
@@ -1116,7 +1128,9 @@ public class MessageHelper extends BaseController {
             return false;
         }
         long fromId = message.getFromChatId();
-        boolean blocked = isBlockedUser(fromId) || AyuFilter.isBlockedChannel(fromId);
+        boolean blocked = isBlockedUser(fromId) || AyuFilter.isBlockedChannel(fromId)
+                || AyuFilter.isForwardedFromBlocked(currentAccount, message)
+                || (message.replyMessageObject != null && AyuFilter.isForwardedFromBlocked(currentAccount, message.replyMessageObject));
         return blocked || AyuFilter.isFiltered(message, null);
     }
 

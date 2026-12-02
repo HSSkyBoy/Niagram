@@ -9072,7 +9072,7 @@ public class MessagesController extends BaseController implements NotificationCe
                 }
                 loadingBlockedPeers = false;
                 getNotificationCenter().postNotificationName(NotificationCenter.blockedUsersDidLoad);
-                if (!reset && !blockedEndReached && NyaConfig.ignoreBlocked.Bool()) {
+                if (!reset && !blockedEndReached && (NyaConfig.ignoreBlocked.Bool() || NyaConfig.hideForwardedFromBlocked.Bool())) {
                     getBlockedPeers(false);
                 }
             }

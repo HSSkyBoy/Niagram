@@ -727,6 +727,7 @@ object NyaConfig {
     @JvmField val useIPv6 = addConfig("IPv6", ConfigItem.configTypeBool, true)
     @JvmField val hidePhone = addConfig("HidePhone", ConfigItem.configTypeBool, true)
     @JvmField val ignoreBlocked = addConfig("IgnoreBlocked", ConfigItem.configTypeBool, false)
+    @JvmField val hideForwardedFromBlocked = addConfig("HideForwardedFromBlocked", ConfigItem.configTypeBool, false)
     @JvmField val tabletMode = addConfig("TabletMode", ConfigItem.configTypeInt, 0)
 
     @JvmField val typeface = addConfig("TypefaceUseDefault", ConfigItem.configTypeBool, false)

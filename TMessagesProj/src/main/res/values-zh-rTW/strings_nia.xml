@@ -651,6 +651,7 @@
     <string name="DeleteAllFromSelfAdmin">使用管理員權限</string>
     <string name="DeleteAllFromSelfDone">您的所有訊息皆已刪除</string>
     <string name="IgnoreBlocked">隱藏被封鎖使用者的訊息</string>
+    <string name="HideForwardedFromBlocked">隱藏來自已封鎖來源的轉發</string>
     <string name="Connection">連線</string>
     <string name="NameOrder">姓名順序</string>
     <string name="FirstLast">名 姓</string>

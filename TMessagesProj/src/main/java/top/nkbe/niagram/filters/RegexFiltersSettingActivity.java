@@ -49,6 +49,7 @@ public class RegexFiltersSettingActivity extends BaseNekoSettingsActivity {
     private int filtersOptionHeaderRow;
     private int regexFiltersEnableInChatsRow;
     private int ignoreBlockedRow;
+    private int hideForwardedFromBlockedRow;
     private int filtersOptionDividerRow;
     private int filtersHeaderRow;
     private int sharedFiltersPageRow;
@@ -69,6 +70,7 @@ public class RegexFiltersSettingActivity extends BaseNekoSettingsActivity {
         filtersOptionHeaderRow = -1;
         regexFiltersEnableInChatsRow = -1;
         ignoreBlockedRow = -1;
+        hideForwardedFromBlockedRow = -1;
         filtersOptionDividerRow = -1;
         filtersHeaderRow = -1;
         sharedFiltersPageRow = -1;
@@ -82,6 +84,7 @@ public class RegexFiltersSettingActivity extends BaseNekoSettingsActivity {
         filtersOptionHeaderRow = rowCount++;
         regexFiltersEnableInChatsRow = rowCount++;
         ignoreBlockedRow = rowCount++;
+        hideForwardedFromBlockedRow = rowCount++;
         filtersOptionDividerRow = rowCount++;
 
         filtersHeaderRow = rowCount++;
@@ -382,6 +385,17 @@ public class RegexFiltersSettingActivity extends BaseNekoSettingsActivity {
             boolean enabled = !cell.isChecked();
             cell.setChecked(enabled);
             NyaConfig.ignoreBlocked.setConfigBool(enabled);
+            if (enabled) {
+                getMessagesController().getBlockedPeers(true);
+            }
+        } else if (position == hideForwardedFromBlockedRow) {
+            TextCheckCell cell = (TextCheckCell) view;
+            boolean enabled = !cell.isChecked();
+            cell.setChecked(enabled);
+            NyaConfig.hideForwardedFromBlocked.setConfigBool(enabled);
+            if (enabled) {
+                getMessagesController().getBlockedPeers(true);
+            }
         } else if (position == sharedFiltersPageRow) {
             presentFragment(new RegexSharedFiltersListActivity());
         } else if (position == userFiltersPageRow) {
@@ -498,6 +512,8 @@ public class RegexFiltersSettingActivity extends BaseNekoSettingsActivity {
                         textCheckCell.setTextAndCheck(getString(R.string.RegexFiltersEnableInChats), NyaConfig.INSTANCE.getRegexFiltersEnableInChats().Bool(), true);
                     } else if (position == ignoreBlockedRow) {
                         textCheckCell.setTextAndCheck(getString(R.string.IgnoreBlocked), NyaConfig.ignoreBlocked.Bool(), true);
+                    } else if (position == hideForwardedFromBlockedRow) {
+                        textCheckCell.setTextAndCheck(getString(R.string.HideForwardedFromBlocked), NyaConfig.hideForwardedFromBlocked.Bool(), false);
                     }
                     break;
                 case TYPE_TEXT:

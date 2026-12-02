@@ -10460,7 +10460,10 @@ public class ChatActivity extends BaseFragment implements
             return false;
         }
         long fromId = message.getFromChatId();
-        if (isBlockedUser(fromId) || AyuFilter.isBlockedChannel(fromId) || AyuFilter.isFiltered(message, null)) {
+        if (isBlockedUser(fromId) || AyuFilter.isBlockedChannel(fromId)
+                || AyuFilter.isForwardedFromBlocked(currentAccount, message)
+                || (message.replyMessageObject != null && AyuFilter.isForwardedFromBlocked(currentAccount, message.replyMessageObject))
+                || AyuFilter.isFiltered(message, null)) {
             return false;
         }
         int type = getMessageType(message);
@@ -25171,6 +25174,9 @@ public class ChatActivity extends BaseFragment implements
                 if (oldValue != userBlocked) {
                     updateBottomOverlay();
                 }
+            }
+            if ((NyaConfig.ignoreBlocked.Bool() || NyaConfig.hideForwardedFromBlocked.Bool()) && chatAdapter != null) {
+                chatAdapter.notifyDataSetChanged();
             }
         } else if (id == NotificationCenter.fileNewChunkAvailable) {
             MessageObject messageObject = (MessageObject) args[0];
@@ -41510,6 +41516,10 @@ public class ChatActivity extends BaseFragment implements
                 if (msg == null || msg.messageOwner != null && msg.messageOwner.hide) {
                     return -1000;
                 }
+                if (AyuFilter.isForwardedFromBlocked(currentAccount, msg)
+                        || (msg.replyMessageObject != null && AyuFilter.isForwardedFromBlocked(currentAccount, msg.replyMessageObject))) {
+                    return -1000;
+                }
                 if (NyaConfig.ignoreBlocked.Bool() && ChatObject.isMegagroup(currentChat)) {
                     long fromId = msg.getFromChatId();
                     if (isBlockedUser(fromId) || AyuFilter.isBlockedChannel(fromId)) {
@@ -41532,6 +41542,10 @@ public class ChatActivity extends BaseFragment implements
                         var m = messages.get(i);
                         if (m == null) continue;
                         if (m.messageOwner != null && m.messageOwner.hide) {
+                            continue;
+                        }
+                        if (AyuFilter.isForwardedFromBlocked(currentAccount, m)
+                                || (m.replyMessageObject != null && AyuFilter.isForwardedFromBlocked(currentAccount, m.replyMessageObject))) {
                             continue;
                         }
                         if (NyaConfig.ignoreBlocked.Bool() && ChatObject.isMegagroup(currentChat)) {

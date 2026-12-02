@@ -671,6 +671,7 @@
     <string name="DeleteAllFromSelfAdmin">With admin rights</string>
     <string name="DeleteAllFromSelfDone">All your messages are deleted</string>
     <string name="IgnoreBlocked">Hide Messages from Blocked Users</string>
+    <string name="HideForwardedFromBlocked">Hide Forwarded Posts from Blocked</string>
     <string name="Connection">Connections</string>
     <string name="NameOrder">Name Order</string>
     <string name="FirstLast">First Last</string>

@@ -1155,6 +1155,9 @@ public class NotificationsController extends BaseController implements Notificat
                 if (AyuFilter.isBlockedChannel(messageObject.getFromChatId())) {
                     continue;
                 }
+                if (AyuFilter.isForwardedFromBlocked(currentAccount, messageObject)) {
+                    continue;
+                }
                 if (!messageObject.isOauthPush && AyuFilter.isFiltered(messageObject, null)) {
                     continue;
                 }
@@ -5381,6 +5384,9 @@ public class NotificationsController extends BaseController implements Notificat
                         continue;
                     }
                     if (AyuFilter.isBlockedChannel(messageObject.getFromChatId())) {
+                        continue;
+                    }
+                    if (AyuFilter.isForwardedFromBlocked(currentAccount, messageObject)) {
                         continue;
                     }
                     if (!messageObject.isOauthPush && AyuFilter.isFiltered(messageObject, null)) {
