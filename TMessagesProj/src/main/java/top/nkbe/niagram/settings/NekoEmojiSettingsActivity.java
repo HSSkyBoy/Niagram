@@ -254,7 +254,7 @@ public class NekoEmojiSettingsActivity extends BaseNekoSettingsActivity implemen
     public void emojiPacksLoaded(String error) {
         if (error != null) {
             if (BulletinFactory.canShowBulletin(this)) {
-                BulletinFactory.of(this).createErrorBulletin(error);
+                BulletinFactory.of(this).createErrorBulletin(error).show();
             }
         } else {
             updateListAnimated();
