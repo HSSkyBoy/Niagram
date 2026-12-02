@@ -364,8 +364,7 @@ public abstract class BaseNekoSettingsActivity extends BaseFragment {
                     view = new TextDetailSettingsCell(mContext);
                     break;
                 case TYPE_INFO_PRIVACY:
-                    view = new TextInfoPrivacyCell(mContext, resourcesProvider);
-                    view.setBackground(Theme.getThemedDrawable(mContext, R.drawable.greydivider, getThemedColor(Theme.key_windowBackgroundGrayShadow)));
+                    view = new TextInfoPrivacyCell(mContext, 37, resourcesProvider);
                     break;
                 case TYPE_TEXT:
                     view = new TextCell(mContext, resourcesProvider);

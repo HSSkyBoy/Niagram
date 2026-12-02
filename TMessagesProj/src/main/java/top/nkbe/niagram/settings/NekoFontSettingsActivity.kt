@@ -6,11 +6,13 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Rect
 import android.text.TextPaint
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import androidx.core.graphics.ColorUtils
 import androidx.recyclerview.widget.DefaultItemAnimator
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -26,20 +28,23 @@ import org.telegram.ui.ActionBar.AlertDialog
 import org.telegram.ui.ActionBar.BaseFragment
 import org.telegram.ui.ActionBar.Theme
 import org.telegram.ui.Cells.HeaderCell
+import org.telegram.ui.Cells.ShadowSectionCell
 import org.telegram.ui.Cells.TextCheckCell
 import org.telegram.ui.Cells.TextDetailSettingsCell
 import org.telegram.ui.Cells.TextSettingsCell
+import org.telegram.ui.Components.BlurredRecyclerView
 import org.telegram.ui.Components.BulletinFactory
 import org.telegram.ui.Components.LayoutHelper
 import org.telegram.ui.Components.RecyclerListView
 import org.telegram.ui.Components.SeekBarView
+import org.telegram.ui.Components.SizeNotifierFrameLayout
 import top.nkbe.niagram.config.FontConfig
 import top.nkbe.niagram.helpers.FontHelper
 import java.io.File
 
 class NekoFontSettingsActivity : BaseFragment() {
 
-    private var listView: RecyclerListView? = null
+    private var listView: BlurredRecyclerView? = null
     private var listAdapter: ListAdapter? = null
 
     private var rowCount = 0
@@ -59,6 +64,26 @@ class NekoFontSettingsActivity : BaseFragment() {
     private var divider3Row = -1
 
     private var pendingPickCategory: Int = -1
+
+    override fun createActionBar(context: Context): ActionBar {
+        return super.createActionBar(context).apply {
+            setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite))
+            setItemsColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText), false)
+            setTitleColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText))
+            setCastShadows(false)
+        }
+    }
+
+    override fun isLightStatusBar(): Boolean {
+        return ColorUtils.calculateLuminance(getThemedColor(Theme.key_windowBackgroundWhite)) > 0.7
+    }
+
+    override fun isSupportEdgeToEdge(): Boolean = true
+
+    override fun onInsets(left: Int, top: Int, right: Int, bottom: Int) {
+        listView?.setPadding(0, 0, 0, bottom)
+        listView?.clipToPadding = false
+    }
 
     override fun onFragmentCreate(): Boolean {
         super.onFragmentCreate()
@@ -98,18 +123,57 @@ class NekoFontSettingsActivity : BaseFragment() {
             }
         })
 
-        fragmentView = FrameLayout(context).apply {
-            setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundGray))
-        }
-        val frameLayout = fragmentView as FrameLayout
+        val blurPaint = Paint()
+        val rectTmp = Rect()
+        val frameLayout = object : SizeNotifierFrameLayout(context) {
+            init {
+                needBlur = true
+                blurBehindViews.add(this)
+            }
 
-        listView = RecyclerListView(context).apply {
+            override fun drawList(blurCanvas: Canvas, top: Boolean, views: ArrayList<IViewWithInvalidateCallback>?) {
+                val lv = listView ?: return
+                for (j in 0 until lv.childCount) {
+                    val child = lv.getChildAt(j)
+                    if (child.y < lv.blurTopPadding + dp(100f)) {
+                        val restore = blurCanvas.save()
+                        blurCanvas.translate(x + child.x, y + lv.y + child.y)
+                        child.draw(blurCanvas)
+                        blurCanvas.restoreToCount(restore)
+                    }
+                }
+            }
+
+            override fun dispatchDraw(canvas: Canvas) {
+                super.dispatchDraw(canvas)
+                val lv = listView
+                if (lv != null && lv.canScrollVertically(-1)) {
+                    rectTmp.set(0, 0, measuredWidth, 1)
+                    blurPaint.color = getThemedColor(Theme.key_divider)
+                    drawBlurRect(canvas, y, rectTmp, blurPaint, true)
+                }
+            }
+        }.apply {
+            setBackgroundColor(getThemedColor(Theme.key_windowBackgroundGray))
+        }
+        fragmentView = frameLayout
+        actionBar.setDrawBlurBackground(frameLayout)
+
+        listView = BlurredRecyclerView(context).apply {
+            additionalClipBottom = dp(200f)
             layoutManager = LinearLayoutManager(context, LinearLayoutManager.VERTICAL, false)
             adapter = ListAdapter(context).also { listAdapter = it }
             itemAnimator = DefaultItemAnimator()
             setVerticalScrollBarEnabled(false)
+            setSections(dp(16f), dp(24f).toFloat(), true)
+            addOnScrollListener(object : RecyclerView.OnScrollListener() {
+                override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
+                    frameLayout.invalidateBlur()
+                }
+            })
         }
         frameLayout.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT.toFloat()))
+        actionBar.setAdaptiveBackground(listView)
 
         listView?.setOnItemClickListener { view, position ->
             when (position) {
@@ -258,7 +322,6 @@ class NekoFontSettingsActivity : BaseFragment() {
 
         init {
             setWillNotDraw(false)
-            setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite))
             textPaint.textSize = dp(16f).toFloat()
 
             sizeBar.setReportChanges(true)
@@ -349,21 +412,16 @@ class NekoFontSettingsActivity : BaseFragment() {
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
             val view: View = when (viewType) {
-                0 -> HeaderCell(mContext, Theme.key_windowBackgroundWhiteBlueHeader, 21, 15, true).apply {
-                    setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite))
+                0 -> HeaderCell(mContext, Theme.key_windowBackgroundWhiteGrayText, 37, 15, 8, true, resourceProvider).apply {
+                    setTextSize(12f)
+                    tag = RecyclerListView.TAG_NOT_SECTION
                 }
-                1 -> TextCheckCell(mContext).apply {
-                    setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite))
-                }
-                2 -> TextDetailSettingsCell(mContext).apply {
-                    setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite))
-                }
+                1 -> TextCheckCell(mContext, resourceProvider)
+                2 -> TextDetailSettingsCell(mContext)
                 4 -> InputTextSizeCell(mContext)
-                else -> View(mContext).apply {
-                    setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundGray))
-                    layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(12f))
-                }
+                else -> ShadowSectionCell(mContext, resourceProvider)
             }
+            view.layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             return RecyclerListView.Holder(view)
         }
 

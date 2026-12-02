@@ -5,6 +5,9 @@ import static org.telegram.messenger.LocaleController.getString;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
 import android.view.Gravity;
 import android.view.View;
@@ -13,6 +16,7 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 
 import androidx.annotation.NonNull;
+import androidx.core.graphics.ColorUtils;
 import androidx.recyclerview.widget.DefaultItemAnimator;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
@@ -39,6 +43,7 @@ import org.telegram.ui.Components.CubicBezierInterpolator;
 import org.telegram.ui.Components.ItemOptions;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.RecyclerListView;
+import org.telegram.ui.Components.SizeNotifierFrameLayout;
 import org.telegram.ui.Components.UndoView;
 
 import java.util.ArrayList;
@@ -74,6 +79,29 @@ public class BaseNekoXSettingsActivity extends BaseFragment {
         return new BlurredRecyclerView(context);
     }
 
+    protected boolean hasWhiteActionBar() {
+        return true;
+    }
+
+    @Override
+    public ActionBar createActionBar(Context context) {
+        ActionBar actionBar = super.createActionBar(context);
+        if (hasWhiteActionBar()) {
+            actionBar.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
+            actionBar.setItemsColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText), false);
+            actionBar.setTitleColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
+            actionBar.setCastShadows(false);
+        }
+        return actionBar;
+    }
+
+    @Override
+    public boolean isLightStatusBar() {
+        if (!hasWhiteActionBar()) return super.isLightStatusBar();
+        int color = getThemedColor(Theme.key_windowBackgroundWhite);
+        return ColorUtils.calculateLuminance(color) > 0.7f;
+    }
+
     @Override
     public boolean onFragmentCreate() {
         super.onFragmentCreate();
@@ -101,11 +129,19 @@ public class BaseNekoXSettingsActivity extends BaseFragment {
             }
         });
 
-        fragmentView = new FrameLayout(context);
+        BlurContentView frameLayout = new BlurContentView(context);
+        fragmentView = frameLayout;
         fragmentView.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundGray));
-        FrameLayout frameLayout = (FrameLayout) fragmentView;
+        actionBar.setDrawBlurBackground(frameLayout);
 
         listView = createListView(context);
+        listView.addOnScrollListener(new RecyclerView.OnScrollListener() {
+            @Override
+            public void onScrolled(@NonNull RecyclerView recyclerView, int dx, int dy) {
+                frameLayout.invalidateBlur();
+            }
+        });
+        listView.additionalClipBottom = dp(200);
         listView.setVerticalScrollBarEnabled(false);
         listView.setLayoutManager(layoutManager = new LinearLayoutManager(context, LinearLayoutManager.VERTICAL, false));
 
@@ -124,6 +160,41 @@ public class BaseNekoXSettingsActivity extends BaseFragment {
         listView.setSections(dp(16), dp(24), true);
         actionBar.setAdaptiveBackground(listView);
         return fragmentView;
+    }
+
+    private class BlurContentView extends SizeNotifierFrameLayout {
+
+        public Paint blurScrimPaint = new Paint();
+        Rect rectTmp = new Rect();
+
+        public BlurContentView(Context context) {
+            super(context);
+            needBlur = hasWhiteActionBar();
+            blurBehindViews.add(this);
+        }
+
+        @Override
+        protected void drawList(Canvas blurCanvas, boolean top, ArrayList<IViewWithInvalidateCallback> views) {
+            for (int j = 0; j < listView.getChildCount(); j++) {
+                View child = listView.getChildAt(j);
+                if (child.getY() < listView.blurTopPadding + dp(100)) {
+                    int restore = blurCanvas.save();
+                    blurCanvas.translate(getX() + child.getX(), getY() + listView.getY() + child.getY());
+                    child.draw(blurCanvas);
+                    blurCanvas.restoreToCount(restore);
+                }
+            }
+        }
+
+        @Override
+        protected void dispatchDraw(Canvas canvas) {
+            super.dispatchDraw(canvas);
+            if (hasWhiteActionBar() && listView.canScrollVertically(-1)) {
+                rectTmp.set(0, 0, getMeasuredWidth(), 1);
+                blurScrimPaint.setColor(getThemedColor(Theme.key_divider));
+                drawBlurRect(canvas, getY(), rectTmp, blurScrimPaint, true);
+            }
+        }
     }
 
     protected void onActionBarItemClick(int id) {
@@ -380,22 +451,19 @@ public class BaseNekoXSettingsActivity extends BaseFragment {
     @Override
     public ArrayList<ThemeDescription> getThemeDescriptions() {
         ArrayList<ThemeDescription> themeDescriptions = new ArrayList<>();
-        themeDescriptions.add(new ThemeDescription(listView, ThemeDescription.FLAG_CELLBACKGROUNDCOLOR, new Class[]{EmptyCell.class, TextSettingsCell.class, TextCheckCell.class, TextDetailSettingsCell.class, NotificationsCheckCell.class}, null, null, null, Theme.key_windowBackgroundWhite));
         themeDescriptions.add(new ThemeDescription(fragmentView, ThemeDescription.FLAG_BACKGROUND, null, null, null, null, Theme.key_windowBackgroundGray));
 
-        themeDescriptions.add(new ThemeDescription(actionBar, ThemeDescription.FLAG_BACKGROUND, null, null, null, null, Theme.key_avatar_backgroundActionBarBlue));
-        themeDescriptions.add(new ThemeDescription(listView, ThemeDescription.FLAG_LISTGLOWCOLOR, null, null, null, null, Theme.key_avatar_backgroundActionBarBlue));
-        themeDescriptions.add(new ThemeDescription(actionBar, ThemeDescription.FLAG_AB_ITEMSCOLOR, null, null, null, null, Theme.key_avatar_actionBarIconBlue));
-        themeDescriptions.add(new ThemeDescription(actionBar, ThemeDescription.FLAG_AB_TITLECOLOR, null, null, null, null, Theme.key_actionBarDefaultTitle));
-        themeDescriptions.add(new ThemeDescription(actionBar, ThemeDescription.FLAG_AB_SELECTORCOLOR, null, null, null, null, Theme.key_avatar_actionBarSelectorBlue));
+        themeDescriptions.add(new ThemeDescription(actionBar, ThemeDescription.FLAG_BACKGROUND, null, null, null, null, Theme.key_windowBackgroundWhite));
+        themeDescriptions.add(new ThemeDescription(listView, ThemeDescription.FLAG_LISTGLOWCOLOR, null, null, null, null, Theme.key_windowBackgroundWhite));
+        themeDescriptions.add(new ThemeDescription(actionBar, ThemeDescription.FLAG_AB_ITEMSCOLOR, null, null, null, null, Theme.key_windowBackgroundWhiteBlackText));
+        themeDescriptions.add(new ThemeDescription(actionBar, ThemeDescription.FLAG_AB_TITLECOLOR, null, null, null, null, Theme.key_windowBackgroundWhiteBlackText));
+        themeDescriptions.add(new ThemeDescription(actionBar, ThemeDescription.FLAG_AB_SELECTORCOLOR, null, null, null, null, Theme.key_listSelector));
         themeDescriptions.add(new ThemeDescription(actionBar, ThemeDescription.FLAG_AB_SUBMENUBACKGROUND, null, null, null, null, Theme.key_actionBarDefaultSubmenuBackground));
         themeDescriptions.add(new ThemeDescription(actionBar, ThemeDescription.FLAG_AB_SUBMENUITEM, null, null, null, null, Theme.key_actionBarDefaultSubmenuItem));
 
         themeDescriptions.add(new ThemeDescription(listView, ThemeDescription.FLAG_SELECTOR, null, null, null, null, Theme.key_listSelector));
 
         themeDescriptions.add(new ThemeDescription(listView, 0, new Class[]{View.class}, Theme.dividerPaint, null, null, Theme.key_divider));
-
-        themeDescriptions.add(new ThemeDescription(listView, ThemeDescription.FLAG_BACKGROUNDFILTER, new Class[]{ShadowSectionCell.class}, null, null, null, Theme.key_windowBackgroundGrayShadow));
 
         themeDescriptions.add(new ThemeDescription(listView, 0, new Class[]{TextSettingsCell.class}, new String[]{"textView"}, null, null, null, Theme.key_windowBackgroundWhiteBlackText));
         themeDescriptions.add(new ThemeDescription(listView, 0, new Class[]{TextSettingsCell.class}, new String[]{"valueTextView"}, null, null, null, Theme.key_windowBackgroundWhiteValueText));
@@ -496,14 +564,15 @@ public class BaseNekoXSettingsActivity extends BaseFragment {
         }
 
         protected View createDefaultViewByType(int viewType) {
+            Theme.ResourcesProvider rp = getResourceProvider();
             return switch (viewType) {
-                case CellGroup.ITEM_TYPE_DIVIDER -> new ShadowSectionCell(mContext);
-                case CellGroup.ITEM_TYPE_TEXT_SETTINGS_CELL -> new TextSettingsCell(mContext);
-                case CellGroup.ITEM_TYPE_TEXT_CHECK -> new TextCheckCell(mContext);
-                case CellGroup.ITEM_TYPE_HEADER -> new HeaderCell(mContext).asSectionTitle();
+                case CellGroup.ITEM_TYPE_DIVIDER -> new ShadowSectionCell(mContext, rp);
+                case CellGroup.ITEM_TYPE_TEXT_SETTINGS_CELL -> new TextSettingsCell(mContext, rp);
+                case CellGroup.ITEM_TYPE_TEXT_CHECK -> new TextCheckCell(mContext, rp);
+                case CellGroup.ITEM_TYPE_HEADER -> new HeaderCell(mContext, rp).asSectionTitle();
                 case CellGroup.ITEM_TYPE_TEXT_DETAIL -> new TextDetailSettingsCell(mContext);
-                case CellGroup.ITEM_TYPE_TEXT -> new TextInfoPrivacyCell(mContext);
-                case CellGroup.ITEM_TYPE_TEXT_CHECK_ICON -> new TextCell(mContext);
+                case CellGroup.ITEM_TYPE_TEXT -> new TextInfoPrivacyCell(mContext, 37, rp);
+                case CellGroup.ITEM_TYPE_TEXT_CHECK_ICON -> new TextCell(mContext, rp);
                 default -> null;
             };
         }

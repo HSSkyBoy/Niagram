@@ -142,7 +142,7 @@ public class DatacenterActivity extends BaseNekoSettingsActivity implements Noti
 
     @Override
     protected boolean hasWhiteActionBar() {
-        return false;
+        return true;
     }
 
     @Override
@@ -164,11 +164,6 @@ public class DatacenterActivity extends BaseNekoSettingsActivity implements Noti
         public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
             switch (holder.getItemViewType()) {
                 case 1: {
-                    if (position == datacenters2Row) {
-                        holder.itemView.setBackground(Theme.getThemedDrawable(mContext, R.drawable.greydivider_bottom, getThemedColor(Theme.key_windowBackgroundGrayShadow)));
-                    } else {
-                        holder.itemView.setBackground(Theme.getThemedDrawable(mContext, R.drawable.greydivider, getThemedColor(Theme.key_windowBackgroundGrayShadow)));
-                    }
                     break;
                 }
                 case 4: {
@@ -189,12 +184,10 @@ public class DatacenterActivity extends BaseNekoSettingsActivity implements Noti
         public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
             if (viewType == Integer.MAX_VALUE - 1) {
                 var headerCell = new DatacenterHeaderCell(mContext);
-                headerCell.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
                 headerCell.setLayoutParams(new RecyclerView.LayoutParams(RecyclerView.LayoutParams.MATCH_PARENT, RecyclerView.LayoutParams.WRAP_CONTENT));
                 return new RecyclerListView.Holder(headerCell);
             } else if (viewType == Integer.MAX_VALUE) {
                 var dcCell = new DatacenterCell(mContext);
-                dcCell.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
                 dcCell.setLayoutParams(new RecyclerView.LayoutParams(RecyclerView.LayoutParams.MATCH_PARENT, RecyclerView.LayoutParams.WRAP_CONTENT));
                 return new RecyclerListView.Holder(dcCell);
             } else {
@@ -245,7 +238,7 @@ public class DatacenterActivity extends BaseNekoSettingsActivity implements Noti
             imageView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
 
             textView = new LinkSpanDrawable.LinksTextView(context, resourcesProvider);
-            addView(textView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 36, 152, 36, 0));
+            addView(textView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 32, 152, 32, 16));
             textView.setGravity(Gravity.CENTER_HORIZONTAL);
             textView.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
             textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
