@@ -760,9 +760,11 @@ public class ContentPreviewViewer {
                         icons.add(R.drawable.msg_delete);
                         actions.add(5);
                     }
-                    items.add(LocaleController.getString("SaveToGallery", R.string.SaveToGallery));
-                    icons.add(R.drawable.msg_gallery);
-                    actions.add(nkbtn_stickerdl);
+                    if (!MessageObject.isAnimatedStickerDocument(currentDocument, true)) {
+                        items.add(LocaleController.getString("SaveToGallery", R.string.SaveToGallery));
+                        icons.add(R.drawable.msg_gallery);
+                        actions.add(nkbtn_stickerdl);
+                    }
                     if (!MessageObject.isAnimatedStickerDocument(currentDocument) && !MessageObject.isAnimatedStickerDocument(currentDocument, true) && !MessageObject.isVideoSticker(currentDocument)) {
                         items.add(getString(R.string.CopySticker));
                         icons.add(R.drawable.msg_copy_photo);
