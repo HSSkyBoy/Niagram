@@ -145,7 +145,15 @@ public class PasscodeHelper {
     }
 
     public static boolean isEnabled() {
-        return !preferences.getAll().isEmpty();
+        if (hasPanicCode()) {
+            return true;
+        }
+        for (int a = 0; a < org.telegram.messenger.UserConfig.MAX_ACCOUNT_COUNT; a++) {
+            if (hasPasscodeForAccount(a)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public static void clearAll() {
