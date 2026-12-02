@@ -242,6 +242,22 @@ public abstract class BaseNekoSettingsActivity extends BaseFragment {
         return row;
     }
 
+    public int getBaseGuid() {
+        return 10000;
+    }
+
+    public int getDrawable() {
+        return 0;
+    }
+
+    public String getTitle() {
+        return getActionBarTitle();
+    }
+
+    public HashMap<Integer, String> getRowMapReverse() {
+        return rowMapReverse;
+    }
+
     public void scrollToRow(String key, Runnable unknown) {
         if (rowMap.containsKey(key)) {
             listView.highlightRow(() -> {
@@ -250,7 +266,7 @@ public abstract class BaseNekoSettingsActivity extends BaseFragment {
                 layoutManager.scrollToPositionWithOffset(position, dp(60));
                 return position;
             });
-        } else {
+        } else if (unknown != null) {
             unknown.run();
         }
     }
@@ -258,6 +274,7 @@ public abstract class BaseNekoSettingsActivity extends BaseFragment {
     protected void updateRows() {
         rowCount = 0;
         rowMap.clear();
+        rowMapReverse.clear();
     }
 
     @Override
