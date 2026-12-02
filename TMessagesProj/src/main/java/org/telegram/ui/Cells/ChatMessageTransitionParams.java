@@ -28,6 +28,8 @@ import org.telegram.ui.Components.EmptyStubSpan;
 import java.util.ArrayList;
 import java.util.HashSet;
 
+import top.nkbe.niagram.config.NyaConfig;
+
 public class ChatMessageTransitionParams {
 
     private final ChatMessageCell cell;
@@ -1047,9 +1049,19 @@ public class ChatMessageTransitionParams {
                 drawCheck2 = false;
                 drawClock = false;
             }
+            if (NyaConfig.INSTANCE.getHideReadReceiptsLocally().Bool()) {
+                drawCheck1 = false;
+            }
+            if (NyaConfig.INSTANCE.getHideMessageSentCheck().Bool()) {
+                drawCheck1 = false;
+                drawCheck2 = false;
+            }
+            if (NyaConfig.INSTANCE.getHideMessageSendStatus().Bool()) {
+                drawClock = false;
+            }
             return (drawCheck1 ? 1 : 0) | (drawCheck2 ? 2 : 0) | (drawClock ? 4 : 0) | (drawError ? 8 : 0);
         } else {
-            boolean drawClock = cell.currentMessageObject.isSending() || cell.currentMessageObject.isEditing();
+            boolean drawClock = !NyaConfig.INSTANCE.getHideMessageSendStatus().Bool() && (cell.currentMessageObject.isSending() || cell.currentMessageObject.isEditing());
             boolean drawError = cell.currentMessageObject.isSendError();
 
             return (drawClock ? 4 : 0) | (drawError ? 8 : 0);
