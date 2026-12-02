@@ -50,6 +50,7 @@ import org.telegram.ui.Components.UndoView;
 import org.telegram.ui.LaunchActivity;
 
 import java.io.File;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
@@ -62,6 +63,7 @@ import top.nkbe.niagram.config.cell.ConfigCellHeader;
 import top.nkbe.niagram.config.cell.ConfigCellSelectBox;
 import top.nkbe.niagram.config.cell.ConfigCellText;
 import top.nkbe.niagram.config.cell.ConfigCellTextCheck;
+import top.nkbe.niagram.config.cell.ConfigCellTextCheckIcon;
 import top.nkbe.niagram.config.cell.ConfigCellTextDetail;
 import top.nkbe.niagram.config.cell.ConfigCellTextInput;
 import top.nkbe.niagram.config.cell.ConfigCellTextInput2;
@@ -209,6 +211,19 @@ public class NekoGeneralSettingsActivity extends BaseNekoXSettingsActivity {
     private final AbstractConfigCell mediaPreviewRow = cellGroup.appendCell(new ConfigCellTextCheck(NyaConfig.mediaPreview));
     private final AbstractConfigCell hideMenuNightModeRow = cellGroup.appendCell(new ConfigCellTextCheck(NyaConfig.INSTANCE.getHideMenuNightMode()));
     private final AbstractConfigCell hideMenuProxyRow = cellGroup.appendCell(new ConfigCellTextCheck(NyaConfig.INSTANCE.getHideMenuProxy()));
+    private final AbstractConfigCell dialogsMenuRow = cellGroup.appendCell(new ConfigCellTextCheckIcon(null, "DialogsMenu", null, R.drawable.msg_list, false, () ->
+            showDialog(showConfigMenuWithIconAlert(this, R.string.DialogsMenu, new ArrayList<>() {{
+                add(new ConfigCellTextCheckIcon(NyaConfig.INSTANCE.getShowMenuMyProfile(), getString(R.string.MyProfile), R.drawable.left_status_profile));
+                add(new ConfigCellTextCheckIcon(NyaConfig.INSTANCE.getShowMenuNewGroup(), getString(R.string.NewGroup), R.drawable.outline_groups_24));
+                add(new ConfigCellTextCheckIcon(NyaConfig.INSTANCE.getShowMenuNewChannel(), getString(R.string.NewChannel), R.drawable.outline_channel_24));
+                add(new ConfigCellTextCheckIcon(NyaConfig.INSTANCE.getShowMenuContacts(), getString(R.string.Contacts), R.drawable.msg_contacts));
+                add(new ConfigCellTextCheckIcon(NyaConfig.INSTANCE.getShowMenuRecentChats(), getString(R.string.RecentChats), R.drawable.menu_recent));
+                add(new ConfigCellTextCheckIcon(NyaConfig.INSTANCE.getShowMenuArchive(), getString(R.string.ArchivedChats), R.drawable.msg_archive));
+                add(new ConfigCellTextCheckIcon(NyaConfig.INSTANCE.getShowMenuSavedMessages(), getString(R.string.SavedMessages), R.drawable.outline_saved_24));
+                add(new ConfigCellTextCheckIcon(NyaConfig.INSTANCE.getShowMenuBookmarks(), getString(R.string.BookmarksManager), R.drawable.msg_fave));
+                add(new ConfigCellTextCheckIcon(NyaConfig.INSTANCE.getShowMenuSettings(), getString(R.string.Settings), R.drawable.msg_settings_old));
+            }}))
+    ));
     private final AbstractConfigCell hideAvatarTtlBadgeRow = cellGroup.appendCell(new ConfigCellTextCheck(NyaConfig.INSTANCE.getHideAvatarTtlBadge()));
     private final AbstractConfigCell dividerDialogs = cellGroup.appendCell(new ConfigCellDivider());
 

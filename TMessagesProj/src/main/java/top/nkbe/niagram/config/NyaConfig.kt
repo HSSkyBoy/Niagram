@@ -2013,6 +2013,15 @@ object NyaConfig {
             ConfigItem.configTypeBool,
             false
         )
+    val showMenuMyProfile = addConfig("ShowMenuMyProfile", ConfigItem.configTypeBool, true)
+    val showMenuNewGroup = addConfig("ShowMenuNewGroup", ConfigItem.configTypeBool, true)
+    val showMenuNewChannel = addConfig("ShowMenuNewChannel", ConfigItem.configTypeBool, true)
+    val showMenuContacts = addConfig("ShowMenuContacts", ConfigItem.configTypeBool, true)
+    val showMenuRecentChats = addConfig("ShowMenuRecentChats", ConfigItem.configTypeBool, true)
+    val showMenuArchive = addConfig("ShowMenuArchive", ConfigItem.configTypeBool, true)
+    val showMenuSavedMessages = addConfig("ShowMenuSavedMessages", ConfigItem.configTypeBool, true)
+    val showMenuBookmarks = addConfig("ShowMenuBookmarks", ConfigItem.configTypeBool, true)
+    val showMenuSettings = addConfig("ShowMenuSettings", ConfigItem.configTypeBool, true)
     val deepLTranslateKey =
         addConfig(
             "DeepLTranslateKey",
