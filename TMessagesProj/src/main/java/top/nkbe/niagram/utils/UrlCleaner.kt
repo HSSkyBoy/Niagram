@@ -53,13 +53,16 @@ object UrlCleaner {
         "_openstat"
     )
 
-    private val TWITTER_HOSTS = setOf("twitter.com", "x.com", "mobile.twitter.com")
-    private val YOUTUBE_HOSTS = setOf("youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be")
+    private val TWITTER_HOSTS = setOf("twitter.com", "x.com", "mobile.twitter.com", "fxtwitter.com", "vxtwitter.com", "fixupx.com", "fixvx.com")
+    private val YOUTUBE_HOSTS = setOf("youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com", "youtu.be")
     private val BILIBILI_HOSTS = setOf("bilibili.com", "www.bilibili.com", "m.bilibili.com", "b23.tv")
     private val TIKTOK_HOSTS = setOf("tiktok.com", "www.tiktok.com", "m.tiktok.com", "douyin.com", "www.douyin.com")
-    private val REDDIT_HOSTS = setOf("reddit.com", "www.reddit.com")
+    private val REDDIT_HOSTS = setOf("reddit.com", "www.reddit.com", "old.reddit.com", "new.reddit.com")
     private val SPOTIFY_HOSTS = setOf("spotify.com", "open.spotify.com")
     private val TAOBAO_HOSTS = setOf("taobao.com", "tmall.com", "jd.com", "aliexpress.com")
+    private val XIAOHONGSHU_HOSTS = setOf("xiaohongshu.com", "www.xiaohongshu.com", "xhslink.com")
+    private val WEIBO_HOSTS = setOf("weibo.com", "www.weibo.com", "weibo.cn", "m.weibo.cn")
+    private val INSTAGRAM_HOSTS = setOf("instagram.com", "www.instagram.com")
 
     @JvmStatic
     fun clean(url: String?): String {
@@ -131,7 +134,7 @@ object UrlCleaner {
                 return true
             }
         } else if (matchesHost(host, YOUTUBE_HOSTS)) {
-            if (lowerParam in listOf("si", "feature", "pp")) {
+            if (lowerParam in listOf("si", "feature", "pp", "ab_channel")) {
                 return true
             }
         } else if (matchesHost(host, BILIBILI_HOSTS)) {
@@ -143,7 +146,7 @@ object UrlCleaner {
                 return true
             }
         } else if (matchesHost(host, REDDIT_HOSTS)) {
-            if (lowerParam in listOf("ref", "ref_source", "share_id")) {
+            if (lowerParam in listOf("ref", "ref_source", "share_id", "rdt")) {
                 return true
             }
         } else if (matchesHost(host, SPOTIFY_HOSTS)) {
@@ -152,6 +155,18 @@ object UrlCleaner {
             }
         } else if (matchesHost(host, TAOBAO_HOSTS)) {
             if (lowerParam in listOf("spm", "scm", "pvid", "trackid")) {
+                return true
+            }
+        } else if (matchesHost(host, XIAOHONGSHU_HOSTS)) {
+            if (lowerParam in listOf("xhs_share", "xhsshare", "app_platform", "app_version", "share_from_user_hidden", "type", "author_share", "xsec_source")) {
+                return true
+            }
+        } else if (matchesHost(host, WEIBO_HOSTS)) {
+            if (lowerParam in listOf("from", "wm")) {
+                return true
+            }
+        } else if (matchesHost(host, INSTAGRAM_HOSTS)) {
+            if (lowerParam in listOf("igsh", "igshid")) {
                 return true
             }
         }
