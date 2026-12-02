@@ -9778,8 +9778,21 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         }
         try {
             int color = Theme.getColor(Theme.key_actionBarDefault) | 0xff000000;
+            if (Build.VERSION.SDK_INT >= 33) {
+                try {
+                    setTaskDescription(new ActivityManager.TaskDescription.Builder()
+                            .setPrimaryColor(color)
+                            .build());
+                    return;
+                } catch (Throwable ignore) {
+                }
+            }
+            if (Build.VERSION.SDK_INT >= 28) {
+                setTaskDescription(new ActivityManager.TaskDescription(null, 0, color));
+                return;
+            }
             LauncherIconController.LauncherIcon icon = LauncherIconController.getCurrentIcon();
-            int iconRes = icon != null ? icon.iconRes : R.mipmap.icon_9_launcher;
+            int iconRes = icon != null ? icon.iconRes : R.mipmap.icon_launcher;
             Bitmap bitmap = null;
             Drawable drawable = ContextCompat.getDrawable(this, iconRes);
             if (drawable instanceof BitmapDrawable) {
@@ -9791,18 +9804,6 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                 Canvas canvas = new Canvas(bitmap);
                 drawable.setBounds(0, 0, canvas.getWidth(), canvas.getHeight());
                 drawable.draw(canvas);
-            }
-            if (Build.VERSION.SDK_INT >= 33) {
-                try {
-                    ActivityManager.TaskDescription.Builder builder = new ActivityManager.TaskDescription.Builder()
-                            .setPrimaryColor(color);
-                    if (bitmap != null) {
-                        builder.setIcon(android.graphics.drawable.Icon.createWithBitmap(bitmap));
-                    }
-                    setTaskDescription(builder.build());
-                    return;
-                } catch (Throwable ignore) {
-                }
             }
             setTaskDescription(new ActivityManager.TaskDescription(null, bitmap, color));
         } catch (Throwable ignore) {
