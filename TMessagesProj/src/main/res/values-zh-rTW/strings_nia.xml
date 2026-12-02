@@ -802,6 +802,7 @@
     <string name="RecentChats">最近聊天</string>
     <string name="ClearRecentChats">清除最近聊天</string>
     <string name="ClearRecentChatAlert">要清除最近聊天嗎？</string>
+    <string name="RecentCategoryUsers">私訊</string>
     <string name="CloudConfig">雲端設定</string>
     <string name="CloudConfigDesc">儲存 Neo 設定至 Telegram 雲端。</string>
     <string name="CloudConfigSyncDate">最後同步：%1$s，雲端：%2$s</string>
