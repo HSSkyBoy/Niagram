@@ -39,7 +39,7 @@ import top.nkbe.niagram.utils.FileUtil;
 public class AyuMessagesController {
     public static final String attachmentsSubfolder = "Saved Attachments";
     public static final File attachmentsPath = new File(new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), AyuConstants.APP_NAME), attachmentsSubfolder);
-    private static AyuMessagesController instance;
+    private static volatile AyuMessagesController instance;
     private EditedMessageDao editedMessageDao;
     private DeletedMessageDao deletedMessageDao;
 
@@ -99,7 +99,11 @@ public class AyuMessagesController {
 
     public static AyuMessagesController getInstance() {
         if (instance == null) {
-            instance = new AyuMessagesController();
+            synchronized (AyuMessagesController.class) {
+                if (instance == null) {
+                    instance = new AyuMessagesController();
+                }
+            }
         }
         return instance;
     }
