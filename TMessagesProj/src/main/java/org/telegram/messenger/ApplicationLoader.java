@@ -780,7 +780,7 @@ public class ApplicationLoader extends Application {
                         public void onPendingUserAction(Intent intent) {
                             AndroidUtilities.runOnUIThread(() -> {
                                 try {
-                                    if (finalActivity != null && !finalActivity.isFinishing()) {
+                                    if (finalActivity != null && !finalActivity.isFinishing() && !finalActivity.isDestroyed()) {
                                         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                                         finalActivity.startActivity(intent);
                                     }
@@ -808,7 +808,7 @@ public class ApplicationLoader extends Application {
     }
     private boolean installViaActionView(Activity activity, File file) {
         try {
-            if (activity == null || activity.isFinishing() || file == null || !file.exists()) {
+            if (activity == null || activity.isFinishing() || activity.isDestroyed() || file == null || !file.exists()) {
                 return false;
             }
             Intent intent = new Intent(Intent.ACTION_VIEW);
@@ -829,9 +829,6 @@ public class ApplicationLoader extends Application {
             return false;
         }
     }
-            
-            
-        
 
     @Nullable
     public static Intent registerReceiverNotExported(@Nullable BroadcastReceiver receiver, IntentFilter filter) {
