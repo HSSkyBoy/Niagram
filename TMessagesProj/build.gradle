@@ -140,13 +140,20 @@ android {
         versionCode verCode
 
         // obtain your own keys at https://core.telegram.org/api/obtaining_api_id
-        def appId = '24690244'
-        def appHash = '4dd5591360de775be460f2ebecb3bf1c'
-
-        if (properties != null) {
-            appId = properties.getProperty('TELEGRAM_APP_ID') ?: System.getenv('TELEGRAM_APP_ID') ?: appId
-            appHash = properties.getProperty('TELEGRAM_APP_HASH') ?: System.getenv('TELEGRAM_APP_HASH') ?: appHash
-        }
+        def appId = (
+            properties?.getProperty('TELEGRAM_APP_ID')
+            ?: properties?.getProperty('APP_ID')
+            ?: System.getenv('TELEGRAM_APP_ID')
+            ?: System.getenv('APP_ID')
+            ?: '0'
+        ).trim() ?: '0'
+        def appHash = (
+            properties?.getProperty('TELEGRAM_APP_HASH')
+            ?: properties?.getProperty('APP_HASH')
+            ?: System.getenv('TELEGRAM_APP_HASH')
+            ?: System.getenv('APP_HASH')
+            ?: ''
+        ).trim()
 
         buildConfigField 'String', 'BUILD_VERSION_STRING', '"' + verName + '"'
         buildConfigField 'String', 'OFFICIAL_VERSION', '"' + officialVer + '"'

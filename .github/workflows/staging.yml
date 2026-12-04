@@ -17,6 +17,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     name: Gradle Build (${{ matrix.target }})
@@ -96,6 +100,8 @@ jobs:
         env:
           COMMIT_ID: ${{ github.event.head_commit.id }}
           LOCAL_PROPERTIES: ${{ secrets.LOCAL_PROPERTIES }}
+          TELEGRAM_APP_ID: ${{ secrets.TELEGRAM_APP_ID || secrets.APP_ID }}
+          TELEGRAM_APP_HASH: ${{ secrets.TELEGRAM_APP_HASH || secrets.APP_HASH }}
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
           ALIAS_NAME: ${{ vars.ALIAS_NAME || secrets.ALIAS_NAME }}
@@ -133,8 +139,9 @@ jobs:
           python-version: '3.12'
       - name: Send to Telegram
         env:
-          APP_ID: ${{ secrets.APP_ID }}
-          APP_HASH: ${{ secrets.APP_HASH }}
+          APP_ID: ${{ secrets.APP_ID || secrets.TELEGRAM_APP_ID }}
+          APP_HASH: ${{ secrets.APP_HASH || secrets.TELEGRAM_APP_HASH }}
+          HELPER_BOT_SESSION_STRING: ${{ secrets.HELPER_BOT_SESSION_STRING }}
           COMMIT_ID: ${{ github.event.head_commit.id }}
           COMMIT_URL: ${{ github.event.head_commit.url }}
           COMMIT_MESSAGE: ${{ github.event.head_commit.message }}

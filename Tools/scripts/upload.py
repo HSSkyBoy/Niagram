@@ -7,6 +7,7 @@ from pathlib import Path
 from sys import argv
 
 from pyrogram import Client
+from pyrogram.errors import FloodWait
 from pyrogram.types import InputMediaDocument, LinkPreviewOptions
 
 logging.basicConfig(
@@ -16,8 +17,9 @@ logging.basicConfig(
 )
 logging.getLogger("pyrogram.syncer").setLevel(logging.WARNING)
 
-api_id = os.environ.get("APP_ID") or 6
-api_hash = os.environ.get("APP_HASH") or "eb06d4abfb49dc3eeb1aeb98ae0f581e"
+raw_api_id = (os.environ.get("APP_ID") or os.environ.get("TELEGRAM_APP_ID") or "").strip()
+api_hash = (os.environ.get("APP_HASH") or os.environ.get("TELEGRAM_APP_HASH") or "").strip()
+bot_session_string = (os.environ.get("HELPER_BOT_SESSION_STRING") or "").strip() or None
 artifacts_path = Path("artifacts")
 test_version = argv[3] == "test" if len(argv) > 3 else None
 metadata_chat_id = argv[4].strip() if len(argv) > 4 and argv[4].strip() else None
@@ -96,25 +98,33 @@ async def send_metadata(client: "Client", cid: str):
     )
     print("Successfully sent metadata!", flush=True)
 
-def get_client(bot_token: str):
-    return Client(
-        "helper_bot",
-        api_id=api_id,
-        api_hash=api_hash,
-        bot_token=bot_token,
-        in_memory=True,
-        ipv6=False,
-        max_concurrent_transmissions=2,
-    )
+def get_client(api_id: int, bot_token: str):
+    kwargs = {
+        "api_id": api_id,
+        "api_hash": api_hash,
+        "in_memory": True,
+        "ipv6": False,
+        "max_concurrent_transmissions": 2,
+    }
+    if bot_session_string:
+        kwargs["session_string"] = bot_session_string
+    else:
+        kwargs["bot_token"] = bot_token
+    return Client("helper_bot", **kwargs)
 
 async def main():
+    if not raw_api_id or not api_hash:
+        raise RuntimeError("APP_ID and APP_HASH secrets must be configured.")
+    api_id = int(raw_api_id)
+
     bot_token = argv[1]
     chat_id = argv[2]
     max_attempts = 3
+    max_flood_wait_s = 180
 
     for attempt in range(1, max_attempts + 1):
         logging.info(f"Starting upload session (attempt {attempt}/{max_attempts})...")
-        client = get_client(bot_token)
+        client = get_client(api_id, bot_token)
         try:
             await client.start()
             await send_to_channel(client, chat_id)
@@ -122,6 +132,13 @@ async def main():
                 await send_metadata(client, metadata_chat_id)
             logging.info("Upload finished successfully.")
             return
+        except FloodWait as e:
+            wait_s = int(getattr(e, "value", 0) or 0)
+            logging.error(f"Attempt {attempt} hit Telegram FloodWait ({wait_s}s): {e}")
+            if attempt == max_attempts or wait_s <= 0 or wait_s > max_flood_wait_s:
+                raise
+            logging.info(f"Waiting {wait_s + 2}s before retrying...")
+            await asyncio.sleep(wait_s + 2)
         except Exception as e:
             logging.error(f"Attempt {attempt} failed: {e}", exc_info=True)
             if attempt == max_attempts:
