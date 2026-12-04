@@ -6360,34 +6360,38 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
             });
             return;
         }
-        if (!force && Math.abs(System.currentTimeMillis() - SharedConfig.lastUpdateCheckTime) < MessagesController.getInstance(0).updateCheckDelay * 1000) {
-            return;
-        }
-        final TLRPC.TL_help_getAppUpdate req = new TLRPC.TL_help_getAppUpdate();
-        try {
-            req.source = ApplicationLoader.applicationContext.getPackageManager().getInstallerPackageName(ApplicationLoader.applicationContext.getPackageName());
-        } catch (Exception ignore) {
-
-        }
-        if (req.source == null) {
-            req.source = "";
+        if (!force && !updateAlways) {
+            if (NyaConfig.INSTANCE.getAutoUpdateChannel().Int() == UpdateHelper.UPDATE_OFF) {
+                return;
+            }
+            if (Math.abs(System.currentTimeMillis() - SharedConfig.lastUpdateCheckTime) < MessagesController.getInstance(0).updateCheckDelay * 1000) {
+                return;
+            }
         }
         final int accountNum = currentAccount;
-        if (progress != null) progress.init();
+        if (progress != null) {
+            progress.init();
+        }
         UpdateHelper.getInstance().checkNewVersionAvailable((res, error) -> {
-            SharedConfig.lastUpdateCheckTime = System.currentTimeMillis();
-            SharedConfig.saveConfig();
+            if (error == null) {
+                SharedConfig.lastUpdateCheckTime = System.currentTimeMillis();
+                SharedConfig.saveConfig();
+            }
             AndroidUtilities.runOnUIThread(() -> {
                 if (res != null) {
                     SharedConfig.setNewAppVersionAvailable(res);
-                    if (res.can_not_skip) {
-                        showUpdateActivity(accountNum, res, false);
-                    } else {
-
-                        ApplicationLoader.applicationLoaderInstance.showUpdateAppPopup(LaunchActivity.this, res, accountNum);
+                    if (!isFinishing() && !isDestroyed()) {
+                        if (res.can_not_skip) {
+                            showUpdateActivity(accountNum, res, false);
+                        } else {
+                            ApplicationLoader.applicationLoaderInstance.showUpdateAppPopup(LaunchActivity.this, res, accountNum);
+                        }
                     }
                 } else {
-                    if (force) {
+                    if (error == null) {
+                        SharedConfig.setNewAppVersionAvailable(null);
+                    }
+                    if (force && !isFinishing() && !isDestroyed()) {
                         BaseFragment fragment = getLastFragment();
                         if (fragment != null) {
                             if (error == null) {
@@ -6403,17 +6407,13 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                             }
                         }
                     }
-                    SharedConfig.setNewAppVersionAvailable(null);
                 }
                 NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.appUpdateAvailable);
                 if (progress != null) {
                     progress.end();
                 }
             });
-        }, updateAlways);
-        if (progress != null) {
-            progress.init();
-        }
+        }, force, updateAlways);
     }
 
     public Dialog showAlertDialog(AlertDialog.Builder builder) {

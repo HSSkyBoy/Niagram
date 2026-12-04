@@ -4,11 +4,13 @@ import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.animation.AnimatorSet;
 import android.animation.ObjectAnimator;
+import android.app.Activity;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
 import android.graphics.drawable.Drawable;
+import android.os.Build;
 import android.text.SpannableStringBuilder;
 import android.text.TextUtils;
 import android.util.TypedValue;
@@ -37,6 +39,7 @@ import org.telegram.ui.ActionBar.BottomSheet;
 import org.telegram.ui.ActionBar.Theme;
 
 import java.io.File;
+import java.lang.ref.WeakReference;
 
 import top.nkbe.niagram.TextViewEffects;
 import top.nkbe.niagram.helpers.remote.ApkDownloader;
@@ -273,7 +276,12 @@ public class UpdateAppAlertDialog extends BottomSheet {
         if (appUpdate.document != null) {
             messageTextView.setText(LocaleController.formatString("AppUpdateVersionAndSize", R.string.AppUpdateVersionAndSize, appUpdate.version, AndroidUtilities.formatFileSize(appUpdate.document.size)));
         } else {
-            messageTextView.setText(appUpdate.version);
+            ApkDownloader.AssetMeta meta = ApkDownloader.getAssetMeta(appUpdate.url);
+            if (meta != null && meta.size > 0) {
+                messageTextView.setText(LocaleController.formatString("AppUpdateVersionAndSize", R.string.AppUpdateVersionAndSize, appUpdate.version, AndroidUtilities.formatFileSize(meta.size)));
+            } else {
+                messageTextView.setText(appUpdate.version);
+            }
         }
         messageTextView.setGravity(Gravity.CENTER_HORIZONTAL | Gravity.TOP);
         linearLayout.addView(messageTextView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL, 23, 0, 23, 5));
@@ -305,17 +313,26 @@ public class UpdateAppAlertDialog extends BottomSheet {
         BottomSheetCell doneButton = new BottomSheetCell(context, false);
         doneButton.setText(LocaleController.formatString("AppUpdateDownloadNow", R.string.AppUpdateDownloadNow), false);
         final boolean[] downloading = new boolean[]{false};
+        final WeakReference<Activity> hostActivityRef = new WeakReference<>(AndroidUtilities.findActivity(context));
         doneButton.background.setOnClickListener(v -> {
             if (downloading[0]) {
                 return;
             }
             if (!TextUtils.isEmpty(appUpdate.url)) {
-                android.app.Activity activity = AndroidUtilities.findActivity(getContext());
+                Activity activity = AndroidUtilities.findActivity(getContext());
+                if (activity == null) {
+                    activity = hostActivityRef.get();
+                }
                 File cached = ApkDownloader.getDestFile(appUpdate.url);
-                if (cached.exists() && ApkDownloader.verifyApkSignature(ApplicationLoader.applicationContext, cached)
-                        && ApplicationLoader.applicationLoaderInstance.openApkInstall(activity, cached)) {
-                    dismiss();
-                    return;
+                if (cached.exists()) {
+                    if (ApplicationLoader.applicationLoaderInstance.openApkInstall(activity, cached)) {
+                        dismiss();
+                        return;
+                    }
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                            && !ApplicationLoader.applicationContext.getPackageManager().canRequestPackageInstalls()) {
+                        return;
+                    }
                 }
                 downloading[0] = true;
                 doneButton.background.setEnabled(false);
@@ -331,9 +348,16 @@ public class UpdateAppAlertDialog extends BottomSheet {
                     @Override
                     public void onSuccess(File file) {
                         downloading[0] = false;
-                        android.app.Activity targetActivity = AndroidUtilities.findActivity(getContext());
+                        Activity targetActivity = AndroidUtilities.findActivity(getContext());
+                        if (targetActivity == null) {
+                            targetActivity = hostActivityRef.get();
+                        }
                         if (!ApplicationLoader.applicationLoaderInstance.openApkInstall(targetActivity, file)) {
-                            Browser.openUrl(getContext(), appUpdate.url);
+                            boolean missingPermission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                                    && !ApplicationLoader.applicationContext.getPackageManager().canRequestPackageInstalls();
+                            if (!missingPermission) {
+                                Browser.openUrl(getContext(), appUpdate.url);
+                            }
                         }
                         if (isShowing()) {
                             dismiss();

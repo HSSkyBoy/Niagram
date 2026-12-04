@@ -61,6 +61,7 @@ public class BlockingUpdateView extends FrameLayout implements NotificationCente
     private String fileName;
     private int accountNum;
     private int pressCount;
+    private boolean downloadingUrl;
 
     public BlockingUpdateView(final Context context) {
         super(context);
@@ -145,30 +146,50 @@ public class BlockingUpdateView extends FrameLayout implements NotificationCente
         addView(acceptButton, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 46, Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM, 0, 0, 0, 45));
         acceptButton.setOnClickListener(view1 -> {
             if (!TextUtils.isEmpty(appUpdate.url)) {
-                if (!ApplicationLoader.applicationLoaderInstance.openApkInstall(AndroidUtilities.findActivity(getContext()), ApkDownloader.getDestFile(appUpdate.url))) {
-                    ApkDownloader.download(appUpdate.url, new ApkDownloader.Callback() {
-                        @Override
-                        public void onProgress(float progress) {
-                            radialProgress.setProgress(progress, true);
-                        }
-
-                        @Override
-                        public void onSuccess(File file) {
-                            showProgress(false);
-                            ApplicationLoader.applicationLoaderInstance.openApkInstall(AndroidUtilities.findActivity(getContext()), file);
-                        }
-
-                        @Override
-                        public void onError(String message) {
-                            showProgress(false);
-                        }
-                    });
-                    showProgress(true);
+                if (downloadingUrl) {
+                    return;
                 }
+                Activity activity = AndroidUtilities.findActivity(getContext());
+                File cached = ApkDownloader.getDestFile(appUpdate.url);
+                if (cached.exists()) {
+                    if (ApplicationLoader.applicationLoaderInstance.openApkInstall(activity, cached)) {
+                        return;
+                    }
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                            && !ApplicationLoader.applicationContext.getPackageManager().canRequestPackageInstalls()) {
+                        return;
+                    }
+                }
+                downloadingUrl = true;
+                ApkDownloader.download(appUpdate.url, new ApkDownloader.Callback() {
+                    @Override
+                    public void onProgress(float progress) {
+                        radialProgress.setProgress(progress, true);
+                    }
+
+                    @Override
+                    public void onSuccess(File file) {
+                        downloadingUrl = false;
+                        showProgress(false);
+                        ApplicationLoader.applicationLoaderInstance.openApkInstall(AndroidUtilities.findActivity(getContext()), file);
+                    }
+
+                    @Override
+                    public void onError(String message) {
+                        downloadingUrl = false;
+                        showProgress(false);
+                    }
+                });
+                showProgress(true);
             } else if (appUpdate.document instanceof TLRPC.TL_document) {
-                if (!ApplicationLoader.applicationLoaderInstance.openApkInstall((Activity) getContext(), appUpdate.document)) {
-                    FileLoader.getInstance(accountNum).loadFile(appUpdate.document, "update", FileLoader.PRIORITY_HIGH, 1);
-                    showProgress(true);
+                Activity activity = AndroidUtilities.findActivity(getContext());
+                if (!ApplicationLoader.applicationLoaderInstance.openApkInstall(activity, appUpdate.document)) {
+                    boolean missingPermission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                            && !ApplicationLoader.applicationContext.getPackageManager().canRequestPackageInstalls();
+                    if (!missingPermission) {
+                        FileLoader.getInstance(accountNum).loadFile(appUpdate.document, "update", FileLoader.PRIORITY_HIGH, 1);
+                        showProgress(true);
+                    }
                 }
             }
         });
@@ -224,7 +245,7 @@ public class BlockingUpdateView extends FrameLayout implements NotificationCente
             String location = (String) args[0];
             if (fileName != null && fileName.equals(location)) {
                 showProgress(false);
-                ApplicationLoader.applicationLoaderInstance.openApkInstall((Activity) getContext(), appUpdate.document);
+                ApplicationLoader.applicationLoaderInstance.openApkInstall(AndroidUtilities.findActivity(getContext()), appUpdate.document);
             }
         } else if (id == NotificationCenter.fileLoadFailed) {
             String location = (String) args[0];

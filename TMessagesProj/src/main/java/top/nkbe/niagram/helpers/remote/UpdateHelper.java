@@ -3,11 +3,12 @@ package top.nkbe.niagram.helpers.remote;
 import android.os.Build;
 import android.text.TextUtils;
 
+import androidx.annotation.Nullable;
+
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 import org.telegram.messenger.AndroidUtilities;
-import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.BuildConfig;
 import org.telegram.messenger.FileLoader;
 import org.telegram.messenger.FileLog;
@@ -21,6 +22,7 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -28,8 +30,8 @@ import java.util.regex.Pattern;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
 import okhttp3.Response;
-import top.nkbe.niagram.utils.HttpClient;
 import top.nkbe.niagram.config.NyaConfig;
+import top.nkbe.niagram.utils.HttpClient;
 
 public class UpdateHelper extends BaseRemoteHelper {
 
@@ -39,13 +41,23 @@ public class UpdateHelper extends BaseRemoteHelper {
 
     public static final String TELEGRAM_BETA_CHANNEL_USERNAME = "NiagramX";
     public static final String GITHUB_RELEASE_API_URL = "https://api.github.com/repos/HSSkyBoy/Niagram/releases/latest";
-    public static final String GITHUB_RELEASE_API_FALLBACK = "https://api.github.com/repos/HSSkyBoy/Niagram/releases/latest";
 
+    // Matches e.g.:
+    //   Niagram-v13.2.2-127b70d(1322)-arm64-v8a.apk
+    //   Niagram-v13.2.2-127b70d.1322.-arm64-v8a.apk
+    //   Niagram-v13.2.2(1322)-universal.apk
     private static final Pattern APK_FILENAME_PATTERN = Pattern.compile(
-            ".*?v?([0-9.]+)(?:-([a-f0-9]+))?(?:[.(]([0-9]+)[.)])?-([a-zA-Z0-9_.-]+)\\.apk",
+            "^.*?v([0-9]+(?:\\.[0-9]+)*)(?:-([a-f0-9]{6,40}))?(?:[.(]([0-9]+)[.)])?-([a-zA-Z0-9_.-]+)\\.apk$",
             Pattern.CASE_INSENSITIVE
     );
 
+    private static final Pattern APK_VERSION_CODE_PATTERN = Pattern.compile(
+            "(?:[.(]([0-9]{4,})[.)])"
+    );
+
+    private final Object checkLock = new Object();
+    private boolean normalCheckRunning = false;
+    private final List<Delegate> pendingNormalDelegates = new ArrayList<>();
 
     public static UpdateHelper getInstance() {
         return InstanceHolder.instance;
@@ -76,24 +88,63 @@ public class UpdateHelper extends BaseRemoteHelper {
 
     @Override
     protected String getTag() {
-        return NyaConfig.INSTANCE.getAutoUpdateChannel().Int() == UPDATE_CHANNEL_RELEASE ? "updateRelease" : "updateBeta";
+        return NyaConfig.INSTANCE.getAutoUpdateChannel().Int() == UPDATE_CHANNEL_BETA ? "updateBeta" : "updateRelease";
     }
 
     public void checkNewVersionAvailable(Delegate delegate) {
-        checkNewVersionAvailable(delegate, false);
+        checkNewVersionAvailable(delegate, false, false);
     }
 
     public void checkNewVersionAvailable(Delegate delegate, boolean updateAlways) {
+        checkNewVersionAvailable(delegate, false, updateAlways);
+    }
+
+    public void checkNewVersionAvailable(Delegate delegate, boolean force, boolean updateAlways) {
         int channel = NyaConfig.INSTANCE.getAutoUpdateChannel().Int();
-        if (channel == UPDATE_OFF && !updateAlways) {
+        if (channel == UPDATE_OFF && !force && !updateAlways) {
             notifyDelegate(delegate, null, null);
             return;
         }
 
-        if (channel == UPDATE_CHANNEL_RELEASE) {
-            checkGitHubReleaseUpdate(delegate, updateAlways);
+        // Manual check while auto-update is OFF defaults to the stable GitHub Release channel.
+        final int effectiveChannel = (channel == UPDATE_CHANNEL_BETA)
+                ? UPDATE_CHANNEL_BETA
+                : UPDATE_CHANNEL_RELEASE;
+
+        if (!updateAlways) {
+            synchronized (checkLock) {
+                if (delegate != null) {
+                    pendingNormalDelegates.add(delegate);
+                }
+                if (normalCheckRunning) {
+                    return;
+                }
+                normalCheckRunning = true;
+            }
+            Delegate fanOutDelegate = (res, error) -> {
+                List<Delegate> delegates;
+                synchronized (checkLock) {
+                    normalCheckRunning = false;
+                    delegates = new ArrayList<>(pendingNormalDelegates);
+                    pendingNormalDelegates.clear();
+                }
+                for (Delegate d : delegates) {
+                    if (d != null) {
+                        d.onTLResponse(res, error);
+                    }
+                }
+            };
+            dispatchCheck(effectiveChannel, fanOutDelegate, false);
         } else {
+            dispatchCheck(effectiveChannel, delegate, true);
+        }
+    }
+
+    private void dispatchCheck(int channel, Delegate delegate, boolean updateAlways) {
+        if (channel == UPDATE_CHANNEL_BETA) {
             checkTelegramBetaUpdate(delegate, updateAlways);
+        } else {
+            checkGitHubReleaseUpdate(delegate, updateAlways);
         }
     }
 
@@ -101,15 +152,12 @@ public class UpdateHelper extends BaseRemoteHelper {
         Utilities.globalQueue.postRunnable(() -> {
             try {
                 OkHttpClient client = HttpClient.INSTANCE.getInstance();
-                String body = fetchGitHubReleaseBody(client, GITHUB_RELEASE_API_URL);
-                if (body == null) {
-                    body = fetchGitHubReleaseBody(client, GITHUB_RELEASE_API_FALLBACK);
-                }
-                if (body == null) {
-                    notifyDelegate(delegate, null, "GitHub API request failed");
+                FetchResult result = fetchGitHubReleaseBody(client, GITHUB_RELEASE_API_URL);
+                if (result.body == null) {
+                    notifyDelegate(delegate, null, result.error != null ? result.error : "GitHub API request failed");
                     return;
                 }
-                parseGitHubRelease(body, delegate, updateAlways);
+                parseGitHubRelease(result.body, delegate, updateAlways);
             } catch (Exception e) {
                 FileLog.e(e);
                 notifyDelegate(delegate, null, e.getMessage());
@@ -117,7 +165,17 @@ public class UpdateHelper extends BaseRemoteHelper {
         });
     }
 
-    private String fetchGitHubReleaseBody(OkHttpClient client, String url) {
+    private static final class FetchResult {
+        @Nullable final String body;
+        @Nullable final String error;
+
+        FetchResult(@Nullable String body, @Nullable String error) {
+            this.body = body;
+            this.error = error;
+        }
+    }
+
+    private FetchResult fetchGitHubReleaseBody(OkHttpClient client, String url) {
         Request request = new Request.Builder()
                 .url(url)
                 .header("Accept", "application/vnd.github.v3+json")
@@ -125,13 +183,32 @@ public class UpdateHelper extends BaseRemoteHelper {
                 .build();
         try (Response response = client.newCall(request).execute()) {
             if (!response.isSuccessful()) {
-                FileLog.d("UpdateHelper: GitHub API " + url + " returned HTTP " + response.code());
-                return null;
+                String err = "GitHub API HTTP " + response.code();
+                FileLog.d("UpdateHelper: " + url + " returned HTTP " + response.code());
+                return new FetchResult(null, err);
             }
-            return response.body() != null ? response.body().string() : null;
+            String body = response.body() != null ? response.body().string() : null;
+            if (TextUtils.isEmpty(body)) {
+                return new FetchResult(null, "Empty response from GitHub");
+            }
+            return new FetchResult(body, null);
         } catch (Exception e) {
             FileLog.e(e);
-            return null;
+            return new FetchResult(null, e.getMessage());
+        }
+    }
+
+    private static final class GitHubApkAsset {
+        final String name;
+        final String downloadUrl;
+        final long size;
+        @Nullable final String digest;
+
+        GitHubApkAsset(String name, String downloadUrl, long size, @Nullable String digest) {
+            this.name = name;
+            this.downloadUrl = downloadUrl;
+            this.size = size;
+            this.digest = digest;
         }
     }
 
@@ -142,44 +219,47 @@ public class UpdateHelper extends BaseRemoteHelper {
         }
         try {
             JSONObject json = new JSONObject(jsonStr);
-            String tagName = json.optString("tag_name", "");
+            String tagName = json.optString("tag_name", "").trim();
+            String releaseName = json.optString("name", "").trim();
             String body = json.optString("body", "");
             JSONArray assets = json.optJSONArray("assets");
 
-            boolean shouldUpdate = updateAlways || isNewerReleaseVersion(tagName);
+            if (assets == null || assets.length() == 0) {
+                notifyDelegate(delegate, null, null);
+                return;
+            }
 
-            if (shouldUpdate && assets != null && assets.length() > 0) {
-                Map<String, String> urlsByAbi = collectApkUrlsByAbi(assets);
-                String chosenUrl = pickByAbiPreference(urlsByAbi);
-                if (!TextUtils.isEmpty(chosenUrl)) {
-                    String chosenFileName = "";
-                    for (int i = 0; i < assets.length(); i++) {
-                        JSONObject asset = assets.getJSONObject(i);
-                        if (chosenUrl.equals(asset.optString("browser_download_url", ""))) {
-                            chosenFileName = asset.optString("name", "");
-                            break;
-                        }
-                    }
+            Map<String, GitHubApkAsset> assetsByAbi = collectApkAssetsByAbi(assets);
+            GitHubApkAsset chosenAsset = pickByAbiPreference(assetsByAbi);
+            if (chosenAsset == null || TextUtils.isEmpty(chosenAsset.downloadUrl)) {
+                notifyDelegate(delegate, null, null);
+                return;
+            }
 
-                    String changelog = body;
-                    if (!TextUtils.isEmpty(chosenFileName)) {
-                        if (!TextUtils.isEmpty(changelog)) {
-                            changelog += "\n\nAPK: " + chosenFileName;
-                        } else {
-                            changelog = "APK: " + chosenFileName;
-                        }
-                    }
+            int remoteVersionCode = resolveReleaseVersionCode(tagName, releaseName, chosenAsset.name);
+            boolean shouldUpdate = updateAlways || (remoteVersionCode > BuildConfig.VERSION_CODE);
+            if (!shouldUpdate) {
+                notifyDelegate(delegate, null, null);
+                return;
+            }
 
-                    TLRPC.TL_help_appUpdate update = new TLRPC.TL_help_appUpdate();
-                    update.version = tagName;
-                    update.text = changelog;
-                    update.url = chosenUrl;
-                    update.flags |= 4;
-                    notifyDelegate(delegate, update, null);
-                    return;
+            ApkDownloader.registerAssetMeta(chosenAsset.downloadUrl, chosenAsset.size, chosenAsset.digest);
+
+            String changelog = body;
+            if (!TextUtils.isEmpty(chosenAsset.name)) {
+                if (!TextUtils.isEmpty(changelog)) {
+                    changelog += "\n\nAPK: " + chosenAsset.name;
+                } else {
+                    changelog = "APK: " + chosenAsset.name;
                 }
             }
-            notifyDelegate(delegate, null, null);
+
+            TLRPC.TL_help_appUpdate update = new TLRPC.TL_help_appUpdate();
+            update.version = formatReleaseVersionLabel(tagName, releaseName, chosenAsset.name, remoteVersionCode);
+            update.text = changelog;
+            update.url = chosenAsset.downloadUrl;
+            update.flags |= 4;
+            notifyDelegate(delegate, update, null);
         } catch (Exception e) {
             FileLog.e(e);
             notifyDelegate(delegate, null, e.getMessage());
@@ -188,56 +268,102 @@ public class UpdateHelper extends BaseRemoteHelper {
 
     public static String extractAbi(String fileName) {
         if (TextUtils.isEmpty(fileName)) return null;
-        String lower = fileName.toLowerCase();
+        String lower = fileName.toLowerCase(Locale.US);
         if (lower.contains("arm64-v8a")) return "arm64-v8a";
+        if (lower.contains("armeabi-v7a")) return "armeabi-v7a";
         if (lower.contains("x86_64")) return "x86_64";
         if (lower.contains("universal")) return "universal";
         return null;
     }
 
-    private Map<String, String> collectApkUrlsByAbi(JSONArray assets) throws JSONException {
-        Map<String, String> urls = new HashMap<>();
+    private Map<String, GitHubApkAsset> collectApkAssetsByAbi(JSONArray assets) throws JSONException {
+        Map<String, GitHubApkAsset> map = new HashMap<>();
         for (int i = 0; i < assets.length(); i++) {
             JSONObject asset = assets.getJSONObject(i);
             String name = asset.optString("name", "");
             String downloadUrl = asset.optString("browser_download_url", "");
-            if (!name.endsWith(".apk")) continue;
-
+            if (!name.toLowerCase(Locale.US).endsWith(".apk") || TextUtils.isEmpty(downloadUrl)) {
+                continue;
+            }
             String abi = extractAbi(name);
             if (abi != null) {
-                urls.put(abi, downloadUrl);
+                long size = asset.optLong("size", 0L);
+                String digest = asset.isNull("digest") ? null : asset.optString("digest", null);
+                map.put(abi, new GitHubApkAsset(name, downloadUrl, size, digest));
             }
         }
-        return urls;
+        return map;
     }
 
-    private boolean isNewerReleaseVersion(String remoteTag) {
-        if (TextUtils.isEmpty(remoteTag)) return false;
-
-        String cleanRemote = stripLeadingV(remoteTag).trim();
-        Integer remoteCode = tryParseInt(cleanRemote);
-        if (remoteCode != null) {
-            // Pure integer tag: compare directly against versionCode
-            return remoteCode > BuildConfig.VERSION_CODE;
+    private int resolveReleaseVersionCode(String tagName, String releaseName, String apkFileName) {
+        Integer code = parseVersionCodeFromString(tagName);
+        if (code != null) {
+            return code;
         }
+        code = parseVersionCodeFromString(releaseName);
+        if (code != null) {
+            return code;
+        }
+        if (!TextUtils.isEmpty(apkFileName)) {
+            Matcher matcher = APK_FILENAME_PATTERN.matcher(apkFileName);
+            if (matcher.matches()) {
+                Integer fromPattern = tryParseInt(matcher.group(3));
+                if (fromPattern != null && fromPattern > 0) {
+                    return fromPattern;
+                }
+            }
+            Matcher fallbackMatcher = APK_VERSION_CODE_PATTERN.matcher(apkFileName);
+            if (fallbackMatcher.find()) {
+                Integer fromFallback = tryParseInt(fallbackMatcher.group(1));
+                if (fromFallback != null && fromFallback > 0) {
+                    return fromFallback;
+                }
+            }
+        }
+        return 0;
+    }
 
-        // If tag contains dots or hyphens, try to extract trailing/leading number
-        String[] parts = cleanRemote.split("[.-]");
+    @Nullable
+    private Integer parseVersionCodeFromString(String value) {
+        if (TextUtils.isEmpty(value)) return null;
+        String clean = stripLeadingV(value).trim();
+        Integer direct = tryParseInt(clean);
+        if (direct != null && direct > 0) {
+            return direct;
+        }
+        String[] parts = clean.split("[.\\-()\\s]+");
         for (int i = parts.length - 1; i >= 0; i--) {
             Integer code = tryParseInt(parts[i]);
             if (code != null && code >= 1000) {
-                return code > BuildConfig.VERSION_CODE;
+                return code;
             }
         }
+        return null;
+    }
 
-        return false;
+    private String formatReleaseVersionLabel(String tagName, String releaseName, String apkFileName, int versionCode) {
+        if (!TextUtils.isEmpty(apkFileName)) {
+            Matcher matcher = APK_FILENAME_PATTERN.matcher(apkFileName);
+            if (matcher.matches()) {
+                String semver = matcher.group(1);
+                if (!TextUtils.isEmpty(semver)) {
+                    return versionCode > 0 ? "v" + semver + " (" + versionCode + ")" : "v" + semver;
+                }
+            }
+        }
+        if (!TextUtils.isEmpty(releaseName)) {
+            return releaseName;
+        }
+        return !TextUtils.isEmpty(tagName) ? tagName : String.valueOf(versionCode);
     }
 
     private static String stripLeadingV(String s) {
         return (s.length() > 0 && (s.charAt(0) == 'v' || s.charAt(0) == 'V')) ? s.substring(1) : s;
     }
 
-    private static Integer tryParseInt(String s) {
+    @Nullable
+    private static Integer tryParseInt(@Nullable String s) {
+        if (TextUtils.isEmpty(s)) return null;
         try {
             return Integer.parseInt(s);
         } catch (NumberFormatException e) {
@@ -291,21 +417,6 @@ public class UpdateHelper extends BaseRemoteHelper {
             return;
         }
 
-        String tag = "#" + getTag();
-        for (TLRPC.Message message : messages) {
-            if (!TextUtils.isEmpty(message.message) && message.message.startsWith(tag)) {
-                try {
-                    JSONObject json = new JSONObject(message.message.substring(tag.length()).trim());
-                    ArrayList<JSONObject> responses = new ArrayList<>();
-                    responses.add(json);
-                    onLoadSuccess(responses, delegate);
-                    return;
-                } catch (JSONException e) {
-                    FileLog.e(e);
-                }
-            }
-        }
-
         ApkReleaseGroup latestRelease = findLatestApkReleaseGroup(messages);
         if (latestRelease == null || latestRelease.abiDocuments.isEmpty()) {
             notifyDelegate(delegate, null, null);
@@ -346,15 +457,16 @@ public class UpdateHelper extends BaseRemoteHelper {
     }
 
     private ApkReleaseGroup findLatestApkReleaseGroup(ArrayList<TLRPC.Message> messages) {
-        // Group APKs by versionCode + commit. Builds share one versionCode, and history is
-        // newest first, so the first group seen with the highest versionCode is the latest build.
+        // History is returned newest first. Group APKs by versionCode + commit (and link captions
+        // from the same media group). The first group seen with the highest versionCode is latest.
         Map<String, ApkReleaseGroup> groups = new HashMap<>();
+        Map<Long, ApkReleaseGroup> groupsByMediaGroupId = new HashMap<>();
         ApkReleaseGroup latest = null;
 
         for (TLRPC.Message message : messages) {
             if (message.media != null && message.media.document != null) {
                 String fileName = FileLoader.getDocumentFileName(message.media.document);
-                if (fileName == null || !fileName.endsWith(".apk")) continue;
+                if (fileName == null || !fileName.toLowerCase(Locale.US).endsWith(".apk")) continue;
 
                 Matcher matcher = APK_FILENAME_PATTERN.matcher(fileName);
                 if (!matcher.matches()) continue;
@@ -364,21 +476,27 @@ public class UpdateHelper extends BaseRemoteHelper {
                 int versionCode = tryParseIntOrZero(matcher.group(3));
                 String abi = extractAbi(fileName);
                 if (abi == null && matcher.group(4) != null) {
-                    abi = matcher.group(4).toLowerCase();
+                    abi = matcher.group(4).toLowerCase(Locale.US);
                 }
 
                 String key = versionCode + ":" + commit;
                 ApkReleaseGroup group = groups.get(key);
+                if (group == null && message.grouped_id != 0) {
+                    group = groupsByMediaGroupId.get(message.grouped_id);
+                }
                 if (group == null) {
                     group = new ApkReleaseGroup(version, commit, versionCode, message.grouped_id);
                     groups.put(key, group);
+                    if (message.grouped_id != 0) {
+                        groupsByMediaGroupId.put(message.grouped_id, group);
+                    }
                 }
                 if (latest == null || versionCode > latest.versionCode) {
                     latest = group;
                 }
 
-                if (abi != null && !group.abiDocuments.containsKey(abi.toLowerCase())) {
-                    group.abiDocuments.put(abi.toLowerCase(), message.media.document);
+                if (abi != null && !group.abiDocuments.containsKey(abi)) {
+                    group.abiDocuments.put(abi, message.media.document);
                 }
                 if (!TextUtils.isEmpty(message.message) && TextUtils.isEmpty(group.changelog)) {
                     group.changelog = message.message;
@@ -389,7 +507,7 @@ public class UpdateHelper extends BaseRemoteHelper {
         return latest;
     }
 
-    private static int tryParseIntOrZero(String s) {
+    private static int tryParseIntOrZero(@Nullable String s) {
         Integer v = tryParseInt(s);
         return v != null ? v : 0;
     }
@@ -412,6 +530,9 @@ public class UpdateHelper extends BaseRemoteHelper {
     }
 
     private boolean isNewerBeta(String remoteCommit, int remoteVersionCode) {
+        if (remoteVersionCode <= 0) {
+            return false;
+        }
         int currentVersionCode = BuildConfig.VERSION_CODE;
         String currentVersionString = BuildConfig.BUILD_VERSION_STRING;
 
@@ -430,12 +551,9 @@ public class UpdateHelper extends BaseRemoteHelper {
         if (Build.SUPPORTED_ABIS != null) {
             for (String abi : Build.SUPPORTED_ABIS) {
                 if (abi == null) continue;
-                String lower = abi.toLowerCase();
-                if ("arm64-v8a".equals(lower) && map.containsKey("arm64-v8a")) {
-                    return map.get("arm64-v8a");
-                }
-                if ("x86_64".equals(lower) && map.containsKey("x86_64")) {
-                    return map.get("x86_64");
+                String lower = abi.toLowerCase(Locale.US);
+                if (map.containsKey(lower)) {
+                    return map.get(lower);
                 }
             }
         }
