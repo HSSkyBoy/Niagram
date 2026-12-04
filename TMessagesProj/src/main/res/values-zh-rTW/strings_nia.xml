@@ -389,6 +389,14 @@
     <string name="AutoCheckUpdateSwitch">更新頻道</string>
     <string name="AutoCheckUpdateRelease">穩定版</string>
     <string name="AutoCheckUpdateBeta">測試版</string>
+    <string name="UpdateInstalling">正在安裝更新…</string>
+    <string name="UpdateInstallInProgress">更新安裝正在進行中。</string>
+    <string name="UpdateInstallVerificationFailed">更新套件驗證失敗，已自動刪除。</string>
+    <string name="UpdateInstallConfirmTitle">確認應用程式更新</string>
+    <string name="UpdateInstallConfirmText">點擊以確認安裝 Niagram 更新。</string>
+    <string name="UpdateInstalledTitle">Niagram 已更新</string>
+    <string name="UpdateInstalledText">已更新至 %1$s，點擊開啟。</string>
+    <string name="UpdateInstallFailed">更新安裝失敗：%1$s</string>
     <string name="YourVersionIsLatestNax">已是最新版本。</string>
     <string name="PremiumElements">Premium 元素</string>
     <string name="PremiumItemBoosts">助推標誌</string>
