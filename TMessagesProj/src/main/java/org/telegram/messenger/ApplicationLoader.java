@@ -62,6 +62,7 @@ import java.util.concurrent.CountDownLatch;
 
 import top.nkbe.niagram.utils.AndroidUtil;
 import top.nkbe.niagram.config.NyaConfig;
+import top.nkbe.niagram.helpers.remote.SilentApkInstaller;
 import top.nkbe.niagram.utils.ProxyUtil;
 import com.google.firebase.analytics.FirebaseAnalytics;
 import com.google.firebase.crashlytics.FirebaseCrashlytics;
@@ -767,9 +768,51 @@ public class ApplicationLoader extends Application {
                 AlertsCreator.createApkRestrictedDialog(activity, null).show();
                 return false;
             }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                final Activity finalActivity = activity;
+                final File finalFile = file;
+                new Thread(() -> {
+                    boolean startedSilently = SilentApkInstaller.INSTANCE.installSilently(ApplicationLoader.applicationContext, finalFile, new SilentApkInstaller.Callback() {
+                        @Override
+                        public void onSuccess() {
+                        }
+                        @Override
+                        public void onPendingUserAction(Intent intent) {
+                            AndroidUtilities.runOnUIThread(() -> {
+                                try {
+                                    if (finalActivity != null && !finalActivity.isFinishing()) {
+                                        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                                        finalActivity.startActivity(intent);
+                                    }
+                                } catch (Exception e) {
+                                    FileLog.e(e);
+                                }
+                            });
+                        }
+                        @Override
+                        public void onFailure(int status, String message) {
+                            AndroidUtilities.runOnUIThread(() -> installViaActionView(finalActivity, finalFile));
+                        }
+                    });
+                    if (!startedSilently) {
+                        AndroidUtilities.runOnUIThread(() -> installViaActionView(finalActivity, finalFile));
+                    }
+                }).start();
+                return true;
+            }
+            return installViaActionView(activity, file);
+        } catch (Exception e) {
+            FileLog.e(e);
+            return false;
+        }
+    }
+    private boolean installViaActionView(Activity activity, File file) {
+        try {
+            if (activity == null || activity.isFinishing() || file == null || !file.exists()) {
+                return false;
+            }
             Intent intent = new Intent(Intent.ACTION_VIEW);
             intent.setFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-
             if (Build.VERSION.SDK_INT >= 24) {
                 intent.setDataAndType(FileProvider.getUriForFile(activity, ApplicationLoader.getApplicationId() + ".provider", file), "application/vnd.android.package-archive");
             } else {
@@ -786,6 +829,9 @@ public class ApplicationLoader extends Application {
             return false;
         }
     }
+            
+            
+        
 
     @Nullable
     public static Intent registerReceiverNotExported(@Nullable BroadcastReceiver receiver, IntentFilter filter) {
