@@ -306,7 +306,7 @@ public class FileLoadOperation {
             downloadChunkSizeBig = 1024 * 1024;
             maxDownloadRequests = 12;
             maxDownloadRequestsBig = 12;
-        } else if ((speedBoost == NyaConfig.ENHANCED_LOADER_BALANCED || preloadPrefixSize > 0 || MessagesController.getInstance(currentAccount).getfileExperimentalParams) && !forceSmallChunk) {
+        } else if ((speedBoost == NyaConfig.ENHANCED_LOADER_BALANCED || preloadPrefixSize > 0 || MessagesController.getInstance(currentAccount).config.getfileExperimentalParams.get()) && !forceSmallChunk) {
             downloadChunkSizeBig = 1024 * 512;
             maxDownloadRequests = 8;
             maxDownloadRequestsBig = 8;
@@ -860,7 +860,7 @@ public class FileLoadOperation {
     // Snapshot the policy for this operation, including its connection pool.
     // Streams use it too, like TDLib, which shares one downloader between streaming and downloads.
     private void updateDownloadByteBudget() {
-        useDownloadByteBudget = !MessagesController.getInstance(currentAccount).downloadImprovementKillswitch &&
+        useDownloadByteBudget = !MessagesController.getInstance(currentAccount).config.downloadImprovementKillswitch.get() &&
                 totalBytesCount > 0 && key == null && !encryptFile && !isPreloadVideoOperation && preloadPrefixSize == 0;
         if (useDownloadByteBudget) {
             boolean premium = UserConfig.getInstance(currentAccount).isPremium();
@@ -2603,7 +2603,7 @@ public class FileLoadOperation {
                         requestedBytesCount -= requestInfo.chunkSize;
                         removePart(notRequestedBytesRanges, requestInfo.offset, requestInfo.offset + requestInfo.chunkSize);
                         return;
-                    } else if (FileRefController.isFileRefError(error.text)) {
+                    } else if (FileRefController.isFileRefError(error.text) || (!requestedReference && location instanceof TLRPC.TL_inputPeerPhotoFileLocation && FileRefController.isPeerPhotoRefError(error.text))) {
                         requestReference(requestInfo);
                         return;
                     } else if (request instanceof TLRPC.TL_upload_getCdnFile) {

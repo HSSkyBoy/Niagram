@@ -2,14 +2,15 @@ package org.telegram.ui.iv;
 
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
-import android.text.TextUtils;
 
 import org.telegram.utils.code.highlight.CodeHighlighting;
 import org.telegram.tgnet.tl.TL_iv;
+import org.telegram.tgnet.tl.TL_keyboard;
 import org.telegram.ui.Components.QuoteSpan;
 import org.telegram.ui.Components.TextStyleSpan;
 
 import java.util.ArrayList;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -158,7 +159,7 @@ public class RichMessageConvert {
             final TL_iv.pageBlockDetails d = (TL_iv.pageBlockDetails) block;
             final ArrayList<CharSequence> parts = new ArrayList<>();
             final CharSequence title = RichTextStyle.toSpannable(d.title);
-            if (!TextUtils.isEmpty(title)) parts.add(title);
+            if (!isEmpty(title)) parts.add(title);
             collectBlocks(parts, d.blocks);
             return parts.isEmpty() ? null : join(parts);
         }
@@ -171,12 +172,12 @@ public class RichMessageConvert {
         }
 
         if (block instanceof TL_iv.pageBlockTable) {
-            return renderTable((TL_iv.pageBlockTable) block);
+            return renderTable((TL_iv.pageBlockTable) block, false, ANDROID_OPS);
         }
 
         if (block instanceof TL_iv.pageBlockMath) {
             final String source = ((TL_iv.pageBlockMath) block).source;
-            if (TextUtils.isEmpty(source)) return null;
+            if (isEmpty(source)) return null;
             return mono(new SpannableStringBuilder(source));
         }
 
@@ -186,7 +187,7 @@ public class RichMessageConvert {
 
         if (isHeading(block)) {
             final CharSequence t = bold(RichTextStyle.toSpannable(block.text, block));
-            return TextUtils.isEmpty(t) ? null : t;
+            return isEmpty(t) ? null : t;
         }
 
         if (block instanceof TL_iv.pageBlockAuthorDate) {
@@ -222,29 +223,34 @@ public class RichMessageConvert {
         for (TL_iv.PageListOrderedItem item : items) {
             final CharSequence text = orderedItemText(item);
             if (text == null) { counter++; continue; }
-            final String num = !TextUtils.isEmpty(item.num) ? item.num : String.valueOf(counter);
+            final String num = !isEmpty(item.num) ? item.num : String.valueOf(counter);
             lines.add(prefixed(num + ".  ", text));
             counter++;
         }
         return lines.isEmpty() ? null : join(lines);
     }
 
-    private static CharSequence renderTable(TL_iv.pageBlockTable table) {
+    private static CharSequence renderTable(TL_iv.pageBlockTable table, boolean simple, RenderOps ops) {
+        if (table == null) return null;
         final ArrayList<CharSequence> lines = new ArrayList<>();
-        final CharSequence title = RichTextStyle.toSpannable(table.title);
-        if (!TextUtils.isEmpty(title)) lines.add(title);
+        final CharSequence title = ops.richText(table.title, table, simple);
+        if (!isEmpty(title)) lines.add(title);
         if (table.rows != null) {
             for (TL_iv.pageTableRow row : table.rows) {
                 if (row.cells == null || row.cells.isEmpty()) continue;
-                final SpannableStringBuilder line = new SpannableStringBuilder();
+                final ArrayList<CharSequence> cells = new ArrayList<>(row.cells.size());
                 for (int c = 0; c < row.cells.size(); c++) {
-                    if (c > 0) line.append("  |  ");
-                    line.append(RichTextStyle.toSpannable(row.cells.get(c).text));
+                    final TL_iv.pageTableCell cell = row.cells.get(c);
+                    CharSequence cellCs = ops.richText(cell.text, table, simple);
+                    if (cell.header && !isEmpty(cellCs)) {
+                        cellCs = ops.bold(cellCs);
+                    }
+                    cells.add(nullToEmpty(cellCs));
                 }
-                lines.add(line);
+                lines.add(ops.joinTableRow(cells));
             }
         }
-        return lines.isEmpty() ? null : join(lines);
+        return lines.isEmpty() ? null : ops.join(lines);
     }
 
     private static CharSequence listItemText(TL_iv.PageListItem item) {
@@ -271,9 +277,9 @@ public class RichMessageConvert {
         if (block.caption == null) return null;
         final SpannableStringBuilder sb = new SpannableStringBuilder();
         final CharSequence text = RichTextStyle.toSpannable(block.caption.text);
-        if (!TextUtils.isEmpty(text)) sb.append(text);
+        if (!isEmpty(text)) sb.append(text);
         final CharSequence credit = RichTextStyle.toSpannable(block.caption.credit);
-        if (!TextUtils.isEmpty(credit)) {
+        if (!isEmpty(credit)) {
             if (sb.length() > 0) sb.append('\n');
             sb.append(credit);
         }
@@ -283,7 +289,7 @@ public class RichMessageConvert {
     private static CharSequence quoted(CharSequence text, TL_iv.RichText caption) {
         final SpannableStringBuilder sb = new SpannableStringBuilder(text == null ? "" : text);
         final CharSequence author = RichTextStyle.toSpannable(caption);
-        if (!TextUtils.isEmpty(author)) {
+        if (!isEmpty(author)) {
             if (sb.length() > 0) sb.append('\n');
             sb.append("— ").append(author);
         }
@@ -307,7 +313,7 @@ public class RichMessageConvert {
     }
 
     private static CharSequence styled(CharSequence text, int flags) {
-        if (TextUtils.isEmpty(text)) return text;
+        if (isEmpty(text)) return text;
         final SpannableStringBuilder sb = new SpannableStringBuilder(text);
         final TextStyleSpan.TextStyleRun run = new TextStyleSpan.TextStyleRun();
         run.flags = flags;
@@ -367,47 +373,216 @@ public class RichMessageConvert {
         return rt != null && !(rt instanceof TL_iv.textEmpty) && !RichTextStyle.plainOf(rt).isEmpty();
     }
 
-    public static CharSequence rowsToCharSequence(List<BlockRow> rows) {
-        return rowsToCharSequence(rows, false);
+    private static boolean isEmpty(CharSequence cs) {
+        return cs == null || cs.length() == 0;
     }
 
-    private static CharSequence rowsToCharSequence(List<BlockRow> rows, boolean simple) {
+    interface RenderOps {
+        CharSequence richText(TL_iv.RichText rt, TL_iv.PageBlock block, boolean simple);
+        CharSequence bold(CharSequence text);
+        CharSequence mono(String source);
+        CharSequence preformatted(TL_iv.RichText rt, TL_iv.PageBlock block, String language, boolean simple);
+        CharSequence prefixed(String prefix, CharSequence text);
+        CharSequence quotedLines(ArrayList<CharSequence> lines, boolean collapsed);
+        CharSequence joinTableRow(ArrayList<CharSequence> cells);
+        CharSequence join(ArrayList<CharSequence> parts);
+        CharSequence captionText(TL_iv.PageBlock block);
+    }
+
+    private static final RenderOps ANDROID_OPS = new RenderOps() {
+        @Override
+        public CharSequence richText(TL_iv.RichText rt, TL_iv.PageBlock block, boolean simple) {
+            return simple ? RichTextStyle.toSimpleSpannable(rt, block) : RichTextStyle.toSpannable(rt, block);
+        }
+
+        @Override
+        public CharSequence bold(CharSequence text) {
+            return RichMessageConvert.bold(text);
+        }
+
+        @Override
+        public CharSequence mono(String source) {
+            return RichMessageConvert.mono(new SpannableStringBuilder(source));
+        }
+
+        @Override
+        public CharSequence preformatted(TL_iv.RichText rt, TL_iv.PageBlock block, String language, boolean simple) {
+            final SpannableStringBuilder sb = new SpannableStringBuilder(richText(rt, block, simple));
+            sb.setSpan(new CodeHighlighting.Span(true, 0, null, language, sb.toString()), 0, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            return sb;
+        }
+
+        @Override
+        public CharSequence prefixed(String prefix, CharSequence text) {
+            return RichMessageConvert.prefixed(prefix, text);
+        }
+
+        @Override
+        public CharSequence quotedLines(ArrayList<CharSequence> lines, boolean collapsed) {
+            final SpannableStringBuilder q = new SpannableStringBuilder();
+            for (int i = 0; i < lines.size(); i++) {
+                if (i > 0) q.append('\n');
+                q.append(lines.get(i));
+            }
+            if (q.length() > 0) QuoteSpan.putQuote(q, 0, q.length(), collapsed);
+            return q;
+        }
+
+        @Override
+        public CharSequence joinTableRow(ArrayList<CharSequence> cells) {
+            final SpannableStringBuilder line = new SpannableStringBuilder();
+            for (int i = 0; i < cells.size(); i++) {
+                if (i > 0) line.append("  |  ");
+                line.append(cells.get(i));
+            }
+            return line;
+        }
+
+        @Override
+        public CharSequence join(ArrayList<CharSequence> parts) {
+            return RichMessageConvert.join(parts);
+        }
+
+        @Override
+        public CharSequence captionText(TL_iv.PageBlock block) {
+            return RichMessageConvert.captionText(block);
+        }
+    };
+
+    private static final RenderOps PLAIN_OPS = new RenderOps() {
+        @Override
+        public CharSequence richText(TL_iv.RichText rt, TL_iv.PageBlock block, boolean simple) {
+            return RichTextStyle.plainOf(rt);
+        }
+
+        @Override
+        public CharSequence bold(CharSequence text) {
+            return text;
+        }
+
+        @Override
+        public CharSequence mono(String source) {
+            return source;
+        }
+
+        @Override
+        public CharSequence preformatted(TL_iv.RichText rt, TL_iv.PageBlock block, String language, boolean simple) {
+            return RichTextStyle.plainOf(rt);
+        }
+
+        @Override
+        public CharSequence prefixed(String prefix, CharSequence text) {
+            return (prefix == null ? "" : prefix) + (text == null ? "" : text);
+        }
+
+        @Override
+        public CharSequence quotedLines(ArrayList<CharSequence> lines, boolean collapsed) {
+            return join(lines);
+        }
+
+        @Override
+        public CharSequence joinTableRow(ArrayList<CharSequence> cells) {
+            final StringBuilder line = new StringBuilder();
+            for (int i = 0; i < cells.size(); i++) {
+                if (i > 0) line.append("  |  ");
+                line.append(cells.get(i));
+            }
+            return line.toString();
+        }
+
+        @Override
+        public CharSequence join(ArrayList<CharSequence> parts) {
+            final StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < parts.size(); i++) {
+                if (i > 0) sb.append('\n');
+                sb.append(parts.get(i));
+            }
+            return sb.toString();
+        }
+
+        @Override
+        public CharSequence captionText(TL_iv.PageBlock block) {
+            if (block.caption == null) return null;
+            final String text = RichTextStyle.plainOf(block.caption.text);
+            final String credit = RichTextStyle.plainOf(block.caption.credit);
+            if (!isEmpty(text) && !isEmpty(credit)) return text + "\n" + credit;
+            if (!isEmpty(text)) return text;
+            return !isEmpty(credit) ? credit : null;
+        }
+    };
+
+    public static CharSequence rowsToCharSequence(List<BlockRow> rows) {
+        return rowsToCharSequence(rows, false, ANDROID_OPS);
+    }
+
+    private static CharSequence rowsToCharSequence(List<BlockRow> rows, boolean simple, RenderOps ops) {
         final ArrayList<CharSequence> units = new ArrayList<>();
+        final int[] orderedCounters = new int[16];
+        int prevLevel = 0;
         int i = 0;
         while (rows != null && i < rows.size()) {
             final BlockRow r = rows.get(i);
+            if (r == null || r.detailsEnd) {
+                i++;
+                continue;
+            }
+            if (r.level < prevLevel) {
+                for (int lv = r.level + 1; lv < orderedCounters.length; lv++) {
+                    orderedCounters[lv] = 0;
+                }
+            }
             if (!r.quoteIds.isEmpty()) {
                 final long qid = r.quoteIds.get(0);
-                final SpannableStringBuilder q = new SpannableStringBuilder();
+                final ArrayList<CharSequence> qLines = new ArrayList<>();
                 int j = i;
                 while (j < rows.size() && !rows.get(j).quoteIds.isEmpty() && rows.get(j).quoteIds.get(0) == qid) {
-                    if (j > i) q.append('\n');
-                    q.append(renderLeaf(rows.get(j), simple));
+                    qLines.add(renderLeaf(rows.get(j), simple, ops));
                     j++;
                 }
-                if (q.length() > 0) QuoteSpan.putQuote(q, 0, q.length(), false);
-                units.add(q);
+                units.add(ops.quotedLines(qLines, false));
+                prevLevel = r.level;
                 i = j;
             } else if (isQuoteLeaf(r.block)) {
-                final CharSequence text = simple
-                        ? RichTextStyle.toSimpleSpannable(r.block.text, r.block)
-                        : RichTextStyle.toSpannable(r.block.text, r.block);
-                final SpannableStringBuilder q = new SpannableStringBuilder(text);
+                final ArrayList<CharSequence> qLines = new ArrayList<>(1);
+                qLines.add(nullToEmpty(ops.richText(r.block.text, r.block, simple)));
                 final boolean collapsed = r.block instanceof TL_iv.pageBlockBlockquote
                         && ((TL_iv.pageBlockBlockquote) r.block).collapsed;
-                if (q.length() > 0) QuoteSpan.putQuote(q, 0, q.length(), collapsed);
-                units.add(q);
+                units.add(ops.quotedLines(qLines, collapsed));
+                prevLevel = r.level;
                 i++;
             } else {
-                units.add(renderLeaf(r, simple));
+                CharSequence leaf = renderLeaf(r, simple, ops);
+                if (r.level > 0) {
+                    final String prefix;
+                    if (r.checkbox) {
+                        prefix = r.checked ? "☑  " : "☐  ";
+                    } else if (r.num > 0) {
+                        final int idx = Math.min(r.level, orderedCounters.length - 1);
+                        orderedCounters[idx]++;
+                        prefix = orderedCounters[idx] + ".  ";
+                    } else {
+                        prefix = "•  ";
+                    }
+                    leaf = ops.prefixed(prefix, leaf);
+                } else {
+                    for (int lv = 0; lv < orderedCounters.length; lv++) orderedCounters[lv] = 0;
+                }
+                if (!isEmpty(leaf)) {
+                    units.add(leaf);
+                }
+                prevLevel = r.level;
                 i++;
             }
         }
-        return join(units);
+        return ops.join(units);
+    }
+
+    static String rowsToPlainSimpleMessage(List<BlockRow> rows) {
+        return rowsToCharSequence(rows, true, PLAIN_OPS).toString();
     }
 
     public static CharSequence rowsToSimpleMessage(List<BlockRow> rows) {
-        final SpannableStringBuilder sb = new SpannableStringBuilder(rowsToCharSequence(rows, true));
+        final SpannableStringBuilder sb = new SpannableStringBuilder(rowsToCharSequence(rows, true, ANDROID_OPS));
         final int n = sb.length();
         RichTextStyle.setStyle(sb, 0, n, RichTextStyle.MARKED, false);
         RichTextStyle.setStyle(sb, 0, n, RichTextStyle.SUBSCRIPT, false);
@@ -445,17 +620,45 @@ public class RichMessageConvert {
         return b instanceof TL_iv.pageBlockBlockquote || b instanceof TL_iv.pageBlockPullquote;
     }
 
-    private static CharSequence renderLeaf(BlockRow r, boolean simple) {
-        final CharSequence cs = simple
-                ? RichTextStyle.toSimpleSpannable(r.block == null ? null : r.block.text, r.block)
-                : RichTextStyle.toSpannable(r.block == null ? null : r.block.text, r.block);
-        if (r.block instanceof TL_iv.pageBlockPreformatted) {
-            final SpannableStringBuilder sb = new SpannableStringBuilder(cs);
-            final String lng = ((TL_iv.pageBlockPreformatted) r.block).language;
-            sb.setSpan(new CodeHighlighting.Span(true, 0, null, lng, sb.toString()), 0, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-            return sb;
+    private static CharSequence nullToEmpty(CharSequence cs) {
+        return cs == null ? "" : cs;
+    }
+
+    private static CharSequence renderLeaf(BlockRow r, boolean simple, RenderOps ops) {
+        if (r == null || r.block == null) return "";
+        final TL_iv.PageBlock block = r.block;
+        if (block instanceof TL_iv.pageBlockTable) {
+            return nullToEmpty(renderTable((TL_iv.pageBlockTable) block, simple, ops));
         }
-        return cs;
+        if (block instanceof TL_iv.pageBlockDetails) {
+            final TL_iv.pageBlockDetails d = (TL_iv.pageBlockDetails) block;
+            return nullToEmpty(ops.richText(d.title, d, simple));
+        }
+        if (block instanceof TL_iv.pageBlockMath) {
+            final String src = ((TL_iv.pageBlockMath) block).source;
+            return isEmpty(src) ? "" : ops.mono(src);
+        }
+        if (block instanceof TL_iv.pageBlockDivider) {
+            return "——————————";
+        }
+        if (isHeading(block)) {
+            return nullToEmpty(ops.bold(ops.richText(block.text, block, simple)));
+        }
+        if (block instanceof TL_iv.pageBlockAuthorDate) {
+            final TL_iv.pageBlockAuthorDate ad = (TL_iv.pageBlockAuthorDate) block;
+            return nullToEmpty(ops.richText(ad.author, ad, simple));
+        }
+        if (block instanceof TL_iv.pageBlockPreformatted) {
+            final String lng = ((TL_iv.pageBlockPreformatted) block).language;
+            return ops.preformatted(block.text, block, lng, simple);
+        }
+        if (block instanceof TL_iv.pageBlockParagraph
+                || block instanceof TL_iv.pageBlockFooter
+                || block instanceof TL_iv.pageBlockKicker
+                || block instanceof TL_iv.pageBlockThinking) {
+            return nullToEmpty(ops.richText(block.text, block, simple));
+        }
+        return nullToEmpty(ops.captionText(block));
     }
 
     private static boolean isHeading(TL_iv.PageBlock b) {
@@ -469,5 +672,60 @@ public class RichMessageConvert {
             || b instanceof TL_iv.pageBlockHeading4
             || b instanceof TL_iv.pageBlockHeading5
             || b instanceof TL_iv.pageBlockHeading6;
+    }
+
+    private static void clearRichTextParents(TL_iv.RichText t) {
+        if (t == null) return;
+        t.parentRichText = null;
+        if (t.text != null) clearRichTextParents(t.text);
+        if (t.texts != null) {
+            for (TL_iv.RichText c : t.texts) clearRichTextParents(c);
+        }
+    }
+
+    public static void clearRichTextParentsInBlock(TL_iv.PageBlock b, IdentityHashMap<Object, Boolean> seen) {
+        if (b == null || seen.put(b, Boolean.TRUE) != null) return;
+        for (java.lang.reflect.Field f : b.getClass().getFields()) {
+            if (java.lang.reflect.Modifier.isStatic(f.getModifiers())) continue;
+            try {
+                Object v = f.get(b);
+                if (v instanceof TL_iv.RichText) {
+                    clearRichTextParents((TL_iv.RichText) v);
+                } else if (v instanceof TL_iv.PageBlock) {
+                    clearRichTextParentsInBlock((TL_iv.PageBlock) v, seen);
+                } else if (v instanceof TL_iv.PageCaption) {
+                    clearRichTextParents(((TL_iv.PageCaption) v).text);
+                    clearRichTextParents(((TL_iv.PageCaption) v).credit);
+                } else if (v instanceof List) {
+                    for (Object item : (List<?>) v) {
+                        if (item instanceof TL_iv.PageBlock) clearRichTextParentsInBlock((TL_iv.PageBlock) item, seen);
+                        else if (item instanceof TL_iv.RichText) clearRichTextParents((TL_iv.RichText) item);
+                        else if (item instanceof TL_iv.PageListItem || item instanceof TL_iv.PageListOrderedItem) {
+                            for (java.lang.reflect.Field f2 : item.getClass().getFields()) {
+                                if (java.lang.reflect.Modifier.isStatic(f2.getModifiers())) continue;
+                                try {
+                                    Object v2 = f2.get(item);
+                                    if (v2 instanceof TL_iv.RichText) clearRichTextParents((TL_iv.RichText) v2);
+                                    else if (v2 instanceof List) {
+                                        for (Object it2 : (List<?>) v2) {
+                                            if (it2 instanceof TL_iv.PageBlock) clearRichTextParentsInBlock((TL_iv.PageBlock) it2, seen);
+                                        }
+                                    }
+                                } catch (IllegalAccessException ignored2) {}
+                            }
+                        } else if (item instanceof TL_iv.pageTableRow) {
+                            final TL_iv.pageTableRow tr = (TL_iv.pageTableRow) item;
+                            if (tr.cells != null) {
+                                for (TL_iv.pageTableCell tc : tr.cells) {
+                                    if (tc != null) clearRichTextParents(tc.text);
+                                }
+                            }
+                        } else if (item instanceof TL_keyboard.PageButton) {
+                            clearRichTextParents(((TL_keyboard.PageButton) item).text);
+                        }
+                    }
+                }
+            } catch (IllegalAccessException ignored) {}
+        }
     }
 }

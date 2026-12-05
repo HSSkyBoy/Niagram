@@ -51,7 +51,7 @@ public class DialogOrContactPickerActivity extends BaseFragment {
     private static class ViewPage extends FrameLayout {
         private BaseFragment parentFragment;
         private FrameLayout fragmentView;
-        private ActionBar actionBar;
+        private View actionBar;
         private RecyclerListView listView;
         private RecyclerListView listView2;
         private int selectedType;
@@ -143,22 +143,23 @@ public class DialogOrContactPickerActivity extends BaseFragment {
         searchItem = menu.addItem(search_button, R.drawable.outline_header_search).setIsSearchField(true).setActionBarMenuItemSearchListener(new ActionBarMenuItem.ActionBarMenuItemSearchListener() {
             @Override
             public void onSearchExpand() {
-                dialogsActivity.getActionBar().openSearchField("", false);
-                contactsActivity.getActionBar().openSearchField("", false);
+                openChildSearchField(dialogsActivity);
+                openChildSearchField(contactsActivity);
                 searchItem.getSearchField().requestFocus();
 
             }
 
             @Override
             public void onSearchCollapse() {
-                dialogsActivity.getActionBar().closeSearchField(false);
-                contactsActivity.getActionBar().closeSearchField(false);
+                closeChildSearchField(dialogsActivity);
+                closeChildSearchField(contactsActivity);
             }
 
             @Override
             public void onTextChanged(EditText editText) {
-                dialogsActivity.getActionBar().setSearchFieldText(editText.getText().toString());
-                contactsActivity.getActionBar().setSearchFieldText(editText.getText().toString());
+                String text = editText.getText().toString();
+                setChildSearchFieldText(dialogsActivity, text);
+                setChildSearchFieldText(contactsActivity, text);
             }
         });
         searchItem.setSearchFieldHint(LocaleController.getString(R.string.Search));
@@ -257,12 +258,15 @@ public class DialogOrContactPickerActivity extends BaseFragment {
                         continue;
                     }
                     if (viewPages[a].listView != null) {
-                        viewPages[a].listView.setPadding(0, actionBarHeight, 0, 0);
+                        // simple glass lists overscan under the status bar with a negative top margin
+                        final int marginTop = ((MarginLayoutParams) viewPages[a].listView.getLayoutParams()).topMargin;
+                        viewPages[a].listView.setPadding(0, actionBarHeight - marginTop, 0, 0);
                     }
                     if (viewPages[a].listView2 != null) {
                         viewPages[a].listView2.setPadding(0, actionBarHeight, 0, 0);
                     }
                 }
+                dialogsActivity.setSearchPagesHeaderHeight(actionBarHeight);
                 globalIgnoreLayout = false;
 
                 int childCount = getChildCount();
@@ -506,11 +510,13 @@ public class DialogOrContactPickerActivity extends BaseFragment {
             }
             viewPages[a].listView.setScrollingTouchSlop(RecyclerView.TOUCH_SLOP_PAGING);
             viewPages[a].fragmentView = (FrameLayout) viewPages[a].parentFragment.getFragmentView();
-            viewPages[a].actionBar = viewPages[a].parentFragment.getActionBar();
+            viewPages[a].actionBar = viewPages[a].parentFragment.getActionBar() != null ? viewPages[a].parentFragment.getActionBar() : viewPages[a].parentFragment.getSimpleActionBar();
             viewPages[a].addView(viewPages[a].fragmentView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
-            AndroidUtilities.removeFromParent(viewPages[a].actionBar);
-            viewPages[a].addView(viewPages[a].actionBar, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
-            viewPages[a].actionBar.setVisibility(View.GONE);
+            if (viewPages[a].actionBar != null) {
+                AndroidUtilities.removeFromParent(viewPages[a].actionBar);
+                viewPages[a].addView(viewPages[a].actionBar, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+                viewPages[a].actionBar.setVisibility(View.GONE);
+            }
 
             for (int i = 0; i < 2; i++) {
                 RecyclerListView listView = i == 0 ? viewPages[a].listView : viewPages[a].listView2;
@@ -522,7 +528,9 @@ public class DialogOrContactPickerActivity extends BaseFragment {
                 listView.setOnScrollListener(new RecyclerView.OnScrollListener() {
                     @Override
                     public void onScrollStateChanged(RecyclerView recyclerView, int newState) {
-                        onScrollListener.onScrollStateChanged(recyclerView, newState);
+                        if (onScrollListener != null) {
+                            onScrollListener.onScrollStateChanged(recyclerView, newState);
+                        }
                         if (newState != RecyclerView.SCROLL_STATE_DRAGGING) {
                             int scrollY = (int) -actionBar.getTranslationY();
                             int actionBarHeight = ActionBar.getCurrentActionBarHeight();
@@ -544,7 +552,9 @@ public class DialogOrContactPickerActivity extends BaseFragment {
 
                     @Override
                     public void onScrolled(RecyclerView recyclerView, int dx, int dy) {
-                        onScrollListener.onScrolled(recyclerView, dx, dy);
+                        if (onScrollListener != null) {
+                            onScrollListener.onScrolled(recyclerView, dx, dy);
+                        }
                         if (recyclerView == viewPages[0].listView || recyclerView == viewPages[0].listView2) {
                             float currentTranslation = actionBar.getTranslationY();
                             float newTranslation = currentTranslation - dy;
@@ -607,6 +617,40 @@ public class DialogOrContactPickerActivity extends BaseFragment {
             contactsActivity.onFragmentDestroy();
         }
         super.onFragmentDestroy();
+    }
+
+    private static void openChildSearchField(BaseFragment fragment) {
+        if (fragment == null) {
+            return;
+        }
+        if (fragment.getActionBar() != null) {
+            fragment.getActionBar().openSearchField("", false);
+        } else if (fragment.getSimpleActionBar() != null) {
+            fragment.getSimpleActionBar().openSearchField(false, false);
+            fragment.getSimpleActionBar().setSearchFieldText("");
+        }
+    }
+
+    private static void closeChildSearchField(BaseFragment fragment) {
+        if (fragment == null) {
+            return;
+        }
+        if (fragment.getActionBar() != null) {
+            fragment.getActionBar().closeSearchField(false);
+        } else if (fragment.getSimpleActionBar() != null) {
+            fragment.getSimpleActionBar().closeSearchField(false);
+        }
+    }
+
+    private static void setChildSearchFieldText(BaseFragment fragment, String text) {
+        if (fragment == null) {
+            return;
+        }
+        if (fragment.getActionBar() != null) {
+            fragment.getActionBar().setSearchFieldText(text);
+        } else if (fragment.getSimpleActionBar() != null) {
+            fragment.getSimpleActionBar().setSearchFieldText(text);
+        }
     }
 
     private void setScrollY(float value) {

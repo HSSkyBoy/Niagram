@@ -1919,7 +1919,6 @@ public class RichEditor extends BaseFragment implements NotificationCenter.Notif
 
     private boolean isSendLocked() {
         return !MessagesController.getInstance(currentAccount).richEditorAllowed()
-            && !UserConfig.getInstance(currentAccount).isPremium()
             && listView.isLossy();
     }
 
@@ -1929,11 +1928,10 @@ public class RichEditor extends BaseFragment implements NotificationCenter.Notif
     }
 
     private void showConversionSheet() {
-        openConversionSheet(getContext(), listView::convertToSimple, () -> {
-            if (!UserConfig.getInstance(currentAccount).isPremium()) {
-                showDialog(new PremiumFeatureBottomSheet(this, PremiumPreviewFragment.PREMIUM_FEATURE_RICH_EDITOR, true));
-            }
-        }, getResourceProvider());
+        final Runnable openPremium = UserConfig.getInstance(currentAccount).isPremium() ? null : () -> {
+            showDialog(new PremiumFeatureBottomSheet(this, PremiumPreviewFragment.PREMIUM_FEATURE_RICH_EDITOR, true));
+        };
+        openConversionSheet(getContext(), listView::convertToSimple, openPremium, getResourceProvider());
     }
 
     private void openLocationPicker(BlockRow row) {
@@ -2624,26 +2622,41 @@ public class RichEditor extends BaseFragment implements NotificationCenter.Notif
         ThemeBind.textColor(textView, Theme.key_windowBackgroundWhiteBlackText, resourcesProvider);
         layout.addView(textView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL | Gravity.TOP, 25, 11, 25, 0));
 
-        final ButtonWithCounterView button1 = new ButtonWithCounterView(context, resourcesProvider).setRound();
-        button1.setText(getString(R.string.ArticleConversionSubscribe));
-        layout.addView(button1, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, Gravity.CENTER_HORIZONTAL | Gravity.TOP, 14, 31, 14, 0));
+        if (openPremium != null) {
+            final ButtonWithCounterView button1 = new ButtonWithCounterView(context, resourcesProvider).setRound();
+            button1.setText(getString(R.string.ArticleConversionSubscribe));
+            layout.addView(button1, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, Gravity.CENTER_HORIZONTAL | Gravity.TOP, 14, 31, 14, 0));
 
-        final ButtonWithCounterView button2 = new ButtonWithCounterView(context, false, resourcesProvider).setRound();
-        button2.setText(getString(R.string.ArticleConversionConvert));
-        layout.addView(button2, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, Gravity.CENTER_HORIZONTAL | Gravity.TOP, 14, 2, 14, 6));
+            final ButtonWithCounterView button2 = new ButtonWithCounterView(context, false, resourcesProvider).setRound();
+            button2.setText(getString(R.string.ArticleConversionConvert));
+            layout.addView(button2, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, Gravity.CENTER_HORIZONTAL | Gravity.TOP, 14, 2, 14, 6));
 
-        final BottomSheet sheet = b.show();
+            final BottomSheet sheet = b.show();
 
-        button1.setOnClickListener(v -> {
-            sheet.dismiss();
-            openPremium.run();
-        });
-        button2.setOnClickListener(v -> {
-            sheet.dismiss();
-            convert.run();
-        });
+            button1.setOnClickListener(v -> {
+                sheet.dismiss();
+                openPremium.run();
+            });
+            button2.setOnClickListener(v -> {
+                sheet.dismiss();
+                convert.run();
+            });
 
-        return sheet;
+            return sheet;
+        } else {
+            final ButtonWithCounterView button2 = new ButtonWithCounterView(context, resourcesProvider).setRound();
+            button2.setText(getString(R.string.ArticleConversionConvert));
+            layout.addView(button2, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, Gravity.CENTER_HORIZONTAL | Gravity.TOP, 14, 24, 14, 10));
+
+            final BottomSheet sheet = b.show();
+
+            button2.setOnClickListener(v -> {
+                sheet.dismiss();
+                convert.run();
+            });
+
+            return sheet;
+        }
     }
 
     private int lastWhiteColor, lastSelectorColor, lastSendColor;
