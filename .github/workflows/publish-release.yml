@@ -1,0 +1,82 @@
+name: Publish GitHub Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'Release Build workflow run ID'
+        required: true
+      tag:
+        description: 'Release tag name (e.g. 1323)'
+        required: true
+      title:
+        description: 'Release title (e.g. 13.2.2.1323)'
+        required: true
+      target:
+        description: 'Target branch or commit SHA'
+        required: true
+        default: 'main'
+      notes:
+        description: 'Release notes body (leave empty to auto-generate)'
+        required: false
+        default: ''
+      prerelease:
+        description: 'Mark as prerelease'
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  publish:
+    name: Publish Release ${{ inputs.tag }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download APKs from Release Build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.run_id }}
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          gh run download "$RUN_ID" -R "${{ github.repository }}" --dir artifacts
+          find artifacts -type f -name '*.apk' | sort
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+          TITLE: ${{ inputs.title }}
+          TARGET: ${{ inputs.target }}
+          NOTES: ${{ inputs.notes }}
+          PRERELEASE: ${{ inputs.prerelease }}
+        run: |
+          set -euo pipefail
+          mapfile -t APKS < <(find artifacts -type f -name '*.apk' | sort)
+          if [ "${#APKS[@]}" -eq 0 ]; then
+            echo "::error::No APK artifacts found in run ${{ inputs.run_id }}"
+            exit 1
+          fi
+
+          ARGS=(
+            release create "$TAG"
+            -R "${{ github.repository }}"
+            --target "$TARGET"
+            --title "$TITLE"
+          )
+
+          if [ "$PRERELEASE" = "true" ]; then
+            ARGS+=(--prerelease)
+          fi
+
+          if [ -n "${NOTES// }" ]; then
+            printf '%s\n' "$NOTES" > "$RUNNER_TEMP/release-notes.md"
+            ARGS+=(--notes-file "$RUNNER_TEMP/release-notes.md")
+          else
+            ARGS+=(--generate-notes)
+          fi
+
+          gh "${ARGS[@]}" "${APKS[@]}"

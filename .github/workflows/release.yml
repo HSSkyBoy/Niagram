@@ -158,3 +158,50 @@ jobs:
           export BUILD_TIMESTAMP=$(date +%s)
           python -m pip install -r Tools/scripts/requirements.txt
           python Tools/scripts/upload.py "${{ secrets.HELPER_BOT_TOKEN }}" "${{ secrets.HELPER_BOT_TARGET }}" release "${{ secrets.HELPER_BOT_CANARY_TARGET }}"
+
+  github_release:
+    name: Create GitHub Release
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.inputs.upload != 'y' && !contains(github.event.head_commit.message, '[skip release]')
+    runs-on: ubuntu-latest
+    needs:
+      - build
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Download Artifacts
+        uses: actions/download-artifact@v8
+        with:
+          path: artifacts
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          mapfile -t APKS < <(find artifacts -type f -name '*.apk' | sort)
+          if [ "${#APKS[@]}" -eq 0 ]; then
+            echo "::error::No APK artifacts found."
+            exit 1
+          fi
+
+          APP_VER=$(grep '^APP_VERSION_NAME=' gradle.properties | cut -d'=' -f2 | tr -d '[:space:]')
+          VER_CODE=$(sed -nE 's/^[[:space:]]*def[[:space:]]+verCode[[:space:]]*=[[:space:]]*([0-9]+).*/\1/p' TMessagesProj/build.gradle | head -n1)
+          if [ -z "$APP_VER" ] || [ -z "$VER_CODE" ]; then
+            echo "::error::Failed to parse APP_VERSION_NAME or verCode."
+            exit 1
+          fi
+
+          if gh release view "$VER_CODE" -R "${{ github.repository }}" >/dev/null 2>&1; then
+            echo "Release $VER_CODE already exists, skipping creation."
+            exit 0
+          fi
+
+          gh release create "$VER_CODE" \
+            -R "${{ github.repository }}" \
+            --target "$TARGET_SHA" \
+            --title "${APP_VER}.${VER_CODE}" \
+            --generate-notes \
+            "${APKS[@]}"
+
