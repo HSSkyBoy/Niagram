@@ -1,7 +1,8 @@
 cmake_minimum_required(VERSION 3.6.0)
 
 # the voip targets get C++20 from their CXX_STANDARD (end of file); these flags reach every later target too
-set(CMAKE_CXX_FLAGS "-std=c++17 -DANDROID -g")
+set(CMAKE_C_FLAGS "-w -std=c11 -DANDROID -D_LARGEFILE_SOURCE=1 -Wno-error=implicit-function-declaration -ffunction-sections -fdata-sections -fvisibility=hidden -Oz")
+set(CMAKE_CXX_FLAGS "-std=c++17 -DANDROID -ffunction-sections -fdata-sections -fvisibility=hidden -fvisibility-inlines-hidden -Oz")
 
 include(${CMAKE_CURRENT_LIST_DIR}/webrtc_sources.cmake)
 
@@ -43,8 +44,8 @@ add_library(rnnoise STATIC
         voip/rnnoise/src/rnn_reader.c
         voip/rnnoise/src/rnn_reader.c
         voip/rnnoise/src/rnn.c)
-target_compile_options(rnnoise PUBLIC
-        -Wall -finline-functions -fno-strict-aliasing -O3 -frtti -Wno-unknown-pragmas -funroll-loops -fexceptions -fno-math-errno)
+target_compile_options(rnnoise PRIVATE
+        -Wall -fno-strict-aliasing -Oz -Wno-unknown-pragmas -fexceptions -frtti -fno-math-errno)
 set_target_properties(rnnoise PROPERTIES
         ANDROID_ARM_MODE arm)
 target_compile_definitions(rnnoise PRIVATE
@@ -96,7 +97,7 @@ add_library(srtp STATIC
         third_party/libsrtp/crypto/replay/rdb.c
         third_party/libsrtp/crypto/replay/rdbx.c
         third_party/libsrtp/srtp/srtp.c)
-target_compile_options(srtp PRIVATE -Os)
+target_compile_options(srtp PRIVATE -Oz)
 target_compile_definitions(srtp PRIVATE
         PACKAGE_VERSION="2.6.0" PACKAGE_STRING="libsrtp2 2.6.0" HAVE_CONFIG_H OPENSSL GCM
         HAVE_STDLIB_H HAVE_STRING_H HAVE_STDINT_H HAVE_INTTYPES_H HAVE_INT16_T HAVE_INT32_T HAVE_INT8_T
@@ -131,8 +132,8 @@ add_library(tgcalls_tp STATIC
         third_party/pffft/src/fftpack.c
         third_party/pffft/src/pffft.c
 )
-target_compile_options(tgcalls_tp PUBLIC
-        -finline-functions -ffast-math -Os )
+target_compile_options(tgcalls_tp PRIVATE
+        -ffast-math -Oz)
 set_target_properties(tgcalls_tp PROPERTIES
         ANDROID_ARM_MODE arm)
 target_compile_definitions(tgcalls_tp PUBLIC
@@ -158,8 +159,8 @@ add_library(tgcalls STATIC
         ${TGCALLS_SOURCES}
         ${WEBRTC_SOURCES}
 )
-target_compile_options(tgcalls PUBLIC
-        -Wall -finline-functions -ffast-math)
+target_compile_options(tgcalls PRIVATE
+        -Wall -ffast-math -Oz)
 set_target_properties(tgcalls PROPERTIES
         ANDROID_ARM_MODE arm)
 target_compile_definitions(tgcalls PUBLIC
@@ -259,8 +260,8 @@ add_library(voipandroid STATIC
         voip/CallAudioDeviceModule.cpp
         ${WEBRTC_ANDROID_SDK_SOURCES}
 )
-target_compile_options(voipandroid PUBLIC
-        -Wall -finline-functions -ffast-math -fexceptions)
+target_compile_options(voipandroid PRIVATE
+        -Wall -ffast-math -fexceptions -Oz)
 set_target_properties(voipandroid PROPERTIES
         ANDROID_ARM_MODE arm)
 target_compile_definitions(voipandroid PUBLIC
