@@ -228,11 +228,6 @@ target_link_options(twidget PRIVATE "-Wl,-z,max-page-size=16384")
 target_link_options(twidget PRIVATE "-Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/twidget/exports.map")
 target_link_options(twidget PRIVATE "-Wl,--gc-sections" "-Wl,--icf=all" "-Wl,--exclude-libs,ALL")
 
-# [DICTATION] tinylid: spoken language identification (Rust, C API) — JNI bridge; the library is in the prebuilt tgrust
-target_sources(${NATIVE_LIB} PRIVATE tinylid_jni.c)
-# [DICTATION] tinyasr: speech recognition for en / ru / uk (Rust, C API) — JNI bridge; the library is in the prebuilt tgrust
-target_sources(${NATIVE_LIB} PRIVATE tinyasr_jni.c)
-
 # Compile JNI directly into the shared library so archive extraction cannot drop its exports.
 set(PRISMA_BRIDGE_SOURCES
         "${CMAKE_CURRENT_SOURCE_DIR}/prisma/bridge/PrismaEngine.cpp"
@@ -280,8 +275,6 @@ target_include_directories(${NATIVE_LIB} PUBLIC
         exoplayer/include
         intro
         tlottie/include
-        tinylid/include
-        prebuild/include/tinyasr
         tgcalls/
         webrtc/
         td/tde2e

@@ -1620,8 +1620,6 @@ version = "0.1.0"
 dependencies = [
  "gram-wallet",
  "mtproto-ffi",
- "tinyasr",
- "tinylid",
  "tlottie",
 ]
 
@@ -1644,14 +1642,6 @@ dependencies = [
  "quote",
  "syn 2.0.119",
 ]
-
-[[package]]
-name = "tinyasr"
-version = "0.1.0"
-
-[[package]]
-name = "tinylid"
-version = "0.1.0"
 
 [[package]]
 name = "tinystr"

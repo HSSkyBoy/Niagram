@@ -372,20 +372,19 @@ public final class DictationAsr {
     /** The server has speech models: without them none of the speech features (dictation, the voice recording's live
      *  transcript, call captions, local transcription, the speech settings) is shown. */
     public static boolean isSupported() {
-        return isAllowed(org.telegram.messenger.UserConfig.selectedAccount) && DictationModels.hasModels();
+        return false;
     }
 
     /** The speech_to_text app config lets {@code account}'s user have the speech features ("premium" / "enabled"). */
     public static boolean isAllowed(int account) {
-        return org.telegram.messenger.UserConfig.isValidAccount(account)
-            && org.telegram.messenger.MessagesController.getInstance(account).speechToTextAllowed();
+        return false;
     }
 
     /** user 11-14: the dictation features (dictation, the voice transcript, live captions) are offered — the server has
      *  models and a language pack is here or may download by itself (auto-download on for this network). The speech
      *  settings stay with {@link #isSupported} (a language can be downloaded there by hand). */
     public static boolean isUsable() {
-        return isSupported() && (anyDownloaded() || DictationModels.canAutoDownload());
+        return false;
     }
 
     /** On-device transcription decodes a voice message whole into 16 kHz float samples (and the library copies them):
@@ -399,14 +398,13 @@ public final class DictationAsr {
 
     /** On-device transcription of voice messages. */
     public static boolean isLocalTranscriptionAvailable(int account) {
-        return isAllowed(account) && DictationModels.hasModels();
+        return false;
     }
 
     /** Premium picks (default off: the server transcribes); without Premium it's always on the device (Cloud-based is
      *  Premium's), so buying or losing Premium switches to the other's. */
     public static boolean isLocalTranscription(int account) {
-        if (!org.telegram.messenger.UserConfig.getInstance(account).isPremium()) return true;
-        return prefs().getBoolean("asr_local_premium", false);
+        return false;
     }
 
     public static void setLocalTranscription(int account, boolean on) {
@@ -1767,14 +1765,7 @@ public final class DictationAsr {
     /** The speech library's version (its API and the model files it reads), 1 without the native part (also asked by
      *  FileRefController: an expired model reference is refreshed with the same getTranscriptionModels request). */
     public static int version() {
-        if (version == 0) {
-            try {
-                version = nativeVersion();
-            } catch (Throwable e) {
-                version = 1;
-            }
-        }
-        return version;
+        return 1;
     }
 
     /** The calling thread: on the fast cores only (big.LITTLE), where inference runs ~4x faster. */
