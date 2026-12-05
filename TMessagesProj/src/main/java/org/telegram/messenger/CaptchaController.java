@@ -2,9 +2,6 @@ package org.telegram.messenger;
 
 import android.app.Activity;
 
-import com.google.android.recaptcha.Recaptcha;
-import com.google.android.recaptcha.RecaptchaAction;
-
 import org.telegram.tgnet.ConnectionsManager;
 
 public class CaptchaController {
