@@ -321,8 +321,12 @@ abstract class TelegramStringsTask : DefaultTask() {
         val localizedFilesByTag = linkedMapOf<String, MutableList<File>>()
 
         for (file in localizationInputFiles) {
+            val languageTag = getLanguageTag(file)
+            if (!isBundledLanguageTag(languageTag)) {
+                continue
+            }
             localizedFilesByTag
-                .getOrPut(getLanguageTag(file)) { ArrayList() }
+                .getOrPut(languageTag) { ArrayList() }
                 .add(file)
         }
 
@@ -495,6 +499,10 @@ abstract class TelegramStringsTask : DefaultTask() {
         }
 
         return qualifier
+    }
+
+    private fun isBundledLanguageTag(languageTag: String): Boolean {
+        return languageTag == "en" || languageTag == "zh" || languageTag.startsWith("zh-")
     }
 
     private fun formatHash(

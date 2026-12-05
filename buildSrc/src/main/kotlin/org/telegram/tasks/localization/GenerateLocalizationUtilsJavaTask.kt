@@ -31,7 +31,10 @@ abstract class GenerateLocalizationUtilsJavaTask : DefaultTask() {
         localizations.add("en")
 
         for (file in localizationFiles.files) {
-            localizations.add(getLanguageTag(file))
+            val languageTag = getLanguageTag(file)
+            if (isBundledLanguageTag(languageTag)) {
+                localizations.add(languageTag)
+            }
         }
 
         generateJava(
@@ -158,6 +161,10 @@ abstract class GenerateLocalizationUtilsJavaTask : DefaultTask() {
         }
 
         return qualifier
+    }
+
+    private fun isBundledLanguageTag(languageTag: String): Boolean {
+        return languageTag == "en" || languageTag == "zh" || languageTag.startsWith("zh-")
     }
 
     private fun escapeJavaString(
