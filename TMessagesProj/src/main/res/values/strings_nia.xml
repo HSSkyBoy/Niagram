@@ -400,6 +400,9 @@
     <string name="GroupedMessageMenuNotice">Grouping moves the main actions to the bottom of the message menu.</string>
     <string name="CopySticker">Copy Sticker</string>
     <string name="CheckUpdate">Check for Updates</string>
+    <string name="AppUpdates">Updates</string>
+    <string name="CheckUpdateOnLaunch">Check for Updates on Launch</string>
+    <string name="CheckUpdateOnLaunchNotice">Automatically check for updates once every time the app starts.</string>
     <string name="AutoCheckUpdateOFF">Off</string>
     <string name="AutoCheckUpdateSwitch">Update Channel</string>
     <string name="AutoCheckUpdateRelease">Release</string>

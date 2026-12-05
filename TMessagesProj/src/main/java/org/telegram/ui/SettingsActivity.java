@@ -1686,33 +1686,29 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             return Unit.INSTANCE;
         });
 
+        boolean autoCheckEnabled = UpdateHelper.isAutoCheckEnabled();
+        int effectiveChannel = UpdateHelper.getEffectiveChannel();
         String currentChannel = " - ";
-        switch (NyaConfig.INSTANCE.getAutoUpdateChannel().Int()) {
-            case UpdateHelper.UPDATE_OFF:
-                currentChannel += getString(R.string.AutoCheckUpdateOFF);
-                break;
-            case UpdateHelper.UPDATE_CHANNEL_RELEASE:
-                currentChannel += getString(R.string.AutoCheckUpdateRelease);
-                break;
-            case UpdateHelper.UPDATE_CHANNEL_BETA:
-                currentChannel += getString(R.string.AutoCheckUpdateBeta);
-                break;
+        if (!autoCheckEnabled) {
+            currentChannel += getString(R.string.AutoCheckUpdateOFF);
+        } else if (effectiveChannel == UpdateHelper.UPDATE_CHANNEL_BETA) {
+            currentChannel += getString(R.string.AutoCheckUpdateBeta);
+        } else {
+            currentChannel += getString(R.string.AutoCheckUpdateRelease);
         }
 
         builder.addItem(getString(R.string.AutoCheckUpdateSwitch) + currentChannel, R.drawable.sync_outline_28, (it) -> {
             BottomBuilder switchBuilder = new BottomBuilder(getParentActivity());
             switchBuilder.addTitle(getString(R.string.AutoCheckUpdateSwitch));
-            switchBuilder.addRadioItem(getString(R.string.AutoCheckUpdateOFF), NyaConfig.INSTANCE.getAutoUpdateChannel().Int() == UpdateHelper.UPDATE_OFF, (radioButtonCell) -> {
-                NyaConfig.INSTANCE.getAutoUpdateChannel().setConfigInt(UpdateHelper.UPDATE_OFF);
+            switchBuilder.addRadioItem(getString(R.string.AutoCheckUpdateOFF), !autoCheckEnabled, (radioButtonCell) -> {
+                UpdateHelper.setAutoCheckEnabled(false);
                 switchBuilder.doRadioCheck(radioButtonCell);
-                AndroidUtilities.runOnUIThread(() -> {
-                    switchBuilder.dismiss();
-                    UpdateHelper.cleanAppUpdate();
-                }, 500);
+                AndroidUtilities.runOnUIThread(switchBuilder::dismiss, 500);
                 return Unit.INSTANCE;
             });
-            switchBuilder.addRadioItem(getString(R.string.AutoCheckUpdateRelease), NyaConfig.INSTANCE.getAutoUpdateChannel().Int() == UpdateHelper.UPDATE_CHANNEL_RELEASE, (radioButtonCell) -> {
-                NyaConfig.INSTANCE.getAutoUpdateChannel().setConfigInt(UpdateHelper.UPDATE_CHANNEL_RELEASE);
+            switchBuilder.addRadioItem(getString(R.string.AutoCheckUpdateRelease), autoCheckEnabled && effectiveChannel == UpdateHelper.UPDATE_CHANNEL_RELEASE, (radioButtonCell) -> {
+                UpdateHelper.setUpdateChannel(UpdateHelper.UPDATE_CHANNEL_RELEASE);
+                UpdateHelper.setAutoCheckEnabled(true);
                 switchBuilder.doRadioCheck(radioButtonCell);
                 AndroidUtilities.runOnUIThread(() -> {
                     switchBuilder.dismiss();
@@ -1720,8 +1716,9 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
                 }, 500);
                 return Unit.INSTANCE;
             });
-            switchBuilder.addRadioItem(getString(R.string.AutoCheckUpdateBeta), NyaConfig.INSTANCE.getAutoUpdateChannel().Int() == UpdateHelper.UPDATE_CHANNEL_BETA, (radioButtonCell) -> {
-                NyaConfig.INSTANCE.getAutoUpdateChannel().setConfigInt(UpdateHelper.UPDATE_CHANNEL_BETA);
+            switchBuilder.addRadioItem(getString(R.string.AutoCheckUpdateBeta), autoCheckEnabled && effectiveChannel == UpdateHelper.UPDATE_CHANNEL_BETA, (radioButtonCell) -> {
+                UpdateHelper.setUpdateChannel(UpdateHelper.UPDATE_CHANNEL_BETA);
+                UpdateHelper.setAutoCheckEnabled(true);
                 switchBuilder.doRadioCheck(radioButtonCell);
                 AndroidUtilities.runOnUIThread(() -> {
                     switchBuilder.dismiss();

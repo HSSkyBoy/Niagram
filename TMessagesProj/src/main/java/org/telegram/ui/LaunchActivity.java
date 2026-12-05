@@ -279,6 +279,7 @@ import top.nkbe.niagram.helpers.MonetHelper;
 import top.nkbe.niagram.helpers.SettingsHelper;
 import top.nkbe.niagram.helpers.remote.EmojiHelper;
 import top.nkbe.niagram.helpers.remote.PagePreviewRulesHelper;
+import top.nkbe.niagram.helpers.remote.UpdateCheckPolicy;
 import top.nkbe.niagram.helpers.remote.UpdateHelper;
 import top.nkbe.niagram.settings.NekoSettingsActivity;
 import top.nkbe.niagram.utils.AlertUtil;
@@ -576,6 +577,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                 setVisibility(GONE);
             }
         });
+        launchUpdateChecked = savedInstanceState != null && savedInstanceState.getBoolean(STATE_LAUNCH_UPDATE_CHECKED, false);
         if (savedInstanceState == null && NyaConfig.enableSplashScreen.Bool()) {
             splashScreenView = new top.nkbe.niagram.ui.components.NiagramSplashScreenView(this);
             frameLayout.addView(splashScreenView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
@@ -6347,6 +6349,8 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         return foundContacts;
     }
 
+    private static final String STATE_LAUNCH_UPDATE_CHECKED = "launch_update_checked";
+    private boolean launchUpdateChecked = false;
     private boolean firstAppUpdateCheck = true;
     public void checkAppUpdate(boolean force, Browser.Progress progress) {
         checkAppUpdate(force, progress, false);
@@ -6381,12 +6385,18 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
             return;
         }
         if (!force && !updateAlways) {
-            if (NyaConfig.INSTANCE.getAutoUpdateChannel().Int() == UpdateHelper.UPDATE_OFF) {
+            boolean shouldRun = UpdateCheckPolicy.shouldRunUpdateCheck(
+                    false,
+                    false,
+                    NyaConfig.INSTANCE.getCheckUpdateOnLaunch().Bool(),
+                    NyaConfig.INSTANCE.getAutoUpdateChannel().Int(),
+                    launchUpdateChecked,
+                    UserConfig.getInstance(UserConfig.selectedAccount).isClientActivated()
+            );
+            if (!shouldRun) {
                 return;
             }
-            if (Math.abs(System.currentTimeMillis() - SharedConfig.lastUpdateCheckTime) < MessagesController.getInstance(0).updateCheckDelay * 1000) {
-                return;
-            }
+            launchUpdateChecked = true;
         }
         final int accountNum = currentAccount;
         if (progress != null) {
@@ -8798,6 +8808,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     protected void onSaveInstanceState(Bundle outState) {
         try {
             super.onSaveInstanceState(outState);
+            outState.putBoolean(STATE_LAUNCH_UPDATE_CHECKED, launchUpdateChecked);
             BaseFragment lastFragment = null;
             if (AndroidUtilities.isTablet()) {
                 if (layersActionBarLayout != null && !layersActionBarLayout.getFragmentStack().isEmpty()) {

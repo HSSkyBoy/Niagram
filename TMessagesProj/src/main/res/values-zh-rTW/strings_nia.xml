@@ -385,6 +385,9 @@
     <string name="GroupedMessageMenuNotice">分組後，主要操作會移至訊息選單底部。</string>
     <string name="CopySticker">複製貼圖</string>
     <string name="CheckUpdate">檢查更新</string>
+    <string name="AppUpdates">應用程式更新</string>
+    <string name="CheckUpdateOnLaunch">啟動時檢查更新</string>
+    <string name="CheckUpdateOnLaunchNotice">每次啟動應用程式時自動檢查一次更新。</string>
     <string name="AutoCheckUpdateOFF">關閉</string>
     <string name="AutoCheckUpdateSwitch">更新頻道</string>
     <string name="AutoCheckUpdateRelease">穩定版</string>

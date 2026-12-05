@@ -35,9 +35,9 @@ import top.nkbe.niagram.utils.HttpClient;
 
 public class UpdateHelper extends BaseRemoteHelper {
 
-    public static final int UPDATE_OFF = 0;
-    public static final int UPDATE_CHANNEL_RELEASE = 1;
-    public static final int UPDATE_CHANNEL_BETA = 2;
+    public static final int UPDATE_OFF = UpdateCheckPolicy.UPDATE_OFF;
+    public static final int UPDATE_CHANNEL_RELEASE = UpdateCheckPolicy.UPDATE_CHANNEL_RELEASE;
+    public static final int UPDATE_CHANNEL_BETA = UpdateCheckPolicy.UPDATE_CHANNEL_BETA;
 
     public static final String TELEGRAM_BETA_CHANNEL_USERNAME = "NiagramX";
     public static final String GITHUB_RELEASE_API_URL = "https://api.github.com/repos/HSSkyBoy/Niagram/releases/latest";
@@ -61,6 +61,30 @@ public class UpdateHelper extends BaseRemoteHelper {
 
     public static UpdateHelper getInstance() {
         return InstanceHolder.instance;
+    }
+
+    public static boolean isAutoCheckEnabled() {
+        return UpdateCheckPolicy.isAutoCheckEnabled(
+                NyaConfig.INSTANCE.getCheckUpdateOnLaunch().Bool(),
+                NyaConfig.INSTANCE.getAutoUpdateChannel().Int()
+        );
+    }
+
+    public static int getEffectiveChannel() {
+        return UpdateCheckPolicy.normalizeChannel(NyaConfig.INSTANCE.getAutoUpdateChannel().Int());
+    }
+
+    public static void setAutoCheckEnabled(boolean enabled) {
+        NyaConfig.INSTANCE.getCheckUpdateOnLaunch().setConfigBool(enabled);
+        if (enabled && NyaConfig.INSTANCE.getAutoUpdateChannel().Int() == UPDATE_OFF) {
+            NyaConfig.INSTANCE.getAutoUpdateChannel().setConfigInt(UPDATE_CHANNEL_RELEASE);
+        } else if (!enabled) {
+            cleanAppUpdate();
+        }
+    }
+
+    public static void setUpdateChannel(int channel) {
+        NyaConfig.INSTANCE.getAutoUpdateChannel().setConfigInt(UpdateCheckPolicy.normalizeChannel(channel));
     }
 
     public static void cleanAppUpdate() {
@@ -88,7 +112,7 @@ public class UpdateHelper extends BaseRemoteHelper {
 
     @Override
     protected String getTag() {
-        return NyaConfig.INSTANCE.getAutoUpdateChannel().Int() == UPDATE_CHANNEL_BETA ? "updateBeta" : "updateRelease";
+        return getEffectiveChannel() == UPDATE_CHANNEL_BETA ? "updateBeta" : "updateRelease";
     }
 
     public void checkNewVersionAvailable(Delegate delegate) {
@@ -100,16 +124,13 @@ public class UpdateHelper extends BaseRemoteHelper {
     }
 
     public void checkNewVersionAvailable(Delegate delegate, boolean force, boolean updateAlways) {
-        int channel = NyaConfig.INSTANCE.getAutoUpdateChannel().Int();
-        if (channel == UPDATE_OFF && !force && !updateAlways) {
+        if (!isAutoCheckEnabled() && !force && !updateAlways) {
             notifyDelegate(delegate, null, null);
             return;
         }
 
         // Manual check while auto-update is OFF defaults to the stable GitHub Release channel.
-        final int effectiveChannel = (channel == UPDATE_CHANNEL_BETA)
-                ? UPDATE_CHANNEL_BETA
-                : UPDATE_CHANNEL_RELEASE;
+        final int effectiveChannel = getEffectiveChannel();
 
         if (!updateAlways) {
             synchronized (checkLock) {

@@ -3,6 +3,7 @@ package top.nkbe.niagram.settings;
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.LocaleController.getString;
 
+import android.app.Activity;
 import android.content.Context;
 import android.graphics.Color;
 import android.graphics.Outline;
@@ -30,16 +31,22 @@ import org.telegram.messenger.BuildVars;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.R;
 import org.telegram.messenger.browser.Browser;
+import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ActionBar.ThemeDescription;
 import org.telegram.ui.Cells.TextCell;
 import org.telegram.ui.Components.BulletinFactory;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.RecyclerListView;
+import org.telegram.ui.LaunchActivity;
 
 import java.util.ArrayList;
 
+import kotlin.Unit;
 import top.nkbe.niagram.DatacenterActivity;
+import top.nkbe.niagram.config.NyaConfig;
+import top.nkbe.niagram.helpers.remote.UpdateHelper;
+import top.nkbe.niagram.ui.PopupBuilder;
 import top.nkbe.niagram.ui.cells.HeaderCell;
 import top.nkbe.niagram.utils.AndroidUtil;
 
@@ -49,6 +56,12 @@ public class NekoAboutActivity extends BaseNekoSettingsActivity {
 
     private int heroRow;
     private int heroDividerRow;
+
+    private int updatesHeaderRow;
+    private int checkUpdateOnLaunchRow;
+    private int updateChannelRow;
+    private int checkUpdateNowRow;
+    private int updatesDividerRow;
 
     private int communityHeaderRow;
     private int xChannelRow;
@@ -72,6 +85,12 @@ public class NekoAboutActivity extends BaseNekoSettingsActivity {
 
         heroRow = addRow();
         heroDividerRow = addRow();
+
+        updatesHeaderRow = addRow();
+        checkUpdateOnLaunchRow = addRow();
+        updateChannelRow = addRow();
+        checkUpdateNowRow = addRow();
+        updatesDividerRow = addRow();
 
         communityHeaderRow = addRow();
         xChannelRow = addRow();
@@ -109,7 +128,33 @@ public class NekoAboutActivity extends BaseNekoSettingsActivity {
 
     @Override
     protected void onItemClick(View view, int position, float x, float y) {
-        if (position == xChannelRow) {
+        if (position == checkUpdateOnLaunchRow) {
+            boolean newValue = !UpdateHelper.isAutoCheckEnabled();
+            UpdateHelper.setAutoCheckEnabled(newValue);
+            if (view instanceof TextCell) {
+                ((TextCell) view).setChecked(newValue);
+            }
+            if (listAdapter != null && updateChannelRow >= 0) {
+                listAdapter.notifyItemChanged(updateChannelRow);
+            }
+        } else if (position == updateChannelRow) {
+            PopupBuilder builder = new PopupBuilder(view);
+            builder.setItems(new CharSequence[]{
+                    getString(R.string.AutoCheckUpdateRelease),
+                    getString(R.string.AutoCheckUpdateBeta)
+            }, (i, __) -> {
+                int channel = i == 1 ? UpdateHelper.UPDATE_CHANNEL_BETA : UpdateHelper.UPDATE_CHANNEL_RELEASE;
+                UpdateHelper.setUpdateChannel(channel);
+                UpdateHelper.cleanAppUpdate();
+                if (listAdapter != null && updateChannelRow >= 0) {
+                    listAdapter.notifyItemChanged(updateChannelRow);
+                }
+                return Unit.INSTANCE;
+            });
+            builder.show();
+        } else if (position == checkUpdateNowRow) {
+            checkAppUpdateNow();
+        } else if (position == xChannelRow) {
             MessagesController.getInstance(currentAccount).openByUserName("niagramx_channel", NekoAboutActivity.this, 1);
         } else if (position == channelRow) {
             MessagesController.getInstance(currentAccount).openByUserName("NiagramX", NekoAboutActivity.this, 1);
@@ -121,6 +166,44 @@ public class NekoAboutActivity extends BaseNekoSettingsActivity {
             Browser.openUrl(getParentActivity(), "https://github.com/HSSkyBoy/Niagram");
         } else if (position == datacenterStatusRow) {
             presentFragment(new DatacenterActivity(0));
+        }
+    }
+
+    private String getCurrentUpdateChannelLabel() {
+        return UpdateHelper.getEffectiveChannel() == UpdateHelper.UPDATE_CHANNEL_BETA
+                ? getString(R.string.AutoCheckUpdateBeta)
+                : getString(R.string.AutoCheckUpdateRelease);
+    }
+
+    private void checkAppUpdateNow() {
+        Activity activity = getParentActivity();
+        if (activity == null) {
+            return;
+        }
+        if (activity instanceof LaunchActivity) {
+            AlertDialog progressDialog = new AlertDialog(activity, AlertDialog.ALERT_TYPE_SPINNER);
+            progressDialog.setCanCancel(true);
+            Browser.Progress progress = new Browser.Progress(
+                    () -> {
+                        try {
+                            if (!activity.isFinishing() && !activity.isDestroyed() && !progressDialog.isShowing()) {
+                                progressDialog.show();
+                            }
+                        } catch (Exception ignored) {
+                        }
+                    },
+                    () -> {
+                        try {
+                            if (progressDialog.isShowing()) {
+                                progressDialog.dismiss();
+                            }
+                        } catch (Exception ignored) {
+                        }
+                    }
+            );
+            ((LaunchActivity) activity).checkAppUpdate(true, progress);
+        } else {
+            Browser.openUrl(activity, "tg://update");
         }
     }
 
@@ -170,7 +253,9 @@ public class NekoAboutActivity extends BaseNekoSettingsActivity {
                 }
                 case TYPE_HEADER: {
                     HeaderCell headerCell = (HeaderCell) holder.itemView;
-                    if (position == communityHeaderRow) {
+                    if (position == updatesHeaderRow) {
+                        headerCell.setText(getString(R.string.AppUpdates));
+                    } else if (position == communityHeaderRow) {
                         headerCell.setText(getString(R.string.NekoAboutSectionCommunity));
                     } else if (position == developmentHeaderRow) {
                         headerCell.setText(getString(R.string.NekoAboutSectionDevelopment));
@@ -181,7 +266,14 @@ public class NekoAboutActivity extends BaseNekoSettingsActivity {
                 }
                 case TYPE_TEXT: {
                     TextCell textCell = (TextCell) holder.itemView;
-                    if (position == xChannelRow) {
+                    if (position == checkUpdateOnLaunchRow) {
+                        textCell.setTextAndCheckAndColorfulIcon(getString(R.string.CheckUpdateOnLaunch), UpdateHelper.isAutoCheckEnabled(), R.drawable.msg_retry, 0xFF2ABFA4, true);
+                        textCell.setColorfulIcon(0xFF2ABFA4, 0xFF169E87, R.drawable.msg_retry);
+                    } else if (position == updateChannelRow) {
+                        textCell.setTextAndValueAndColorfulIcon(getString(R.string.AutoCheckUpdateSwitch), getCurrentUpdateChannelLabel(), false, R.drawable.msg_download_settings, 0xFF5B8DEF, 0xFF3F6BD8, true);
+                    } else if (position == checkUpdateNowRow) {
+                        textCell.setTextAndValueAndColorfulIcon(getString(R.string.CheckUpdate), null, false, R.drawable.msg_download, 0xFF3CCFFF, 0xFF007AFF, false);
+                    } else if (position == xChannelRow) {
                         textCell.setTextAndValueAndColorfulIcon(getString(R.string.XChannel), "@NiagramX_Channel", false, R.drawable.msg_channel, 0xFF3CCFFF, 0xFF007AFF, true);
                     } else if (position == channelRow) {
                         textCell.setTextAndValueAndColorfulIcon(getString(R.string.OfficialChannel), "@NiagramX", false, R.drawable.msg_channel, 0xFF4B8DF8, 0xFF2D5FE0, true);
@@ -203,9 +295,9 @@ public class NekoAboutActivity extends BaseNekoSettingsActivity {
         public int getItemViewType(int position) {
             if (position == heroRow) {
                 return TYPE_HERO;
-            } else if (position == heroDividerRow || position == communityDividerRow || position == developmentDividerRow) {
+            } else if (position == heroDividerRow || position == updatesDividerRow || position == communityDividerRow || position == developmentDividerRow) {
                 return TYPE_SHADOW;
-            } else if (position == communityHeaderRow || position == developmentHeaderRow || position == diagnosticsHeaderRow) {
+            } else if (position == updatesHeaderRow || position == communityHeaderRow || position == developmentHeaderRow || position == diagnosticsHeaderRow) {
                 return TYPE_HEADER;
             }
             return TYPE_TEXT;

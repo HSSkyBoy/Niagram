@@ -15,6 +15,7 @@ import top.nkbe.niagram.NekoXConfig
 import top.nkbe.niagram.config.ConfigItem
 import top.nkbe.niagram.config.ConfigItemKeyLinked
 import top.nkbe.niagram.helpers.CloudSettingsHelper
+import top.nkbe.niagram.helpers.remote.UpdateCheckPolicy
 import top.nkbe.niagram.llm.utils.UrlNormalizer
 import java.io.ByteArrayInputStream
 import java.io.ObjectInputStream
@@ -1581,6 +1582,12 @@ object NyaConfig {
             ConfigItem.configTypeInt,
             1 // 0: off; 1: release; 2: beta
         )
+    val checkUpdateOnLaunch =
+        addConfig(
+            "CheckUpdateOnLaunch",
+            ConfigItem.configTypeBool,
+            true
+        )
     val premiumItemEmojiStatus =
         addConfig(
             "PremiumItemEmojiStatus",
@@ -2211,6 +2218,24 @@ object NyaConfig {
         val normalizedLlmApiUrl = UrlNormalizer.normalizeBaseUrl(currentLlmApiUrl)
         if (normalizedLlmApiUrl != currentLlmApiUrl) {
             llmApiUrl.setConfigString(normalizedLlmApiUrl)
+        }
+
+        val prefs = getPreferences()
+        val hasSavedCheckOnLaunch = prefs.contains(checkUpdateOnLaunch.key)
+        val hasSavedChannel = prefs.contains(autoUpdateChannel.key)
+        val rawChannel = autoUpdateChannel.Int()
+        val migratedCheckOnLaunch = UpdateCheckPolicy.resolveMigratedCheckOnLaunch(
+            hasSavedCheckOnLaunch,
+            checkUpdateOnLaunch.Bool(),
+            hasSavedChannel,
+            rawChannel
+        )
+        if (!hasSavedCheckOnLaunch && migratedCheckOnLaunch != checkUpdateOnLaunch.Bool()) {
+            checkUpdateOnLaunch.setConfigBool(migratedCheckOnLaunch)
+        }
+        val normalizedChannel = UpdateCheckPolicy.normalizeChannel(rawChannel)
+        if (rawChannel != normalizedChannel) {
+            autoUpdateChannel.setConfigInt(normalizedChannel)
         }
     }
 

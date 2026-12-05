@@ -7,6 +7,7 @@ import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
 import android.annotation.SuppressLint;
+import android.app.Activity;
 import android.content.Context;
 import android.os.Environment;
 import android.os.Parcelable;
@@ -41,6 +42,7 @@ import org.telegram.messenger.R;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.UnifiedPushService;
 import org.telegram.messenger.UserConfig;
+import org.telegram.messenger.browser.Browser;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.INavigationLayout;
@@ -75,6 +77,7 @@ import top.nkbe.niagram.config.cell.ConfigCellTextDetail;
 import top.nkbe.niagram.config.cell.ConfigCellTextInput;
 import top.nkbe.niagram.config.cell.ConfigCellTextInput2;
 import top.nkbe.niagram.helpers.MainTabsHelper;
+import top.nkbe.niagram.helpers.remote.UpdateHelper;
 import top.nkbe.niagram.utils.AndroidUtil;
 import top.nkbe.niagram.config.NyaConfig;
 
@@ -344,7 +347,30 @@ public class NekoGeneralSettingsActivity extends BaseNekoXSettingsActivity {
     private final AbstractConfigCell noPreloadTrackIfRepeatOneRow = cellGroup.appendCell(new ConfigCellTextCheck(NyaConfig.noPreloadTrackIfRepeatOne));
     private final AbstractConfigCell dividerAutoDownload = cellGroup.appendCell(new ConfigCellDivider());
 
+    // Updates
+    private final AbstractConfigCell headerUpdates = cellGroup.appendCell(new ConfigCellHeader(getString(R.string.AppUpdates)));
+    private final AbstractConfigCell checkUpdateOnLaunchRow = cellGroup.appendCell(new ConfigCellTextCheck(NyaConfig.INSTANCE.getCheckUpdateOnLaunch(), getString(R.string.CheckUpdateOnLaunchNotice)));
+    private final AbstractConfigCell autoUpdateChannelRow = cellGroup.appendCell(new ConfigCellSelectBox(
+            "AutoCheckUpdateSwitch",
+            NyaConfig.INSTANCE.getAutoUpdateChannel(),
+            new String[]{
+                    getString(R.string.AutoCheckUpdateRelease),
+                    getString(R.string.AutoCheckUpdateBeta)
+            },
+            new int[]{
+                    UpdateHelper.UPDATE_CHANNEL_RELEASE,
+                    UpdateHelper.UPDATE_CHANNEL_BETA
+            },
+            null
+    ));
+    private final AbstractConfigCell checkUpdateNowRow = cellGroup.appendCell(new ConfigCellText("CheckUpdate", this::checkAppUpdateNow));
+    private final AbstractConfigCell dividerUpdates = cellGroup.appendCell(new ConfigCellDivider());
+
     public NekoGeneralSettingsActivity() {
+        int currentUpdateChannel = NyaConfig.INSTANCE.getAutoUpdateChannel().Int();
+        if (currentUpdateChannel != UpdateHelper.UPDATE_CHANNEL_RELEASE && currentUpdateChannel != UpdateHelper.UPDATE_CHANNEL_BETA) {
+            NyaConfig.INSTANCE.getAutoUpdateChannel().setConfigInt(UpdateHelper.UPDATE_CHANNEL_RELEASE);
+        }
         if (!NyaConfig.INSTANCE.getCenterActionBarTitle().Bool()) {
             NyaConfig.INSTANCE.getCenterActionBarTitleType().setConfigInt(0);
         }
@@ -569,10 +595,57 @@ public class NekoGeneralSettingsActivity extends BaseNekoXSettingsActivity {
                 checkQuickScheduleRows();
             } else if (key.equals(NyaConfig.verifySelf.getKey())) {
                 parentLayout.rebuildFragments(0);
+            } else if (key.equals(NyaConfig.INSTANCE.getCheckUpdateOnLaunch().getKey())) {
+                boolean enabled = (boolean) newValue;
+                if (enabled && NyaConfig.INSTANCE.getAutoUpdateChannel().Int() == UpdateHelper.UPDATE_OFF) {
+                    NyaConfig.INSTANCE.getAutoUpdateChannel().setConfigInt(UpdateHelper.UPDATE_CHANNEL_RELEASE);
+                    if (listAdapter != null) {
+                        int idx = cellGroup.rows.indexOf(autoUpdateChannelRow);
+                        if (idx >= 0) {
+                            listAdapter.notifyItemChanged(idx);
+                        }
+                    }
+                } else if (!enabled) {
+                    UpdateHelper.cleanAppUpdate();
+                }
+            } else if (key.equals(NyaConfig.INSTANCE.getAutoUpdateChannel().getKey())) {
+                UpdateHelper.cleanAppUpdate();
             }
         };
 
         return superView;
+    }
+
+    private void checkAppUpdateNow() {
+        Activity activity = getParentActivity();
+        if (activity == null) {
+            return;
+        }
+        if (activity instanceof LaunchActivity) {
+            AlertDialog progressDialog = new AlertDialog(activity, AlertDialog.ALERT_TYPE_SPINNER);
+            progressDialog.setCanCancel(true);
+            Browser.Progress progress = new Browser.Progress(
+                    () -> {
+                        try {
+                            if (!activity.isFinishing() && !activity.isDestroyed() && !progressDialog.isShowing()) {
+                                progressDialog.show();
+                            }
+                        } catch (Exception ignored) {
+                        }
+                    },
+                    () -> {
+                        try {
+                            if (progressDialog.isShowing()) {
+                                progressDialog.dismiss();
+                            }
+                        } catch (Exception ignored) {
+                        }
+                    }
+            );
+            ((LaunchActivity) activity).checkAppUpdate(true, progress);
+        } else {
+            Browser.openUrl(activity, "tg://update");
+        }
     }
 
     private void showUnifiedPushStatistics() {
