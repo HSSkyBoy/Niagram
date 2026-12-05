@@ -850,6 +850,9 @@
     <string name="ClearRecentChats">Clear recent chats</string>
     <string name="ClearRecentChatAlert">Do you want to clear your recent chats?</string>
     <string name="RecentCategoryUsers">Users</string>
+    <string name="RecentChatsRemove">Remove from recent</string>
+    <string name="RecentChatsResetFilter">Reset filter</string>
+    <string name="RecentChatsOpenChat">Open chat</string>
     <string name="CloudConfig">Cloud Settings</string>
     <string name="CloudConfigDesc">Save your Neo-Settings to Telegram cloud.</string>
     <string name="CloudConfigSyncDate">Last synced: %1$s, cloud: %2$s</string>

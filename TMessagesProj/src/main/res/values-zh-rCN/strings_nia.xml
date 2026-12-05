@@ -826,6 +826,9 @@
     <string name="ClearRecentChats">清除最近聊天</string>
     <string name="ClearRecentChatAlert">要清除最近聊天吗？</string>
     <string name="RecentCategoryUsers">私聊</string>
+    <string name="RecentChatsRemove">从最近列表中移除</string>
+    <string name="RecentChatsResetFilter">重置筛选</string>
+    <string name="RecentChatsOpenChat">打开对话</string>
     <string name="CloudConfig">云端设置</string>
     <string name="CloudConfigDesc">将 Neo 设置保存到 Telegram 云端。</string>
     <string name="CloudConfigSyncDate">最后同步：%1$s，云端：%2$s</string>

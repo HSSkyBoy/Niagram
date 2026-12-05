@@ -7,7 +7,9 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
+import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextUtils;
@@ -35,10 +37,12 @@ import org.telegram.messenger.ChatObject;
 import org.telegram.messenger.DialogObject;
 import org.telegram.messenger.Emoji;
 import org.telegram.messenger.ImageLocation;
+import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.R;
 import org.telegram.messenger.UserObject;
 import org.telegram.messenger.Utilities;
+import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.SerializedData;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
@@ -178,6 +182,16 @@ public class BackButtonMenuRecent {
         return null;
     }
 
+    private static boolean isUserOnline(int currentAccount, TLObject peer) {
+        if (!(peer instanceof TLRPC.User user)) {
+            return false;
+        }
+        if (user.bot || user.self || UserObject.isReplyUser(user) || UserObject.isDeleted(user)) {
+            return false;
+        }
+        return user.status != null && user.status.expires > ConnectionsManager.getInstance(currentAccount).getCurrentTime();
+    }
+
     public static boolean hasRecentDialogs(int currentAccount) {
         LinkedList<Long> dialogs = getRecentDialogs(currentAccount);
         if (dialogs.isEmpty()) {
@@ -223,56 +237,78 @@ public class BackButtonMenuRecent {
         private final List<TLObject> allPeers;
         private final List<TLObject> filteredPeers = new ArrayList<>();
         private final List<CategoryChip> categoryChips = new ArrayList<>();
-        private final TextView subtitleView;
-        private final TextView emptyView;
+        private final TextView countBadgeView;
+        private final EditTextBoldCursor searchEditText;
+        private final RecyclerListView listView;
+        private final LinearLayout emptyContainer;
+        private final TextView resetFilterButton;
         private final Adapter adapter;
         private int selectedCategory = CATEGORY_ALL;
         private String searchQuery = "";
 
-        private record CategoryChip(int category, TextView view) {}
+        private record CategoryChip(int category, int labelRes, TextView view) {}
 
         RecentChatsBottomSheet(BaseFragment fragment, int currentAccount, List<TLObject> allPeers) {
             super(fragment.getParentActivity(), true, fragment.getResourceProvider());
             this.fragment = fragment;
             this.currentAccount = currentAccount;
-            this.allPeers = allPeers;
+            this.allPeers = new ArrayList<>(allPeers);
 
             Context context = getContext();
+            smoothKeyboardAnimationEnabled = true;
             fixNavigationBar(getThemedColor(Theme.key_dialogBackground));
+            setApplyTopPadding(false);
+            setApplyBottomPadding(false);
+            setAllowNestedScroll(true);
 
             LinearLayout root = new LinearLayout(context);
             root.setOrientation(LinearLayout.VERTICAL);
-            root.setPadding(0, dp(12), 0, dp(8));
+            root.setPadding(0, dp(8), 0, dp(8));
             root.setFocusableInTouchMode(true);
             root.requestFocus();
 
+            // Drag handle pill
+            View dragHandle = new View(context);
+            dragHandle.setBackground(Theme.createRoundRectDrawable(dp(2), Theme.multAlpha(getThemedColor(Theme.key_dialogTextGray3), 0.35f)));
+            root.addView(dragHandle, LayoutHelper.createLinear(36, 4, Gravity.CENTER_HORIZONTAL, 0, 2, 0, 8));
+
+            // Header bar: Title + count pill badge + soft-red circular Clear button
             LinearLayout header = new LinearLayout(context);
             header.setOrientation(LinearLayout.HORIZONTAL);
             header.setGravity(Gravity.CENTER_VERTICAL);
-            header.setPadding(dp(20), dp(2), dp(12), dp(10));
+            header.setPadding(dp(18), dp(4), dp(14), dp(10));
 
-            LinearLayout titleCol = new LinearLayout(context);
-            titleCol.setOrientation(LinearLayout.VERTICAL);
+            LinearLayout titleCluster = new LinearLayout(context);
+            titleCluster.setOrientation(LinearLayout.HORIZONTAL);
+            titleCluster.setGravity(Gravity.CENTER_VERTICAL);
 
             TextView titleView = new TextView(context);
             titleView.setText(getString(R.string.RecentChats));
-            titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 18);
+            titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 19);
             titleView.setTypeface(AndroidUtilities.bold());
             titleView.setTextColor(getThemedColor(Theme.key_dialogTextBlack));
-            titleCol.addView(titleView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
+            titleView.setSingleLine(true);
+            titleView.setEllipsize(TextUtils.TruncateAt.END);
+            titleCluster.addView(titleView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
 
-            subtitleView = new TextView(context);
-            subtitleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
-            subtitleView.setTextColor(getThemedColor(Theme.key_dialogTextGray2));
-            titleCol.addView(subtitleView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 0, 2, 0, 0));
+            int accent = getThemedColor(Theme.key_featuredStickers_addButton);
+            countBadgeView = new TextView(context);
+            countBadgeView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
+            countBadgeView.setTypeface(AndroidUtilities.bold());
+            countBadgeView.setTextColor(accent);
+            countBadgeView.setBackground(Theme.createRoundRectDrawable(dp(10), Theme.multAlpha(accent, 0.14f)));
+            countBadgeView.setPadding(dp(8), dp(2), dp(8), dp(2));
+            countBadgeView.setGravity(Gravity.CENTER);
+            titleCluster.addView(countBadgeView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL, 8, 0, 8, 0));
 
-            header.addView(titleCol, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f));
+            header.addView(titleCluster, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f));
 
+            int redColor = getThemedColor(Theme.key_dialogTextRed);
             ImageView clearBtn = new ImageView(context);
             clearBtn.setScaleType(ImageView.ScaleType.CENTER);
             clearBtn.setImageResource(R.drawable.msg_clear);
-            clearBtn.setColorFilter(new PorterDuffColorFilter(getThemedColor(Theme.key_dialogTextRed), PorterDuff.Mode.MULTIPLY));
-            clearBtn.setBackground(Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector), Theme.RIPPLE_MASK_CIRCLE_20DP));
+            clearBtn.setColorFilter(new PorterDuffColorFilter(redColor, PorterDuff.Mode.MULTIPLY));
+            clearBtn.setBackground(Theme.createSimpleSelectorCircleDrawable(dp(36), Theme.multAlpha(redColor, 0.12f), Theme.multAlpha(redColor, 0.24f)));
             clearBtn.setContentDescription(getString(R.string.ClearRecentChats));
             clearBtn.setOnClickListener(v -> new AlertDialog.Builder(context, resourcesProvider)
                     .setTitle(getString(R.string.ClearRecentChats))
@@ -284,21 +320,22 @@ public class BackButtonMenuRecent {
                     .setNegativeButton(getString(R.string.Cancel), null)
                     .makeRed(AlertDialog.BUTTON_POSITIVE)
                     .show());
-            header.addView(clearBtn, LayoutHelper.createLinear(40, 40));
+            header.addView(clearBtn, LayoutHelper.createLinear(36, 36));
 
             root.addView(header, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
+            // Capsule search bar
             FrameLayout searchContainer = new FrameLayout(context);
-            searchContainer.setBackground(Theme.createRoundRectDrawable(dp(12), getThemedColor(Theme.key_dialogSearchBackground)));
+            searchContainer.setBackground(Theme.createRoundRectDrawable(dp(20), getThemedColor(Theme.key_dialogSearchBackground)));
 
             ImageView searchIcon = new ImageView(context);
             searchIcon.setScaleType(ImageView.ScaleType.CENTER);
             searchIcon.setImageResource(R.drawable.msg_search);
             searchIcon.setColorFilter(new PorterDuffColorFilter(getThemedColor(Theme.key_dialogSearchIcon), PorterDuff.Mode.MULTIPLY));
-            searchContainer.addView(searchIcon, LayoutHelper.createFrame(36, 38, Gravity.LEFT | Gravity.CENTER_VERTICAL, 4, 0, 0, 0));
+            searchContainer.addView(searchIcon, LayoutHelper.createFrame(36, 40, Gravity.LEFT | Gravity.CENTER_VERTICAL, 4, 0, 0, 0));
 
-            EditTextBoldCursor searchEditText = new EditTextBoldCursor(context);
-            searchEditText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
+            searchEditText = new EditTextBoldCursor(context);
+            searchEditText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14.5f);
             searchEditText.setTextColor(getThemedColor(Theme.key_dialogSearchText));
             searchEditText.setHintTextColor(getThemedColor(Theme.key_dialogSearchHint));
             searchEditText.setCursorColor(getThemedColor(Theme.key_dialogTextBlack));
@@ -310,7 +347,7 @@ public class BackButtonMenuRecent {
             searchEditText.setHint(getString(R.string.Search));
             searchEditText.setGravity(Gravity.CENTER_VERTICAL);
             searchEditText.setPadding(0, 0, 0, 0);
-            searchContainer.addView(searchEditText, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 38, Gravity.CENTER_VERTICAL, 40, 0, 38, 0));
+            searchContainer.addView(searchEditText, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 40, Gravity.CENTER_VERTICAL, 40, 0, 40, 0));
 
             ImageView clearSearchBtn = new ImageView(context);
             clearSearchBtn.setScaleType(ImageView.ScaleType.CENTER);
@@ -336,21 +373,13 @@ public class BackButtonMenuRecent {
                 }
             });
 
-            root.addView(searchContainer, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 38, 16, 0, 16, 8));
+            root.addView(searchContainer, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 40, 16, 0, 16, 10));
 
-            int[] counts = new int[5];
-            counts[CATEGORY_ALL] = allPeers.size();
-            for (TLObject peer : allPeers) {
-                int cat = getPeerCategory(peer);
-                if (cat >= 1 && cat <= 4) {
-                    counts[cat]++;
-                }
-            }
-
+            // Category filter chips
             HorizontalScrollView chipScrollView = new HorizontalScrollView(context);
             chipScrollView.setHorizontalScrollBarEnabled(false);
             chipScrollView.setOverScrollMode(View.OVER_SCROLL_NEVER);
-            chipScrollView.setPadding(dp(16), 0, dp(16), dp(8));
+            chipScrollView.setPadding(dp(16), 0, dp(16), dp(10));
             chipScrollView.setClipToPadding(false);
 
             LinearLayout chipRow = new LinearLayout(context);
@@ -366,15 +395,12 @@ public class BackButtonMenuRecent {
             };
             for (int[] entry : categories) {
                 int cat = entry[0];
-                if (cat != CATEGORY_ALL && counts[cat] == 0) {
-                    continue;
-                }
+                int labelRes = entry[1];
                 TextView chip = new TextView(context);
-                chip.setText(getString(entry[1]) + " " + counts[cat]);
                 chip.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
                 chip.setSingleLine(true);
                 chip.setGravity(Gravity.CENTER);
-                chip.setPadding(dp(12), dp(6), dp(12), dp(6));
+                chip.setPadding(dp(14), dp(6), dp(14), dp(6));
                 chip.setOnClickListener(v -> {
                     if (selectedCategory != cat) {
                         selectedCategory = cat;
@@ -382,8 +408,8 @@ public class BackButtonMenuRecent {
                         applyFilter();
                     }
                 });
-                categoryChips.add(new CategoryChip(cat, chip));
-                chipRow.addView(chip, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 0, 0, 6, 0));
+                categoryChips.add(new CategoryChip(cat, labelRes, chip));
+                chipRow.addView(chip, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 0, 0, 8, 0));
             }
             chipScrollView.addView(chipRow, new FrameLayout.LayoutParams(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
             root.addView(chipScrollView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
@@ -392,41 +418,102 @@ public class BackButtonMenuRecent {
             divider.setBackgroundColor(getThemedColor(Theme.key_divider));
             root.addView(divider, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 1));
 
-            int listHeight = Math.min(dp(380), Math.max(dp(220), AndroidUtilities.displaySize.y * 45 / 100));
+            // Content area: bounded pixel height (never pass raw px into LayoutHelper.createFrame)
+            int maxListHeightPx = Math.min(dp(440), Math.max(dp(240), (int) (AndroidUtilities.displaySize.y * 0.56f)));
+            int listHeightPx = Math.min(maxListHeightPx, Math.max(dp(180), this.allPeers.size() * dp(64) + dp(16)));
+
             FrameLayout contentFrame = new FrameLayout(context);
 
-            emptyView = new TextView(context);
-            emptyView.setText(getString(R.string.FilterNoChats));
-            emptyView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
-            emptyView.setTextColor(getThemedColor(Theme.key_dialogTextGray2));
-            emptyView.setGravity(Gravity.CENTER);
-            emptyView.setVisibility(View.GONE);
-            contentFrame.addView(emptyView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, listHeight));
-
-            RecyclerListView listView = new RecyclerListView(context, resourcesProvider);
+            listView = new RecyclerListView(context, resourcesProvider);
             listView.setLayoutManager(new LinearLayoutManager(context));
             listView.setClipToPadding(false);
-            listView.setPadding(0, dp(4), 0, dp(4));
+            listView.setPadding(0, dp(6), 0, dp(6));
+            listView.setVerticalScrollBarEnabled(true);
             adapter = new Adapter();
             listView.setAdapter(adapter);
-            contentFrame.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, listHeight));
+            contentFrame.addView(listView, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, listHeightPx));
 
+            emptyContainer = new LinearLayout(context);
+            emptyContainer.setOrientation(LinearLayout.VERTICAL);
+            emptyContainer.setGravity(Gravity.CENTER);
+            emptyContainer.setPadding(dp(24), dp(16), dp(24), dp(16));
+            emptyContainer.setVisibility(View.GONE);
+
+            ImageView emptyIcon = new ImageView(context);
+            emptyIcon.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+            emptyIcon.setImageResource(R.drawable.msg_search);
+            emptyIcon.setColorFilter(new PorterDuffColorFilter(Theme.multAlpha(getThemedColor(Theme.key_dialogTextGray3), 0.65f), PorterDuff.Mode.MULTIPLY));
+            emptyContainer.addView(emptyIcon, LayoutHelper.createLinear(44, 44));
+
+            TextView emptyText = new TextView(context);
+            emptyText.setText(getString(R.string.FilterNoChats));
+            emptyText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14.5f);
+            emptyText.setTextColor(getThemedColor(Theme.key_dialogTextGray2));
+            emptyText.setGravity(Gravity.CENTER);
+            emptyContainer.addView(emptyText, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 0, 10, 0, 0));
+
+            resetFilterButton = new TextView(context);
+            resetFilterButton.setText(getString(R.string.RecentChatsResetFilter));
+            resetFilterButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13.5f);
+            resetFilterButton.setTypeface(AndroidUtilities.bold());
+            resetFilterButton.setTextColor(getThemedColor(Theme.key_featuredStickers_buttonText));
+            resetFilterButton.setBackground(Theme.createSimpleSelectorRoundRectDrawable(dp(16), accent, Theme.multAlpha(accent, 0.8f)));
+            resetFilterButton.setPadding(dp(16), dp(8), dp(16), dp(8));
+            resetFilterButton.setOnClickListener(v -> {
+                selectedCategory = CATEGORY_ALL;
+                searchEditText.setText("");
+                updateChipStyles();
+                applyFilter();
+            });
+            emptyContainer.addView(resetFilterButton, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 0, 14, 0, 0));
+
+            contentFrame.addView(emptyContainer, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, listHeightPx));
             root.addView(contentFrame, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
             setCustomView(root);
-            updateChipStyles();
+            updateCategoryChips();
             applyFilter();
+        }
+
+        @Override
+        protected boolean canDismissWithSwipe() {
+            return listView == null || !listView.canScrollVertically(-1);
+        }
+
+        private void updateCategoryChips() {
+            int[] counts = new int[5];
+            counts[CATEGORY_ALL] = allPeers.size();
+            for (TLObject peer : allPeers) {
+                int cat = getPeerCategory(peer);
+                if (cat >= 1 && cat <= 4) {
+                    counts[cat]++;
+                }
+            }
+            if (selectedCategory != CATEGORY_ALL && counts[selectedCategory] == 0) {
+                selectedCategory = CATEGORY_ALL;
+            }
+            for (CategoryChip entry : categoryChips) {
+                int count = counts[entry.category];
+                if (entry.category != CATEGORY_ALL && count == 0) {
+                    entry.view.setVisibility(View.GONE);
+                } else {
+                    entry.view.setVisibility(View.VISIBLE);
+                    entry.view.setText(getString(entry.labelRes) + " " + count);
+                }
+            }
+            updateChipStyles();
         }
 
         private void updateChipStyles() {
             int accent = getThemedColor(Theme.key_featuredStickers_addButton);
+            int selectedText = getThemedColor(Theme.key_featuredStickers_buttonText);
             int inactiveBg = Theme.multAlpha(getThemedColor(Theme.key_dialogTextBlack), 0.06f);
             int inactiveText = getThemedColor(Theme.key_dialogTextGray2);
             for (CategoryChip entry : categoryChips) {
                 boolean selected = entry.category == selectedCategory;
-                entry.view.setBackground(Theme.createRoundRectDrawable(dp(16), selected ? Theme.multAlpha(accent, 0.16f) : inactiveBg));
-                entry.view.setTextColor(selected ? accent : inactiveText);
-                entry.view.setTypeface(selected ? AndroidUtilities.bold() : android.graphics.Typeface.DEFAULT);
+                entry.view.setBackground(Theme.createRoundRectDrawable(dp(18), selected ? accent : inactiveBg));
+                entry.view.setTextColor(selected ? selectedText : inactiveText);
+                entry.view.setTypeface(selected ? AndroidUtilities.bold() : Typeface.DEFAULT);
             }
         }
 
@@ -447,12 +534,32 @@ public class BackButtonMenuRecent {
                 filteredPeers.add(peer);
             }
             if (filteredPeers.size() == allPeers.size()) {
-                subtitleView.setText(String.valueOf(allPeers.size()));
+                countBadgeView.setText(String.valueOf(allPeers.size()));
             } else {
-                subtitleView.setText(filteredPeers.size() + " / " + allPeers.size());
+                countBadgeView.setText(filteredPeers.size() + " / " + allPeers.size());
             }
-            emptyView.setVisibility(filteredPeers.isEmpty() ? View.VISIBLE : View.GONE);
+            boolean isEmpty = filteredPeers.isEmpty();
+            emptyContainer.setVisibility(isEmpty ? View.VISIBLE : View.GONE);
+            listView.setVisibility(isEmpty ? View.GONE : View.VISIBLE);
+            boolean hasActiveFilter = selectedCategory != CATEGORY_ALL || !searchQuery.isEmpty();
+            resetFilterButton.setVisibility(isEmpty && hasActiveFilter ? View.VISIBLE : View.GONE);
             adapter.notifyDataSetChanged();
+        }
+
+        private void removePeer(long dialogId) {
+            for (int i = 0; i < allPeers.size(); i++) {
+                if (DialogObject.getDialogId(allPeers.get(i)) == dialogId) {
+                    allPeers.remove(i);
+                    break;
+                }
+            }
+            removeFromRecentDialogs(currentAccount, dialogId);
+            if (allPeers.isEmpty()) {
+                dismiss();
+                return;
+            }
+            updateCategoryChips();
+            applyFilter();
         }
 
         private class Adapter extends RecyclerView.Adapter<Adapter.Holder> {
@@ -467,20 +574,31 @@ public class BackButtonMenuRecent {
                 TLObject peer = filteredPeers.get(position);
                 long dialogId = DialogObject.getDialogId(peer);
                 RecentPeerCell cell = (RecentPeerCell) holder.itemView;
-                cell.bind(peer);
+                cell.bind(peer, dialogId);
                 cell.setOnClickListener(v -> {
                     dismiss();
                     open(fragment, dialogId);
                 });
                 cell.setOnLongClickListener(v -> {
-                    dismiss();
-                    openProfile(fragment, dialogId);
+                    ItemOptions.makeOptions(container, resourcesProvider, cell)
+                            .setScrimViewBackground(Theme.createRoundRectDrawable(dp(12), getThemedColor(Theme.key_dialogBackground)))
+                            .add(R.drawable.msg_message, getString(R.string.RecentChatsOpenChat), () -> {
+                                dismiss();
+                                open(fragment, dialogId);
+                            })
+                            .add(R.drawable.msg_openprofile, getString(R.string.OpenProfile), () -> {
+                                dismiss();
+                                openProfile(fragment, dialogId);
+                            })
+                            .add(R.drawable.msg_delete, getString(R.string.RecentChatsRemove), true, () -> removePeer(dialogId))
+                            .show();
                     return true;
                 });
                 cell.profileButton.setOnClickListener(v -> {
                     dismiss();
                     openProfile(fragment, dialogId);
                 });
+                cell.removeButton.setOnClickListener(v -> removePeer(dialogId));
             }
 
             @Override
@@ -495,67 +613,146 @@ public class BackButtonMenuRecent {
             }
         }
 
-        private class RecentPeerCell extends FrameLayout {
+        private class RecentPeerCell extends LinearLayout {
             private final BackupImageView avatarView;
+            private final View onlineDot;
             private final TextView titleView;
-            private final TextView subtitleView;
+            private final TextView unreadBadgeView;
+            private final TextView categoryPillView;
+            private final TextView metaView;
             private final ImageView profileButton;
+            private final ImageView removeButton;
 
             RecentPeerCell(Context context) {
                 super(context);
+                setOrientation(HORIZONTAL);
+                setGravity(Gravity.CENTER_VERTICAL);
+                setPadding(dp(14), dp(8), dp(10), dp(8));
                 setBackground(Theme.getSelectorDrawable(getThemedColor(Theme.key_listSelector), false));
-                setLayoutParams(new RecyclerView.LayoutParams(LayoutHelper.MATCH_PARENT, dp(56)));
+                setLayoutParams(new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(64)));
 
+                FrameLayout avatarFrame = new FrameLayout(context);
                 avatarView = new BackupImageView(context);
-                addView(avatarView, LayoutHelper.createFrameRelatively(40, 40, Gravity.START | Gravity.CENTER_VERTICAL, 16, 0, 0, 0));
+                avatarFrame.addView(avatarView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+
+                onlineDot = new View(context);
+                GradientDrawable onlineDrawable = new GradientDrawable();
+                onlineDrawable.setShape(GradientDrawable.OVAL);
+                onlineDrawable.setColor(getThemedColor(Theme.key_chats_onlineCircle));
+                onlineDrawable.setStroke(dp(2), getThemedColor(Theme.key_dialogBackground));
+                onlineDot.setBackground(onlineDrawable);
+                onlineDot.setVisibility(View.GONE);
+                avatarFrame.addView(onlineDot, LayoutHelper.createFrame(12, 12, Gravity.END | Gravity.BOTTOM));
+
+                addView(avatarFrame, LayoutHelper.createLinear(44, 44));
 
                 LinearLayout textCol = new LinearLayout(context);
-                textCol.setOrientation(LinearLayout.VERTICAL);
+                textCol.setOrientation(VERTICAL);
+
+                LinearLayout topRow = new LinearLayout(context);
+                topRow.setOrientation(HORIZONTAL);
+                topRow.setGravity(Gravity.CENTER_VERTICAL);
 
                 titleView = new TextView(context);
                 titleView.setLines(1);
                 titleView.setSingleLine(true);
-                titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
+                titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15.5f);
                 titleView.setTypeface(AndroidUtilities.bold());
                 titleView.setTextColor(getThemedColor(Theme.key_dialogTextBlack));
                 titleView.setEllipsize(TextUtils.TruncateAt.END);
-                textCol.addView(titleView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+                topRow.addView(titleView, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f));
 
-                subtitleView = new TextView(context);
-                subtitleView.setLines(1);
-                subtitleView.setSingleLine(true);
-                subtitleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
-                subtitleView.setTextColor(getThemedColor(Theme.key_dialogTextGray2));
-                subtitleView.setEllipsize(TextUtils.TruncateAt.END);
-                textCol.addView(subtitleView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 1, 0, 0));
+                unreadBadgeView = new TextView(context);
+                unreadBadgeView.setLines(1);
+                unreadBadgeView.setSingleLine(true);
+                unreadBadgeView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11.5f);
+                unreadBadgeView.setTypeface(AndroidUtilities.bold());
+                unreadBadgeView.setTextColor(getThemedColor(Theme.key_chats_unreadCounterText));
+                unreadBadgeView.setGravity(Gravity.CENTER);
+                unreadBadgeView.setVisibility(View.GONE);
+                topRow.addView(unreadBadgeView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, 20, Gravity.CENTER_VERTICAL, 6, 0, 0, 0));
 
-                addView(textCol, LayoutHelper.createFrameRelatively(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.START | Gravity.CENTER_VERTICAL, 68, 0, 52, 0));
+                textCol.addView(topRow, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+
+                LinearLayout bottomRow = new LinearLayout(context);
+                bottomRow.setOrientation(HORIZONTAL);
+                bottomRow.setGravity(Gravity.CENTER_VERTICAL);
+
+                categoryPillView = new TextView(context);
+                categoryPillView.setLines(1);
+                categoryPillView.setSingleLine(true);
+                categoryPillView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 10.5f);
+                categoryPillView.setTypeface(AndroidUtilities.bold());
+                categoryPillView.setGravity(Gravity.CENTER);
+                categoryPillView.setPadding(dp(6), dp(1.5f), dp(6), dp(1.5f));
+                bottomRow.addView(categoryPillView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL, 0, 0, 6, 0));
+
+                metaView = new TextView(context);
+                metaView.setLines(1);
+                metaView.setSingleLine(true);
+                metaView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12.5f);
+                metaView.setTextColor(getThemedColor(Theme.key_dialogTextGray2));
+                metaView.setEllipsize(TextUtils.TruncateAt.END);
+                bottomRow.addView(metaView, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f));
+
+                textCol.addView(bottomRow, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 3, 0, 0));
+
+                addView(textCol, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f, 12, 0, 6, 0));
+
+                int iconColor = getThemedColor(Theme.key_dialogTextGray3);
+                int selectorColor = getThemedColor(Theme.key_listSelector);
 
                 profileButton = new ImageView(context);
                 profileButton.setScaleType(ImageView.ScaleType.CENTER);
                 profileButton.setImageResource(R.drawable.msg_openprofile);
-                profileButton.setColorFilter(new PorterDuffColorFilter(getThemedColor(Theme.key_dialogTextGray3), PorterDuff.Mode.MULTIPLY));
-                profileButton.setBackground(Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector), Theme.RIPPLE_MASK_CIRCLE_20DP));
-                addView(profileButton, LayoutHelper.createFrameRelatively(36, 36, Gravity.END | Gravity.CENTER_VERTICAL, 0, 0, 12, 0));
+                profileButton.setColorFilter(new PorterDuffColorFilter(iconColor, PorterDuff.Mode.MULTIPLY));
+                profileButton.setBackground(Theme.createSelectorDrawable(selectorColor, Theme.RIPPLE_MASK_CIRCLE_20DP));
+                profileButton.setContentDescription(getString(R.string.OpenProfile));
+                addView(profileButton, LayoutHelper.createLinear(34, 34));
+
+                removeButton = new ImageView(context);
+                removeButton.setScaleType(ImageView.ScaleType.CENTER);
+                removeButton.setImageResource(R.drawable.msg_close);
+                removeButton.setColorFilter(new PorterDuffColorFilter(iconColor, PorterDuff.Mode.MULTIPLY));
+                removeButton.setBackground(Theme.createSelectorDrawable(selectorColor, Theme.RIPPLE_MASK_CIRCLE_20DP));
+                removeButton.setContentDescription(getString(R.string.RecentChatsRemove));
+                addView(removeButton, LayoutHelper.createLinear(34, 34, Gravity.CENTER_VERTICAL, 2, 0, 0, 0));
             }
 
-            void bind(TLObject peer) {
+            @Override
+            protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+                super.onMeasure(
+                        MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY),
+                        MeasureSpec.makeMeasureSpec(dp(64), MeasureSpec.EXACTLY)
+                );
+            }
+
+            void bind(TLObject peer, long dialogId) {
                 AvatarDrawable avatarDrawable = new AvatarDrawable();
-                avatarDrawable.setScaleSize(.8f);
+                avatarDrawable.setScaleSize(.85f);
                 Drawable thumb = avatarDrawable;
 
                 String title = getPeerDisplayName(peer);
-                String catLabel;
+                String catLabel = "";
+                int pillColor = getThemedColor(Theme.key_featuredStickers_addButton);
+                boolean online = false;
+
                 if (peer instanceof TLRPC.Chat chat) {
-                    avatarView.setRoundRadius(chat.forum ? dp(10) : dp(20));
+                    avatarView.setRoundRadius(chat.forum ? dp(12) : dp(22));
                     avatarDrawable.setInfo(chat);
                     if (chat.photo != null && chat.photo.strippedBitmap != null) {
                         thumb = chat.photo.strippedBitmap;
                     }
                     avatarView.setImage(ImageLocation.getForChat(chat, ImageLocation.TYPE_SMALL), "50_50", thumb, chat);
-                    catLabel = ChatObject.isChannelAndNotMegaGroup(chat) ? getString(R.string.DiscussChannel) : getString(R.string.AccDescrGroup);
+                    if (ChatObject.isChannelAndNotMegaGroup(chat)) {
+                        catLabel = getString(R.string.DiscussChannel);
+                        pillColor = getThemedColor(Theme.key_avatar_backgroundOrange);
+                    } else {
+                        catLabel = getString(R.string.AccDescrGroup);
+                        pillColor = getThemedColor(Theme.key_avatar_backgroundGreen);
+                    }
                 } else if (peer instanceof TLRPC.User user) {
-                    avatarView.setRoundRadius(dp(20));
+                    avatarView.setRoundRadius(dp(22));
                     if (user.photo != null && user.photo.strippedBitmap != null) {
                         thumb = user.photo.strippedBitmap;
                     }
@@ -574,19 +771,78 @@ public class BackButtonMenuRecent {
                     }
                     if (user.bot) {
                         catLabel = getString(R.string.Bot);
+                        pillColor = getThemedColor(Theme.key_avatar_backgroundViolet);
                     } else {
                         catLabel = getString(R.string.RecentCategoryUsers);
+                        pillColor = getThemedColor(Theme.key_avatar_backgroundBlue);
                     }
-                } else {
-                    catLabel = "";
+                    online = isUserOnline(currentAccount, user);
                 }
 
+                onlineDot.setVisibility(online ? View.VISIBLE : View.GONE);
                 titleView.setText(Emoji.replaceEmoji(title, titleView.getPaint().getFontMetricsInt(), false));
+
+                // Unread count / mark badge
+                MessagesController controller = MessagesController.getInstance(currentAccount);
+                TLRPC.Dialog dialog = controller.getDialog(dialogId);
+                if (dialog != null && (dialog.unread_count > 0 || dialog.unread_mark)) {
+                    boolean muted = controller.isDialogMuted(dialogId, 0);
+                    int badgeColor = getThemedColor(muted ? Theme.key_chats_unreadCounterMuted : Theme.key_chats_unreadCounter);
+                    if (dialog.unread_count > 0) {
+                        unreadBadgeView.setText(dialog.unread_count > 99 ? "99+" : String.valueOf(dialog.unread_count));
+                        unreadBadgeView.setMinWidth(dp(20));
+                        unreadBadgeView.setPadding(dp(6), 0, dp(6), 0);
+                        unreadBadgeView.setBackground(Theme.createRoundRectDrawable(dp(10), badgeColor));
+                        LayoutParams lp = (LayoutParams) unreadBadgeView.getLayoutParams();
+                        lp.width = LayoutParams.WRAP_CONTENT;
+                        lp.height = dp(20);
+                        unreadBadgeView.setLayoutParams(lp);
+                    } else {
+                        unreadBadgeView.setText("");
+                        unreadBadgeView.setMinWidth(0);
+                        unreadBadgeView.setPadding(0, 0, 0, 0);
+                        unreadBadgeView.setBackground(Theme.createRoundRectDrawable(dp(5), badgeColor));
+                        LayoutParams lp = (LayoutParams) unreadBadgeView.getLayoutParams();
+                        lp.width = dp(10);
+                        lp.height = dp(10);
+                        unreadBadgeView.setLayoutParams(lp);
+                    }
+                    unreadBadgeView.setVisibility(View.VISIBLE);
+                } else {
+                    unreadBadgeView.setVisibility(View.GONE);
+                }
+
+                // Category pill
+                if (!TextUtils.isEmpty(catLabel)) {
+                    if (pillColor == 0) {
+                        pillColor = getThemedColor(Theme.key_featuredStickers_addButton);
+                    }
+                    categoryPillView.setText(catLabel);
+                    categoryPillView.setTextColor(pillColor);
+                    categoryPillView.setBackground(Theme.createRoundRectDrawable(dp(6), Theme.multAlpha(pillColor, 0.14f)));
+                    categoryPillView.setVisibility(View.VISIBLE);
+                } else {
+                    categoryPillView.setVisibility(View.GONE);
+                }
+
+                // Meta line (@username / member count / online)
+                List<String> metaParts = new ArrayList<>(2);
                 String username = getPeerUsername(peer);
                 if (!TextUtils.isEmpty(username)) {
-                    subtitleView.setText(catLabel + " · @" + username);
+                    metaParts.add("@" + username);
+                }
+                if (peer instanceof TLRPC.Chat chat && chat.participants_count > 0) {
+                    String pluralKey = ChatObject.isChannelAndNotMegaGroup(chat) ? "Subscribers" : "Members";
+                    metaParts.add(LocaleController.formatPluralString(pluralKey, chat.participants_count));
+                } else if (online) {
+                    metaParts.add(getString(R.string.Online));
+                }
+                if (!metaParts.isEmpty()) {
+                    metaView.setText(TextUtils.join(" · ", metaParts));
+                    metaView.setVisibility(View.VISIBLE);
                 } else {
-                    subtitleView.setText(catLabel);
+                    metaView.setText("");
+                    metaView.setVisibility(View.GONE);
                 }
             }
         }
@@ -598,13 +854,20 @@ public class BackButtonMenuRecent {
             recentDialog = new LinkedList<>();
             String list = preferences.getString("recents_" + currentAccount, null);
             if (!TextUtils.isEmpty(list)) {
-                byte[] bytes = Base64.decode(list, Base64.NO_WRAP | Base64.NO_PADDING);
-                SerializedData data = new SerializedData(bytes);
-                int count = data.readInt32(false);
-                for (int a = 0; a < count; a++) {
-                    recentDialog.add(data.readInt64(false));
+                SerializedData data = null;
+                try {
+                    byte[] bytes = Base64.decode(list, Base64.NO_WRAP | Base64.NO_PADDING);
+                    data = new SerializedData(bytes);
+                    int count = data.readInt32(false);
+                    for (int a = 0; a < count; a++) {
+                        recentDialog.add(data.readInt64(false));
+                    }
+                } catch (Exception ignored) {
+                } finally {
+                    if (data != null) {
+                        data.cleanup();
+                    }
                 }
-                data.cleanup();
             }
             recentDialogs.put(currentAccount, recentDialog);
         }
@@ -620,12 +883,28 @@ public class BackButtonMenuRecent {
             }
         }
 
-        if (recentDialog.size() > MAX_RECENT_DIALOGS) {
+        if (recentDialog.size() >= MAX_RECENT_DIALOGS) {
             recentDialog.removeLast();
         }
         recentDialog.addFirst(dialogId);
         LinkedList<Long> finalRecentDialog = new LinkedList<>(recentDialog);
         Utilities.globalQueue.postRunnable(() -> saveRecentDialogs(currentAccount, finalRecentDialog));
+    }
+
+    public static void removeFromRecentDialogs(int currentAccount, long dialogId) {
+        LinkedList<Long> recentDialog = getRecentDialogs(currentAccount);
+        boolean removed = false;
+        for (int i = 0; i < recentDialog.size(); i++) {
+            if (recentDialog.get(i) == dialogId) {
+                recentDialog.remove(i);
+                removed = true;
+                break;
+            }
+        }
+        if (removed) {
+            LinkedList<Long> finalRecentDialog = new LinkedList<>(recentDialog);
+            Utilities.globalQueue.postRunnable(() -> saveRecentDialogs(currentAccount, finalRecentDialog));
+        }
     }
 
     private static void saveRecentDialogs(int currentAccount, LinkedList<Long> recentDialog) {
