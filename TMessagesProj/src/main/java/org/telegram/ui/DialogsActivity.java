@@ -14010,7 +14010,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             if (isSupportSearch() && NyaConfig.INSTANCE.getMoveDialogsSearchToMenu().Bool()) {
                 io.add(R.drawable.msg_search, getString(R.string.Search), this::openDialogsSearch);
             }
-            if (hideBottomNavigationBar && NyaConfig.INSTANCE.getShowMenuMyProfile().Bool()) {
+            if ((hideBottomNavigationBar || !MainTabsHelper.isProfileTabShown()) && NyaConfig.INSTANCE.getShowMenuMyProfile().Bool()) {
                 io.add(R.drawable.left_status_profile, getString(R.string.MyProfile), () -> {
                     Bundle args = new Bundle();
                     args.putLong("user_id", getUserConfig().getClientUserId());
@@ -14037,7 +14037,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     }
                 });
             }
-            if ((hideBottomNavigationBar || MainTabsHelper.isContactsTabHidden()) && NyaConfig.INSTANCE.getShowMenuContacts().Bool()) {
+            if ((hideBottomNavigationBar || !MainTabsHelper.isContactsTabShown()) && NyaConfig.INSTANCE.getShowMenuContacts().Bool()) {
                 io.add(R.drawable.msg_contacts, getString(R.string.Contacts), () -> {
                     Bundle args = new Bundle();
                     args.putBoolean("needPhonebook", true);
@@ -14112,7 +14112,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     }
                 }
             }
-            if ((getMessagesController().callsTabShown() || hideBottomNavigationBar) && NyaConfig.INSTANCE.getShowMenuSettings().Bool()) {
+            if ((hideBottomNavigationBar || !MainTabsHelper.isSettingsTabShown()) && NyaConfig.INSTANCE.getShowMenuSettings().Bool()) {
                 io.add(R.drawable.msg_settings_old, getString(R.string.Settings), () -> {
                     presentFragment(new SettingsActivity());
                 });

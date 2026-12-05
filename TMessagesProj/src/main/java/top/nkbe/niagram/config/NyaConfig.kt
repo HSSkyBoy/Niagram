@@ -1935,6 +1935,12 @@ object NyaConfig {
             ConfigItem.configTypeBool,
             false
         )
+    val mainTabsShowTitles =
+        addConfig(
+            "MainTabsShowTitles",
+            ConfigItem.configTypeBool,
+            true
+        )
     val mainTabsLiquidGlass =
         addConfig(
             "MainTabsLiquidGlass",
@@ -1944,6 +1950,66 @@ object NyaConfig {
     val mainTabsHideContacts =
         addConfig(
             "MainTabsHideContacts",
+            ConfigItem.configTypeBool,
+            false
+        )
+    val mainTabsShowNews =
+        addConfig(
+            "MainTabsShowNews",
+            ConfigItem.configTypeBool,
+            false
+        )
+    val mainTabsShowContacts =
+        addConfig(
+            "MainTabsShowContacts",
+            ConfigItem.configTypeBool,
+            true
+        )
+    val mainTabsShowCalls =
+        addConfig(
+            "MainTabsShowCalls",
+            ConfigItem.configTypeBool,
+            false
+        )
+    val mainTabsShowSettings =
+        addConfig(
+            "MainTabsShowSettings",
+            ConfigItem.configTypeBool,
+            true
+        )
+    val mainTabsShowProfile =
+        addConfig(
+            "MainTabsShowProfile",
+            ConfigItem.configTypeBool,
+            true
+        )
+    val mainTabsButtonWidth =
+        addConfig(
+            "MainTabsButtonWidth",
+            ConfigItem.configTypeInt,
+            0
+        )
+    val mainTabsAlignment =
+        addConfig(
+            "MainTabsAlignment",
+            ConfigItem.configTypeInt,
+            0
+        )
+    val mainTabsHidePermissionWarning =
+        addConfig(
+            "MainTabsHidePermissionWarning",
+            ConfigItem.configTypeBool,
+            false
+        )
+    val mainTabsLongPressChatsRecent =
+        addConfig(
+            "MainTabsLongPressChatsRecent",
+            ConfigItem.configTypeBool,
+            true
+        )
+    val mainTabsSettingsOnNegativeOne =
+        addConfig(
+            "MainTabsSettingsOnNegativeOne",
             ConfigItem.configTypeBool,
             false
         )

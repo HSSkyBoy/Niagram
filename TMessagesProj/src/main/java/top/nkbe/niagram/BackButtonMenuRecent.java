@@ -178,6 +178,20 @@ public class BackButtonMenuRecent {
         return null;
     }
 
+    public static boolean hasRecentDialogs(int currentAccount) {
+        LinkedList<Long> dialogs = getRecentDialogs(currentAccount);
+        if (dialogs.isEmpty()) {
+            return false;
+        }
+        MessagesController controller = MessagesController.getInstance(currentAccount);
+        for (Long dialogId : dialogs) {
+            if (dialogId != null && controller.getUserOrChat(dialogId) != null) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public static void show(int currentAccount, BaseFragment fragment, View backButton) {
         if (fragment == null || fragment.getParentActivity() == null) {
             return;

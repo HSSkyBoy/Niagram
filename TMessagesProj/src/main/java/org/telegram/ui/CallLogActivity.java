@@ -765,7 +765,7 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 		otherItem = menu.addItem(10, R.drawable.ic_ab_other);
 		otherItem.setContentDescription(getString(R.string.AccDescrMoreOptions));
 		otherItem.addSubItem(hide_calls_tab, R.drawable.msg_archive_hide, getString(R.string.HideCallTab));
-		otherItem.setSubItemShown(hide_calls_tab, getMessagesController().callsTabShown());
+		otherItem.setSubItemShown(hide_calls_tab, MainTabsHelper.isCallsTabShown() && !NyaConfig.INSTANCE.getHideBottomNavigationBar().Bool());
 		otherItem.addSubItem(delete_all, R.drawable.msg_delete, getString(R.string.DeleteAllCalls))
 			.setColors(getThemedColor(Theme.key_text_RedRegular), getThemedColor(Theme.key_text_RedRegular));
 
@@ -896,7 +896,7 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 
 		if (hasActiveCalls || hasCalls) {
 			items.add(UItem.asButton(ID_CREATE_CALL, R.drawable.menu_call_create, getString(R.string.GroupCallCreate2)).accent());
-			if (hasVisibleBottomNavigationBar && !getUserConfig().showCallsTab && !getMessagesController().newsFeedAllowed()) {
+			if (hasVisibleBottomNavigationBar && !MainTabsHelper.isCallsTabShown()) {
 				items.add(UItem.asButton(ID_SHOW_IN_MAIN_TABS, R.drawable.menu_add_tab_24, getString(R.string.GroupCallShowInMainTabs)).accent());
 			}
 			items.add(UItem.asShadow(null));
@@ -1865,14 +1865,15 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 	}
 
 	private void setCallsTabVisible(boolean visible) {
-		if (visible == getUserConfig().showCallsTab) {
+		if (visible == getUserConfig().showCallsTab && visible == MainTabsHelper.isCallsTabShown()) {
 			return;
 		}
 
 		getUserConfig().setShowCallsTab(visible);
+		NyaConfig.INSTANCE.getMainTabsShowCalls().setConfigBool(visible);
 		listView.adapter.update(true);
 		if (otherItem != null) {
-			otherItem.setSubItemShown(hide_calls_tab, getMessagesController().callsTabShown());
+			otherItem.setSubItemShown(hide_calls_tab, visible && !NyaConfig.INSTANCE.getHideBottomNavigationBar().Bool());
 		}
 		NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.callTabsVisibleToggled);
 	}

@@ -65,7 +65,8 @@ public abstract class ViewPagerActivity extends BaseFragment {
 
         viewPager = new ViewPagerActivityPagerLayout(context);
 
-        if (initialFragmentPosition == -1) {
+        final int count = getFragmentsCount();
+        if (initialFragmentPosition < 0 || initialFragmentPosition >= count) {
             initialFragmentPosition = getStartPosition();
         }
         viewPager.setPosition(initialFragmentPosition);
@@ -211,7 +212,11 @@ public abstract class ViewPagerActivity extends BaseFragment {
     @Override
     public void clearViews() {
         if (viewPager != null) {
-            initialFragmentPosition = NyaConfig.INSTANCE.getHideBottomNavigationBar().Bool() ? 0 : viewPager.getCurrentPosition();
+            final int count = getFragmentsCount();
+            initialFragmentPosition = NyaConfig.INSTANCE.getHideBottomNavigationBar().Bool() ? getStartPosition() : viewPager.getCurrentPosition();
+            if (initialFragmentPosition < 0 || initialFragmentPosition >= count) {
+                initialFragmentPosition = getStartPosition();
+            }
         }
         for (int a = 0, N = fragmentsArr.size(); a < N; a++) {
             final FragmentState state = fragmentsArr.valueAt(a);

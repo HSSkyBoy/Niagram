@@ -11,6 +11,9 @@ public class ConfigCellCustom extends AbstractConfigCell implements WithKey {
     public static final int CUSTOM_ITEM_LiquidGlassIntensity = 993;
     public static final int CUSTOM_ITEM_InputAnimationStrength = 992;
     public static final int CUSTOM_ITEM_InputBarPreview = 988;
+    public static final int CUSTOM_ITEM_MainTabsSwitches = 987;
+    public static final int CUSTOM_ITEM_MainTabsButtonWidth = 986;
+    public static final int CUSTOM_ITEM_MainTabsReset = 985;
 
     public final int type;
     public boolean enabled;

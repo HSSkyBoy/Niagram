@@ -13,14 +13,19 @@ import android.os.Parcelable;
 import android.os.SystemClock;
 import android.text.TextUtils;
 import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.Paint;
 import android.text.TextPaint;
+import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import androidx.core.graphics.ColorUtils;
 import androidx.recyclerview.widget.RecyclerView;
 
 import org.telegram.messenger.AndroidUtilities;
@@ -41,10 +46,12 @@ import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.INavigationLayout;
 import org.telegram.ui.ActionBar.SimpleTextView;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.Cells.TextSettingsCell;
 import org.telegram.ui.Components.BulletinFactory;
 import org.telegram.ui.Components.ItemOptions;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.RecyclerListView;
+import org.telegram.ui.Components.ScaleStateListAnimator;
 import org.telegram.ui.Components.SeekBarView;
 import org.telegram.ui.Components.UndoView;
 import org.telegram.ui.LaunchActivity;
@@ -67,6 +74,7 @@ import top.nkbe.niagram.config.cell.ConfigCellTextCheckIcon;
 import top.nkbe.niagram.config.cell.ConfigCellTextDetail;
 import top.nkbe.niagram.config.cell.ConfigCellTextInput;
 import top.nkbe.niagram.config.cell.ConfigCellTextInput2;
+import top.nkbe.niagram.helpers.MainTabsHelper;
 import top.nkbe.niagram.utils.AndroidUtil;
 import top.nkbe.niagram.config.NyaConfig;
 
@@ -290,11 +298,22 @@ public class NekoGeneralSettingsActivity extends BaseNekoXSettingsActivity {
 
     // Main Tabs
     private final AbstractConfigCell headerMainTabs = cellGroup.appendCell(new ConfigCellHeader(getString(R.string.MainTabsSettingsHeader)));
-    private final AbstractConfigCell hideTitlesRow = cellGroup.appendCell(new ConfigCellTextCheck(NyaConfig.INSTANCE.getMainTabsHideTitles()));
-    private final AbstractConfigCell hideContactsRow = cellGroup.appendCell(new ConfigCellTextCheck(NyaConfig.INSTANCE.getMainTabsHideContacts()));
+    private final AbstractConfigCell mainTabsSwitchesRow = cellGroup.appendCell(new ConfigCellCustom("MainTabsSwitches", ConfigCellCustom.CUSTOM_ITEM_MainTabsSwitches, false));
+    private final AbstractConfigCell mainTabsShowTitlesRow = cellGroup.appendCell(new ConfigCellTextCheck(NyaConfig.INSTANCE.getMainTabsShowTitles()));
+    private final AbstractConfigCell mainTabsButtonWidthRow = cellGroup.appendCell(new ConfigCellCustom("MainTabsButtonWidth", ConfigCellCustom.CUSTOM_ITEM_MainTabsButtonWidth, false));
+    private final AbstractConfigCell mainTabsAlignmentRow = cellGroup.appendCell(new ConfigCellSelectBox(null, NyaConfig.INSTANCE.getMainTabsAlignment(), new String[]{
+            getString(R.string.MainTabsAlignCenter),
+            getString(R.string.MainTabsAlignLeft),
+            getString(R.string.MainTabsAlignRight)
+    }, null));
+    private final AbstractConfigCell mainTabsHidePermissionWarningRow = cellGroup.appendCell(new ConfigCellTextCheck(NyaConfig.INSTANCE.getMainTabsHidePermissionWarning()));
+    private final AbstractConfigCell mainTabsLongPressChatsRecentRow = cellGroup.appendCell(new ConfigCellTextCheck(NyaConfig.INSTANCE.getMainTabsLongPressChatsRecent()));
+    private final AbstractConfigCell mainTabsSettingsOnNegativeOneRow = cellGroup.appendCell(new ConfigCellTextCheck(NyaConfig.INSTANCE.getMainTabsSettingsOnNegativeOne()));
     private final AbstractConfigCell mainTabsLiquidGlassRow = cellGroup.appendCell(new ConfigCellTextCheck(NyaConfig.INSTANCE.getMainTabsLiquidGlass()));
     private final AbstractConfigCell hideBottomNavigationBarRow = cellGroup.appendCell(new ConfigCellTextCheck(NyaConfig.INSTANCE.getHideBottomNavigationBar()));
     private final AbstractConfigCell dividerMainTabs = cellGroup.appendCell(new ConfigCellDivider());
+    private final AbstractConfigCell resetMainTabsRow = cellGroup.appendCell(new ConfigCellCustom("MainTabsResetLayout", ConfigCellCustom.CUSTOM_ITEM_MainTabsReset, true));
+    private final AbstractConfigCell dividerResetMainTabs = cellGroup.appendCell(new ConfigCellDivider());
 
     // Privacy
     private final AbstractConfigCell headerPrivacy = cellGroup.appendCell(new ConfigCellHeader(getString(R.string.PrivacyTitle)));
@@ -328,6 +347,12 @@ public class NekoGeneralSettingsActivity extends BaseNekoXSettingsActivity {
     public NekoGeneralSettingsActivity() {
         if (!NyaConfig.INSTANCE.getCenterActionBarTitle().Bool()) {
             NyaConfig.INSTANCE.getCenterActionBarTitleType().setConfigInt(0);
+        }
+        if (!NyaConfig.getPreferences().contains("MainTabsShowTitles") && NyaConfig.INSTANCE.getMainTabsHideTitles().Bool()) {
+            NyaConfig.INSTANCE.getMainTabsShowTitles().setConfigBool(false);
+        }
+        if (!NyaConfig.getPreferences().contains("MainTabsShowContacts") && NyaConfig.INSTANCE.getMainTabsHideContacts().Bool()) {
+            NyaConfig.INSTANCE.getMainTabsShowContacts().setConfigBool(false);
         }
         if (!shouldShowPersian()) {
             cellGroup.rows.remove(usePersianCalendarRow);
@@ -524,15 +549,18 @@ public class NekoGeneralSettingsActivity extends BaseNekoXSettingsActivity {
                 tooltip.showWithAction(0, UndoView.ACTION_NEED_RESTART, null, null);
             } else if (key.equals(NyaConfig.INSTANCE.getSaveToChatSubfolder().getKey())) {
                 listAdapter.notifyItemChanged(cellGroup.rows.indexOf(customSavePathRow));
-            } else if (key.equals(NyaConfig.INSTANCE.getMainTabsHideTitles().getKey())) {
-                parentLayout.rebuildFragments(0);
-            } else if (key.equals(NyaConfig.INSTANCE.getMainTabsHideContacts().getKey())) {
-                parentLayout.rebuildFragments(0);
-            } else if (key.equals(NyaConfig.INSTANCE.getMainTabsLiquidGlass().getKey())) {
-                parentLayout.rebuildFragments(0);
+            } else if (key.equals(NyaConfig.INSTANCE.getMainTabsShowTitles().getKey())) {
+                NyaConfig.INSTANCE.getMainTabsHideTitles().setConfigBool(!(boolean) newValue);
+                reloadUI(0);
+            } else if (key.equals(NyaConfig.INSTANCE.getMainTabsAlignment().getKey())
+                    || key.equals(NyaConfig.INSTANCE.getMainTabsSettingsOnNegativeOne().getKey())
+                    || key.equals(NyaConfig.INSTANCE.getMainTabsLiquidGlass().getKey())) {
+                reloadUI(0);
+            } else if (key.equals(NyaConfig.INSTANCE.getMainTabsHidePermissionWarning().getKey())) {
+                NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.contactsPermissionBadgeCheck);
             } else if (key.equals(NyaConfig.INSTANCE.getHideBottomNavigationBar().getKey())) {
                 checkMainTabsRows();
-                parentLayout.rebuildFragments(0);
+                reloadUI(0);
             } else if (key.equals(NyaConfig.INSTANCE.getHideDialogsSearchField().getKey())
                     || key.equals(NyaConfig.INSTANCE.getHideFolderTabsShadow().getKey())
                     || key.equals(NyaConfig.INSTANCE.getMoveDialogsSearchToMenu().getKey())) {
@@ -623,6 +651,38 @@ public class NekoGeneralSettingsActivity extends BaseNekoXSettingsActivity {
         return getString(R.string.General);
     }
 
+    @Override
+    protected void onCustomCellClick(View view, int position, float x, float y) {
+        if (cellGroup != null && position >= 0 && position < cellGroup.rows.size()) {
+            AbstractConfigCell cell = cellGroup.rows.get(position);
+            if (cell == resetMainTabsRow) {
+                showResetMainTabsDialog();
+            }
+        }
+    }
+
+    private void showResetMainTabsDialog() {
+        Context context = getParentActivity();
+        if (context == null) return;
+        new AlertDialog.Builder(context, getResourceProvider())
+                .setTitle(getString(R.string.MainTabsResetLayout))
+                .setMessage(getString(R.string.MainTabsResetLayoutAlert))
+                .setPositiveButton(getString(R.string.Reset), (dialog, which) -> {
+                    MainTabsHelper.resetToDefaults();
+                    getUserConfig().setShowCallsTab(false);
+                    checkMainTabsRows();
+                    if (listAdapter != null) {
+                        listAdapter.notifyDataSetChanged();
+                    }
+                    NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.contactsPermissionBadgeCheck);
+                    NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.callTabsVisibleToggled);
+                    reloadUI(0);
+                })
+                .setNegativeButton(getString(R.string.Cancel), null)
+                .makeRed(AlertDialog.BUTTON_POSITIVE)
+                .show();
+    }
+
     // impl ListAdapter
     private class ListAdapter extends BaseListAdapter {
 
@@ -636,8 +696,197 @@ public class NekoGeneralSettingsActivity extends BaseNekoXSettingsActivity {
                 return new LiquidGlassSeekBar(mContext, true);
             } else if (viewType == ConfigCellCustom.CUSTOM_ITEM_LiquidGlassIntensity) {
                 return new LiquidGlassSeekBar(mContext, false);
+            } else if (viewType == ConfigCellCustom.CUSTOM_ITEM_MainTabsSwitches) {
+                return new MainTabsSwitchGridCell(mContext);
+            } else if (viewType == ConfigCellCustom.CUSTOM_ITEM_MainTabsButtonWidth) {
+                return new MainTabsWidthSeekBar(mContext);
+            } else if (viewType == ConfigCellCustom.CUSTOM_ITEM_MainTabsReset) {
+                return new TextSettingsCell(mContext, getResourceProvider());
             }
             return null;
+        }
+
+        @Override
+        protected void onBindCustomViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
+            if (holder.itemView instanceof MainTabsSwitchGridCell gridCell) {
+                gridCell.updateStates();
+            } else if (holder.itemView instanceof MainTabsWidthSeekBar widthSeekBar) {
+                widthSeekBar.updateValue();
+            } else if (cellGroup != null && position >= 0 && position < cellGroup.rows.size() && cellGroup.rows.get(position) == resetMainTabsRow && holder.itemView instanceof TextSettingsCell resetCell) {
+                resetCell.setText(getString(R.string.MainTabsResetLayout), false);
+                resetCell.setTextColor(getThemedColor(Theme.key_text_RedRegular));
+            }
+        }
+    }
+
+    private class MainTabsSwitchGridCell extends LinearLayout {
+        private final TextView[] chipViews = new TextView[6];
+        private final TextView headerLabel;
+
+        MainTabsSwitchGridCell(Context context) {
+            super(context);
+            setOrientation(VERTICAL);
+            setPadding(dp(21), dp(14), dp(21), dp(12));
+
+            headerLabel = new TextView(context);
+            headerLabel.setText(getString(R.string.MainTabsSwitches));
+            headerLabel.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
+            headerLabel.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
+            addView(headerLabel, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 12));
+
+            final int[] titles = new int[]{
+                    R.string.MainTabsChats,
+                    R.string.NewsTitle,
+                    R.string.MainTabsContacts,
+                    R.string.MainTabsCalls,
+                    R.string.Settings,
+                    R.string.MainTabsProfile
+            };
+
+            for (int row = 0; row < 2; row++) {
+                LinearLayout rowLayout = new LinearLayout(context);
+                rowLayout.setOrientation(HORIZONTAL);
+                for (int col = 0; col < 3; col++) {
+                    final int idx = row * 3 + col;
+                    TextView chip = new TextView(context);
+                    chip.setText(getString(titles[idx]));
+                    chip.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13.5f);
+                    chip.setSingleLine(true);
+                    chip.setGravity(Gravity.CENTER);
+                    chip.setTypeface(AndroidUtilities.bold());
+                    ScaleStateListAnimator.apply(chip, 0.04f, 1.5f);
+                    chip.setOnClickListener(v -> onChipClicked(idx, chip));
+                    chipViews[idx] = chip;
+                    rowLayout.addView(chip, LayoutHelper.createLinear(0, 38, 1f, 0, 0, col < 2 ? 10 : 0, 0));
+                }
+                addView(rowLayout, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, row == 0 ? 10 : 0));
+            }
+            updateStates();
+        }
+
+        private void onChipClicked(int idx, TextView chip) {
+            if (idx == 0) {
+                AndroidUtilities.shakeView(chip);
+                BulletinFactory.of(NekoGeneralSettingsActivity.this)
+                        .createSimpleBulletin(R.raw.info, getString(R.string.MainTabsChatsCannotHide))
+                        .show();
+                return;
+            }
+            switch (idx) {
+                case 1:
+                    NyaConfig.INSTANCE.getMainTabsShowNews().toggleConfigBool();
+                    break;
+                case 2:
+                    MainTabsHelper.setContactsTabShown(!MainTabsHelper.isContactsTabShown());
+                    break;
+                case 3: {
+                    boolean next = !MainTabsHelper.isCallsTabShown();
+                    NyaConfig.INSTANCE.getMainTabsShowCalls().setConfigBool(next);
+                    getUserConfig().setShowCallsTab(next);
+                    NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.callTabsVisibleToggled);
+                    break;
+                }
+                case 4:
+                    NyaConfig.INSTANCE.getMainTabsShowSettings().toggleConfigBool();
+                    break;
+                case 5:
+                    NyaConfig.INSTANCE.getMainTabsShowProfile().toggleConfigBool();
+                    break;
+            }
+            updateStates();
+            reloadUI(0);
+        }
+
+        void updateStates() {
+            final int accent = getThemedColor(Theme.key_featuredStickers_addButton);
+            final int blackText = getThemedColor(Theme.key_windowBackgroundWhiteBlackText);
+            final int inactiveBg = Theme.multAlpha(blackText, 0.065f);
+            final int inactiveText = getThemedColor(Theme.key_windowBackgroundWhiteGrayText2);
+            final int lockedBg = ColorUtils.blendARGB(getThemedColor(Theme.key_windowBackgroundWhite), accent, 0.25f);
+
+            headerLabel.setTextColor(blackText);
+
+            final boolean[] active = new boolean[]{
+                    true,
+                    MainTabsHelper.isNewsTabShown(),
+                    MainTabsHelper.isContactsTabShown(),
+                    MainTabsHelper.isCallsTabShown(),
+                    MainTabsHelper.isSettingsTabShown(),
+                    MainTabsHelper.isProfileTabShown()
+            };
+
+            for (int i = 0; i < chipViews.length; i++) {
+                TextView chip = chipViews[i];
+                if (chip == null) continue;
+                if (i == 0) {
+                    chip.setBackground(Theme.createRoundRectDrawable(dp(19), lockedBg));
+                    chip.setTextColor(Color.WHITE);
+                    chip.setAlpha(0.92f);
+                } else if (active[i]) {
+                    chip.setBackground(Theme.createRoundRectDrawable(dp(19), accent));
+                    chip.setTextColor(Color.WHITE);
+                    chip.setAlpha(1f);
+                } else {
+                    chip.setBackground(Theme.createRoundRectDrawable(dp(19), inactiveBg));
+                    chip.setTextColor(inactiveText);
+                    chip.setAlpha(1f);
+                }
+            }
+        }
+    }
+
+    private class MainTabsWidthSeekBar extends FrameLayout {
+        private final SeekBarView bar;
+        private final TextPaint titlePaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+        private final TextPaint valuePaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+
+        MainTabsWidthSeekBar(Context context) {
+            super(context);
+            setWillNotDraw(false);
+            titlePaint.setTextSize(dp(15));
+            valuePaint.setTextSize(dp(14));
+            valuePaint.setTextAlign(Paint.Align.RIGHT);
+
+            bar = new SeekBarView(context, getResourceProvider());
+            bar.setReportChanges(true);
+            bar.setDelegate(new SeekBarView.SeekBarViewDelegate() {
+                @Override
+                public void onSeekBarDrag(boolean stop, float progress) {
+                    NyaConfig.INSTANCE.getMainTabsButtonWidth().setConfigInt(Math.round(progress * 100f));
+                    invalidate();
+                    if (stop) {
+                        reloadUI(0);
+                    }
+                }
+
+                @Override
+                public void onSeekBarPressed(boolean pressed) {}
+            });
+            addView(bar, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 38, Gravity.LEFT | Gravity.TOP, 10, 29, 64, 6));
+        }
+
+        void updateValue() {
+            if (!bar.isDragging()) {
+                bar.setProgress(MainTabsHelper.getButtonWidthPercent() / 100f);
+            }
+            invalidate();
+        }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            titlePaint.setColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
+            canvas.drawText(getString(R.string.MainTabsButtonWidth), dp(21), dp(23), titlePaint);
+            valuePaint.setColor(getThemedColor(Theme.key_windowBackgroundWhiteValueText));
+            String value = MainTabsHelper.getButtonWidthPercent() + "%";
+            canvas.drawText(value, getMeasuredWidth() - dp(21), dp(53), valuePaint);
+        }
+
+        @Override
+        protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+            super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(dp(74), MeasureSpec.EXACTLY));
+            if (!bar.isDragging()) {
+                bar.setProgress(MainTabsHelper.getButtonWidthPercent() / 100f);
+            }
         }
     }
 
@@ -879,51 +1128,47 @@ public class NekoGeneralSettingsActivity extends BaseNekoXSettingsActivity {
 
     private void checkMainTabsRows() {
         boolean hideBottomNavigationBar = NyaConfig.INSTANCE.getHideBottomNavigationBar().Bool();
+        AbstractConfigCell[] visualRows = new AbstractConfigCell[]{
+                mainTabsSwitchesRow,
+                mainTabsShowTitlesRow,
+                mainTabsButtonWidthRow,
+                mainTabsAlignmentRow,
+                mainTabsHidePermissionWarningRow,
+                mainTabsLongPressChatsRecentRow,
+                mainTabsLiquidGlassRow
+        };
         if (listAdapter == null) {
             if (hideBottomNavigationBar) {
-                cellGroup.rows.remove(hideTitlesRow);
-                cellGroup.rows.remove(hideContactsRow);
+                for (AbstractConfigCell row : visualRows) {
+                    cellGroup.rows.remove(row);
+                }
             }
             return;
         }
         boolean changed = false;
         if (!hideBottomNavigationBar) {
-            if (!cellGroup.rows.contains(hideContactsRow)) {
-                int index = cellGroup.rows.indexOf(hideBottomNavigationBarRow);
-                cellGroup.rows.add(index, hideContactsRow);
-                listAdapter.notifyItemInserted(index);
-                changed = true;
+            int anchorIndex = cellGroup.rows.indexOf(mainTabsSettingsOnNegativeOneRow);
+            if (anchorIndex == -1) {
+                anchorIndex = cellGroup.rows.indexOf(hideBottomNavigationBarRow);
             }
-            if (!cellGroup.rows.contains(mainTabsLiquidGlassRow)) {
-                int index = cellGroup.rows.indexOf(hideContactsRow);
-                cellGroup.rows.add(index, mainTabsLiquidGlassRow);
-                listAdapter.notifyItemInserted(index);
-                changed = true;
-            }
-            if (!cellGroup.rows.contains(hideTitlesRow)) {
-                int index = cellGroup.rows.indexOf(mainTabsLiquidGlassRow);
-                cellGroup.rows.add(index, hideTitlesRow);
-                listAdapter.notifyItemInserted(index);
-                changed = true;
+            if (anchorIndex != -1) {
+                for (AbstractConfigCell row : visualRows) {
+                    if (!cellGroup.rows.contains(row)) {
+                        cellGroup.rows.add(anchorIndex, row);
+                        listAdapter.notifyItemInserted(anchorIndex);
+                        anchorIndex++;
+                        changed = true;
+                    }
+                }
             }
         } else {
-            int rowIndex = cellGroup.rows.indexOf(mainTabsLiquidGlassRow);
-            if (rowIndex != -1) {
-                cellGroup.rows.remove(mainTabsLiquidGlassRow);
-                listAdapter.notifyItemRemoved(rowIndex);
-                changed = true;
-            }
-            rowIndex = cellGroup.rows.indexOf(hideContactsRow);
-            if (rowIndex != -1) {
-                cellGroup.rows.remove(hideContactsRow);
-                listAdapter.notifyItemRemoved(rowIndex);
-                changed = true;
-            }
-            rowIndex = cellGroup.rows.indexOf(hideTitlesRow);
-            if (rowIndex != -1) {
-                cellGroup.rows.remove(hideTitlesRow);
-                listAdapter.notifyItemRemoved(rowIndex);
-                changed = true;
+            for (AbstractConfigCell row : visualRows) {
+                int rowIndex = cellGroup.rows.indexOf(row);
+                if (rowIndex != -1) {
+                    cellGroup.rows.remove(row);
+                    listAdapter.notifyItemRemoved(rowIndex);
+                    changed = true;
+                }
             }
         }
         if (changed) {

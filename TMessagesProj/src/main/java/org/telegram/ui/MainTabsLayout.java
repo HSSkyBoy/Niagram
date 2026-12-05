@@ -58,10 +58,19 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
     private static final int[] PASS_PADDINGS_DP = {16, 8, 4};
 
     private int maxWidthPx;
+    private float buttonWidthPercent = 0f;
 
     public void setMaxWidth(int maxWidthPx) {
         if (this.maxWidthPx != maxWidthPx) {
             this.maxWidthPx = maxWidthPx;
+            requestLayout();
+        }
+    }
+
+    public void setButtonWidthPercent(float percent) {
+        final float clamped = Math.max(0f, Math.min(100f, percent));
+        if (this.buttonWidthPercent != clamped) {
+            this.buttonWidthPercent = clamped;
             requestLayout();
         }
     }
@@ -76,8 +85,8 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
             width = maxWidthPx;
         }
 
-        final int maxTotalWidthForTabs = width - getPaddingLeft() - getPaddingRight();
-        final int minTotalWidthForTabs = Math.min(dp(320), maxTotalWidthForTabs);
+        final int maxTotalWidthForTabs = Math.max(0, width - getPaddingLeft() - getPaddingRight());
+        final int minPerTabPx = dp(50);
 
         int chosenPass = PASS_TEXT_SIZES_DP.length - 1;
         float lastMeasuredTextSize = -1;
@@ -90,7 +99,7 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
             float total = 0;
             for (int a = 0, N = getChildCount(); a < N; a++) {
                 if (!isViewVisible(getChildAt(a))) continue;
-                final float withMargin = tabsTextWidth[a] + padding * 2;
+                final float withMargin = Math.max(minPerTabPx, tabsTextWidth[a] + padding * 2);
                 total += withMargin;
             }
             final boolean fits = total <= maxTotalWidthForTabs;
@@ -103,7 +112,8 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
         applyPassTextSize(chosenPass);
 
         final int tabPadding = dp(PASS_PADDINGS_DP[chosenPass]);
-        final int maxTabTextWidthIfEq = (maxTotalWidthForTabs / Math.max(1, visibleChildCount)) - tabPadding * 2;
+        final int safeVisibleCount = Math.max(1, visibleChildCount);
+        final int maxTabTextWidthIfEq = (maxTotalWidthForTabs / safeVisibleCount) - tabPadding * 2;
 
         float totalWidth = 0;
         int totalWeight = 0;
@@ -115,7 +125,7 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
                 continue;
             }
 
-            tabsTextWidthWithMargin[a] = tabsTextWidth[a] + tabPadding * 2;
+            tabsTextWidthWithMargin[a] = Math.max(minPerTabPx, tabsTextWidth[a] + tabPadding * 2);
             tabsWeight[a] = tabsTextWidthWithMargin[a] > (maxTabTextWidthIfEq + tabPadding * 2) ? 0 : 1;
 
             totalWidth += tabsTextWidthWithMargin[a];
@@ -129,13 +139,17 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
             totalWeight = visibleChildCount;
         }
 
-        if (totalWidth > maxTotalWidthForTabs) {
+        final float compactTarget = Math.min(totalWidth, maxTotalWidthForTabs);
+        final float ratio = buttonWidthPercent / 100f;
+        final float targetTotalWidth = lerp(compactTarget, maxTotalWidthForTabs, ratio);
+
+        if (totalWidth > maxTotalWidthForTabs && totalWidth > 0) {
             final float m = maxTotalWidthForTabs / totalWidth;
             for (int a = 0, N = getChildCount(); a < N; a++) {
                 tabsTextWidthWithMargin[a] *= m;
             }
-        } else if (totalWidth < minTotalWidthForTabs) {
-            final float growW = minTotalWidthForTabs - totalWidth;
+        } else if (totalWidth < targetTotalWidth && totalWeight > 0) {
+            final float growW = targetTotalWidth - totalWidth;
             final float growP = growW / totalWeight;
 
             for (int a = 0, N = getChildCount(); a < N; a++) {
