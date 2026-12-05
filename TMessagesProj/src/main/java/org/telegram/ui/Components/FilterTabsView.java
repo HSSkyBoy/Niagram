@@ -929,9 +929,11 @@ public class FilterTabsView extends FrameLayout {
 
     private int additionalTabWidth;
     private int extraTabWidth;
+    private boolean hasExtraTabWidth;
 
     /** extra width added to every tab (and its selector) when there is no "All Chats" tab to spread them */
     public void setExtraTabWidth(int width) {
+        hasExtraTabWidth = true;
         if (extraTabWidth != width) {
             extraTabWidth = width;
             requestLayout();
@@ -1846,13 +1848,29 @@ public class FilterTabsView extends FrameLayout {
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
         if (!tabs.isEmpty()) {
             final int width = MeasureSpec.getSize(widthMeasureSpec) - listViewPaddingH * 2;
-            Tab firstTab = findDefaultTab();
-            if (firstTab != null && !NyaConfig.hideAllTab.Bool()) {
-                firstTab.setTitle(LocaleController.getString(R.string.FilterAllChats), null, false);
-                int tabWidth = firstTab.getWidth(false);
-                firstTab.setTitle(allTabsWidth > width ? LocaleController.getString(R.string.FilterAllChatsShort) : LocaleController.getString(R.string.FilterAllChats), null, false);
-                int trueTabsWidth = allTabsWidth - tabWidth;
-                trueTabsWidth += firstTab.getWidth(false);
+            if (hasExtraTabWidth) {
+                // Tabs explicitly sized via setExtraTabWidth (e.g., NewsActivity) still need positions for the swipe indicator.
+                if (additionalTabWidth != extraTabWidth) {
+                    additionalTabWidth = extraTabWidth;
+                    ignoreLayout = true;
+                    RecyclerView.ItemAnimator animator = listView.getItemAnimator();
+                    listView.setItemAnimator(null);
+                    adapter.notifyDataSetChanged();
+                    listView.setItemAnimator(animator);
+                    ignoreLayout = false;
+                }
+                updateTabsWidths();
+            } else {
+                int trueTabsWidth;
+                Tab firstTab = findDefaultTab();
+                if (firstTab != null && !NyaConfig.hideAllTab.Bool()) {
+                    firstTab.setTitle(LocaleController.getString(R.string.FilterAllChats), null, false);
+                    int tabWidth = firstTab.getWidth(false);
+                    firstTab.setTitle(allTabsWidth > width ? LocaleController.getString(R.string.FilterAllChatsShort) : LocaleController.getString(R.string.FilterAllChats), null, false);
+                    trueTabsWidth = allTabsWidth - tabWidth + firstTab.getWidth(false);
+                } else {
+                    trueTabsWidth = allTabsWidth;
+                }
                 int prevWidth = additionalTabWidth;
                 additionalTabWidth = trueTabsWidth < width ? (width - trueTabsWidth) / tabs.size() : 0;
                 if (prevWidth != additionalTabWidth) {
@@ -1865,18 +1883,6 @@ public class FilterTabsView extends FrameLayout {
                 }
                 updateTabsWidths();
                 invalidated = false;
-            } else {
-                // Tabs without an "All Chats" tab still need their positions for the swipe indicator.
-                if (additionalTabWidth != extraTabWidth) {
-                    additionalTabWidth = extraTabWidth;
-                    ignoreLayout = true;
-                    RecyclerView.ItemAnimator animator = listView.getItemAnimator();
-                    listView.setItemAnimator(null);
-                    adapter.notifyDataSetChanged();
-                    listView.setItemAnimator(animator);
-                    ignoreLayout = false;
-                }
-                updateTabsWidths();
             }
         }
         final int height = getPaddingTop() + dp(TABS_HEIGHT_DP) + getPaddingBottom() + (int) getUnreadOnlyBannerHeight();

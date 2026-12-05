@@ -166,16 +166,58 @@ public class ClippingImageView extends View {
             return;
         }
         if (bmp != null && !bmp.isRecycled()) {
-            float scaleY = getScaleY();
+            final float w = getWidth();
+            final float h = getHeight();
+            final float scaleY = getScaleY();
+            if (w <= 0f || h <= 0f || scaleY <= 0f || bmp.getWidth() <= 0 || bmp.getHeight() <= 0) {
+                return;
+            }
+            final float maxInsetX = Math.max(0f, w / 2f - 0.5f);
+            final float maxInsetY = Math.max(0f, h / 2f - 0.5f);
+            final float cl = Math.max(0f, Math.min(clipLeft / scaleY, maxInsetX));
+            final float cr = Math.max(0f, Math.min(clipRight / scaleY, maxInsetX));
+            final float ct = Math.max(0f, Math.min(clipTop / scaleY, maxInsetY));
+            final float cb = Math.max(0f, Math.min(clipBottom / scaleY, maxInsetY));
             canvas.save();
 
-            if (needRadius) {
+            if (needRadius && bitmapShader != null) {
+                final float rx = Math.max(0f, Math.min(imageX / scaleY, maxInsetX));
+                final float ry = Math.max(0f, Math.min(imageY / scaleY, maxInsetY));
+                roundRect.set(rx, ry, w - rx, h - ry);
+
                 shaderMatrix.reset();
-                roundRect.set(imageX / scaleY, imageY / scaleY, getWidth() - imageX / scaleY, getHeight() - imageY / scaleY);
                 bitmapRect.set(0, 0, bmp.getWidth(), bmp.getHeight());
-                AndroidUtilities.setRectToRect(shaderMatrix, bitmapRect, roundRect, orientation, invert, false);
+                if (orientation == 90 || orientation == 270) {
+                    drawRect.set(-h / 2f, -w / 2f, h / 2f, w / 2f);
+                    shaderMatrix.setRectToRect(bitmapRect, drawRect, Matrix.ScaleToFit.FILL);
+                    if (invert == 1) {
+                        shaderMatrix.postScale(-1, 1);
+                    } else if (invert == 2) {
+                        shaderMatrix.postScale(1, -1);
+                    }
+                    shaderMatrix.postRotate(orientation, 0, 0);
+                    shaderMatrix.postTranslate(w / 2f, h / 2f);
+                } else if (orientation == 180) {
+                    drawRect.set(-w / 2f, -h / 2f, w / 2f, h / 2f);
+                    shaderMatrix.setRectToRect(bitmapRect, drawRect, Matrix.ScaleToFit.FILL);
+                    if (invert == 1) {
+                        shaderMatrix.postScale(-1, 1);
+                    } else if (invert == 2) {
+                        shaderMatrix.postScale(1, -1);
+                    }
+                    shaderMatrix.postRotate(orientation, 0, 0);
+                    shaderMatrix.postTranslate(w / 2f, h / 2f);
+                } else {
+                    drawRect.set(0, 0, w, h);
+                    shaderMatrix.setRectToRect(bitmapRect, drawRect, Matrix.ScaleToFit.FILL);
+                    if (invert == 1) {
+                        shaderMatrix.postScale(-1, 1, w / 2f, h / 2f);
+                    } else if (invert == 2) {
+                        shaderMatrix.postScale(1, -1, w / 2f, h / 2f);
+                    }
+                }
                 bitmapShader.setLocalMatrix(shaderMatrix);
-                canvas.clipRect(clipLeft / scaleY, clipTop / scaleY, getWidth() - clipRight / scaleY, getHeight() - clipBottom / scaleY);
+                canvas.clipRect(cl, ct, w - cr, h - cb);
 
                 for (int a = 0; a < radius.length; a++) {
                     radii[a * 2] = radius[a];
@@ -186,8 +228,10 @@ public class ClippingImageView extends View {
                 roundPath.close();
                 canvas.drawPath(roundPath, roundPaint);
             } else {
+                matrix.reset();
+                bitmapRect.set(0, 0, bmp.getWidth(), bmp.getHeight());
                 if (orientation == 90 || orientation == 270) {
-                    drawRect.set(-getHeight() / 2, -getWidth() / 2, getHeight() / 2, getWidth() / 2);
+                    drawRect.set(-h / 2f, -w / 2f, h / 2f, w / 2f);
                     matrix.setRectToRect(bitmapRect, drawRect, Matrix.ScaleToFit.FILL);
                     if (invert == 1) {
                         matrix.postScale(-1, 1);
@@ -195,9 +239,9 @@ public class ClippingImageView extends View {
                         matrix.postScale(1, -1);
                     }
                     matrix.postRotate(orientation, 0, 0);
-                    matrix.postTranslate(getWidth() / 2, getHeight() / 2);
+                    matrix.postTranslate(w / 2f, h / 2f);
                 } else if (orientation == 180) {
-                    drawRect.set(-getWidth() / 2, -getHeight() / 2, getWidth() / 2, getHeight() / 2);
+                    drawRect.set(-w / 2f, -h / 2f, w / 2f, h / 2f);
                     matrix.setRectToRect(bitmapRect, drawRect, Matrix.ScaleToFit.FILL);
                     if (invert == 1) {
                         matrix.postScale(-1, 1);
@@ -205,18 +249,18 @@ public class ClippingImageView extends View {
                         matrix.postScale(1, -1);
                     }
                     matrix.postRotate(orientation, 0, 0);
-                    matrix.postTranslate(getWidth() / 2, getHeight() / 2);
+                    matrix.postTranslate(w / 2f, h / 2f);
                 } else {
-                    drawRect.set(0, 0, getWidth(), getHeight());
-                    if (invert == 1) {
-                        matrix.postScale(-1, 1, getWidth() / 2, getHeight() / 2);
-                    } else if (invert == 2) {
-                        matrix.postScale(1, -1, getWidth() / 2, getHeight() / 2);
-                    }
+                    drawRect.set(0, 0, w, h);
                     matrix.setRectToRect(bitmapRect, drawRect, Matrix.ScaleToFit.FILL);
+                    if (invert == 1) {
+                        matrix.postScale(-1, 1, w / 2f, h / 2f);
+                    } else if (invert == 2) {
+                        matrix.postScale(1, -1, w / 2f, h / 2f);
+                    }
                 }
 
-                canvas.clipRect(clipLeft / scaleY, clipTop / scaleY, getWidth() - clipRight / scaleY, getHeight() - clipBottom / scaleY);
+                canvas.clipRect(cl, ct, w - cr, h - cb);
                 try {
                     canvas.drawBitmap(bmp.bitmap, matrix, paint);
                 } catch (Exception e) {

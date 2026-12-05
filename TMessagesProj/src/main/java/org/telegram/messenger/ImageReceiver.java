@@ -2399,10 +2399,16 @@ public class ImageReceiver implements NotificationCenter.NotificationCenterDeleg
     }
 
     public void setImageX(float x) {
+        if (!drawRegion.isEmpty()) {
+            drawRegion.offset(x - imageX, 0);
+        }
         imageX = x;
     }
 
     public void setImageY(float y) {
+        if (!drawRegion.isEmpty()) {
+            drawRegion.offset(0, y - imageY);
+        }
         imageY = y;
     }
 
@@ -2411,6 +2417,9 @@ public class ImageReceiver implements NotificationCenter.NotificationCenterDeleg
     }
 
     public void setImageCoords(float x, float y, float width, float height) {
+        if (!drawRegion.isEmpty() && Math.abs(width - imageW) < 0.5f && Math.abs(height - imageH) < 0.5f) {
+            drawRegion.offset(x - imageX, y - imageY);
+        }
         imageX = x;
         imageY = y;
         imageW = width;
@@ -2419,19 +2428,13 @@ public class ImageReceiver implements NotificationCenter.NotificationCenterDeleg
 
     public void setImageCoords(Rect bounds) {
         if (bounds != null) {
-            imageX = bounds.left;
-            imageY = bounds.top;
-            imageW = bounds.width();
-            imageH = bounds.height();
+            setImageCoords(bounds.left, bounds.top, bounds.width(), bounds.height());
         }
     }
 
     public void setImageCoords(RectF bounds) {
         if (bounds != null) {
-            imageX = bounds.left;
-            imageY = bounds.top;
-            imageW = bounds.width();
-            imageH = bounds.height();
+            setImageCoords(bounds.left, bounds.top, bounds.width(), bounds.height());
         }
     }
 

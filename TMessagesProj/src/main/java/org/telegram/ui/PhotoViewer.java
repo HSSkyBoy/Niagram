@@ -9910,16 +9910,59 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
     }
 
     private void onShowView() {
+        if (parentActivity != null) {
+            AndroidUtilities.setLightStatusBar(parentActivity, false);
+        }
+        if (windowView != null) {
+            AndroidUtilities.setLightStatusBar(windowView, false);
+        }
         if (parentActivity instanceof LaunchActivity) {
             LaunchActivity launchActivity = (LaunchActivity) parentActivity;
             launchActivity.addOnUserLeaveHintListener(onUserLeaveHintListener);
         }
     }
 
+    private RectF resolveDrawRegion(PlaceProviderObject object) {
+        final ImageReceiver ir = object.imageReceiver;
+        final RectF raw = ir.getDrawRegion();
+        final float ix = ir.getImageX();
+        final float iy = ir.getImageY();
+        final float iw = ir.getImageWidth();
+        final float ih = ir.getImageHeight();
+        if (iw > 0f && ih > 0f) {
+            final boolean staleOrEmpty = raw == null || raw.isEmpty()
+                    || raw.left > ix + 1f || raw.right < ix + iw - 1f
+                    || raw.top > iy + 1f || raw.bottom < iy + ih - 1f;
+            if (staleOrEmpty) {
+                if (object.thumb != null && !object.thumb.isRecycled() && object.thumb.getWidth() > 0 && object.thumb.getHeight() > 0) {
+                    int orient = ir.getOrientation();
+                    int animOrient = ir.getAnimatedOrientation();
+                    if (animOrient != 0) orient = animOrient;
+                    float bw = (orient % 180 != 0) ? object.thumb.getHeight() : object.thumb.getWidth();
+                    float bh = (orient % 180 != 0) ? object.thumb.getWidth() : object.thumb.getHeight();
+                    if (!ir.isAspectFit()) {
+                        float scaleW = bw / iw;
+                        float scaleH = bh / ih;
+                        if (bw / scaleH > iw) {
+                            float dw = bw / scaleH;
+                            return new RectF(ix - (dw - iw) / 2f, iy, ix + (dw + iw) / 2f, iy + ih);
+                        } else {
+                            float dh = bh / scaleW;
+                            return new RectF(ix, iy - (dh - ih) / 2f, ix + iw, iy + (dh + ih) / 2f);
+                        }
+                    }
+                }
+                return new RectF(ix, iy, ix + iw, iy + ih);
+            }
+        }
+        return raw != null ? new RectF(raw) : new RectF();
+    }
+
     private void onHideView() {
         if (parentActivity instanceof LaunchActivity) {
             LaunchActivity launchActivity = (LaunchActivity) parentActivity;
             launchActivity.removeOnUserLeaveHintListener(onUserLeaveHintListener);
+            launchActivity.checkSystemBarColors(true, true, false);
         }
         if (parentFragment != null && parentFragment.getFragmentView() != null) {
             clippingImageProgress = 1f;
@@ -18210,7 +18253,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                 photoCropView.setAlpha(0.0f);
                 photoCropView.setFreeform(false);
             }
-            final RectF drawRegion = object.imageReceiver.getDrawRegion();
+            final RectF drawRegion = resolveDrawRegion(object);
             float left = drawRegion.left;
             float top = drawRegion.top;
             int orientation = object.imageReceiver.getOrientation();
@@ -18303,8 +18346,10 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                         rotate = 0;
                         animateToRotate = 0;
                     }
-                    int clipHorizontal = (int) Math.abs(left - object.imageReceiver.getImageX());
-                    int clipVertical = (int) Math.abs(top - object.imageReceiver.getImageY());
+                    int maxClipH = Math.max(0, (int) (drawRegion.width() / 2f) - 1);
+                    int maxClipV = Math.max(0, (int) (drawRegion.height() / 2f) - 1);
+                    int clipHorizontal = Math.min(maxClipH, (int) Math.abs(drawRegion.left - object.imageReceiver.getImageX()));
+                    int clipVertical = Math.min(maxClipV, (int) Math.abs(drawRegion.top - object.imageReceiver.getImageY()));
 
                     if (object.imageReceiver.isAspectFit()) {
                         clipHorizontal = 0;
@@ -18918,7 +18963,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                 final ViewGroup.LayoutParams layoutParams = animatingImageView.getLayoutParams();
                 RectF drawRegion = null;
                 if (object != null) {
-                    drawRegion = object.imageReceiver.getDrawRegion();
+                    drawRegion = resolveDrawRegion(object);
                     layoutParams.width = (int) drawRegion.width();
                     layoutParams.height = (int) drawRegion.height();
                     int orientation = object.imageReceiver.getOrientation();
@@ -18973,6 +19018,14 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                 }
                 for (int i = 0; i < animatingImageViews.length; i++) {
                     animatingImageViews[i].setLayoutParams(layoutParams);
+                    if (animatingImageViews[i].getWidth() != layoutParams.width || animatingImageViews[i].getHeight() != layoutParams.height) {
+                        animatingImageViews[i].measure(
+                                View.MeasureSpec.makeMeasureSpec(layoutParams.width, View.MeasureSpec.EXACTLY),
+                                View.MeasureSpec.makeMeasureSpec(layoutParams.height, View.MeasureSpec.EXACTLY)
+                        );
+                        final int leftPad = animatingImageViews[i] == animatingImageView && windowView != null ? windowView.getPaddingLeft() : 0;
+                        animatingImageViews[i].layout(leftPad, 0, leftPad + layoutParams.width, layoutParams.height);
+                    }
                     animatingImageViews[i].setTranslationX(xPos + translationX);
                     animatingImageViews[i].setTranslationY(yPos + translationY);
                     animatingImageViews[i].setScaleX(scale * scale2);
@@ -18980,8 +19033,10 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                 }
 
                 if (object != null) {
-                    int clipHorizontal = (int) Math.abs(drawRegion.left - object.imageReceiver.getImageX());
-                    int clipVertical = (int) Math.abs(drawRegion.top - object.imageReceiver.getImageY());
+                    int maxClipH = Math.max(0, (int) (drawRegion.width() / 2f) - 1);
+                    int maxClipV = Math.max(0, (int) (drawRegion.height() / 2f) - 1);
+                    int clipHorizontal = Math.min(maxClipH, (int) Math.abs(drawRegion.left - object.imageReceiver.getImageX()));
+                    int clipVertical = Math.min(maxClipV, (int) Math.abs(drawRegion.top - object.imageReceiver.getImageY()));
 
                     if (object.imageReceiver.isAspectFit()) {
                         clipHorizontal = 0;
@@ -19027,6 +19082,9 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                     }
                     animationValues[1][11] = clipVertical * object.scale;
                     animationValues[1][12] = clipHorizontal * object.scale;
+                    for (int i = 0; i < animatingImageViews.length; i++) {
+                        animatingImageViews[i].setAnimationProgress(0f);
+                    }
 
                     ArrayList<Animator> animators = new ArrayList<>((sendPhotoType == SELECT_TYPE_AVATAR ? 3 : 2) + animatingImageViews.length + (animatingImageViews.length > 1 ? 1 : 0));
                     for (int i = 0; i < animatingImageViews.length; i++) {
