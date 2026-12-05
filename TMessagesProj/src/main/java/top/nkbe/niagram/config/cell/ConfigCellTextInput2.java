@@ -60,6 +60,10 @@ public class ConfigCellTextInput2 extends AbstractConfigCell implements WithBind
         return bindConfig == null ? null : bindConfig.getKey();
     }
 
+    String getDialogTitle() {
+        return title;
+    }
+
     public boolean isEnabled() {
         return enabled;
     }
@@ -97,7 +101,7 @@ public class ConfigCellTextInput2 extends AbstractConfigCell implements WithBind
         }
 
         AlertDialog.Builder builder = new AlertDialog.Builder(context);
-        builder.setTitle(getString(bindConfig.getKey()));
+        builder.setTitle(getDialogTitle());
         LinearLayout linearLayout = new LinearLayout(context);
         linearLayout.setOrientation(LinearLayout.VERTICAL);
 

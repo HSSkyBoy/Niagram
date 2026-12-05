@@ -1745,14 +1745,61 @@ public class ChatActivity extends BaseFragment implements
 
     MessagePreviewView forwardingPreviewView;
 
+    private MessageObject pendingScrollToSeenMessage;
+
+    private boolean isPhotoPlaceVisibleInChatList(PhotoViewer.PlaceProviderObject place) {
+        if (place == null || place.imageReceiver == null || chatListView == null) {
+            return false;
+        }
+        int listHeight = chatListView.getHeight();
+        if (listHeight <= 0) {
+            return true;
+        }
+        int[] listCoords = new int[2];
+        chatListView.getLocationInWindow(listCoords);
+        float viewportTop = listCoords[1] + place.clipTopAddition;
+        float viewportBottom = listCoords[1] + listHeight - place.clipBottomAddition;
+        float mediaTop = place.viewY + place.imageReceiver.getImageY();
+        float mediaBottom = place.viewY + place.imageReceiver.getImageY2();
+        return PhotoViewerGeometry.isMediaRectVisibleInViewport(mediaTop, mediaBottom, viewportTop, viewportBottom);
+    }
+
     private PhotoViewer.PhotoViewerProvider photoViewerProvider = new PhotoViewer.EmptyPhotoViewerProvider() {
 
         @Override
         public PhotoViewer.PlaceProviderObject getPlaceForPhoto(MessageObject messageObject, TLRPC.FileLocation fileLocation, int index, boolean needPreview, boolean closing) {
-            if (closing && top.nkbe.niagram.config.NyaConfig.INSTANCE.getScrollToSeenPhotoOnClose().Bool() && messageObject != null) {
-                scrollToMessageId(messageObject.getId(), 0, false, 0, false, 0);
+            final PhotoViewer.PlaceProviderObject place = ChatActivity.this.getPlaceForPhoto(messageObject, fileLocation, index, needPreview, false);
+            if (closing) {
+                pendingScrollToSeenMessage = null;
+                if (top.nkbe.niagram.config.NyaConfig.INSTANCE.getScrollToSeenPhotoOnClose().Bool()
+                        && messageObject != null
+                        && !isPhotoPlaceVisibleInChatList(place)) {
+                    pendingScrollToSeenMessage = messageObject;
+                }
+            } else {
+                pendingScrollToSeenMessage = null;
             }
-            return ChatActivity.this.getPlaceForPhoto(messageObject, fileLocation, index, needPreview, false);
+            return place;
+        }
+
+        @Override
+        public void onClose() {
+            if (pendingScrollToSeenMessage != null) {
+                final MessageObject seenMessage = pendingScrollToSeenMessage;
+                pendingScrollToSeenMessage = null;
+                scrollToMessageId(
+                    seenMessage.getId(),
+                    0,
+                    false,
+                    seenMessage.getDialogId() == mergeDialogId ? 1 : 0,
+                    false,
+                    0,
+                    null,
+                    null,
+                    null,
+                    false
+                );
+            }
         }
 
         @Override
@@ -3755,6 +3802,7 @@ public class ChatActivity extends BaseFragment implements
 
     @Override
     public void onFragmentDestroy() {
+        pendingScrollToSeenMessage = null;
         if (channelMembershipMenu != null) channelMembershipMenu.dismissImmediately();
         TranscribeButton.stopLocal(dialog_id); // [DICTATION] on-device transcriptions of this chat's voice messages
         getMessagesController().setSkipPeerDialogOnLoad(classGuid, false);
@@ -19206,6 +19254,7 @@ public class ChatActivity extends BaseFragment implements
     private int nextScrollLoadIndex;
     private boolean nextScrollForce;
     private int nextScrollForcePinnedMessageId;
+    private boolean nextScrollResolveGroupPrimary = true;
 
     public static final int PROGRESS_REPLY = 0;
     public static final int PROGRESS_LINK = 1;
@@ -19244,6 +19293,10 @@ public class ChatActivity extends BaseFragment implements
     }
 
     public void scrollToMessageId(int id, int fromMessageId, boolean select, int loadIndex, boolean forceScroll, int forcePinnedMessageId, Integer taskId, byte[] pollOptionId, Runnable inCaseLoading) {
+        scrollToMessageId(id, fromMessageId, select, loadIndex, forceScroll, forcePinnedMessageId, taskId, pollOptionId, inCaseLoading, true);
+    }
+
+    public void scrollToMessageId(int id, int fromMessageId, boolean select, int loadIndex, boolean forceScroll, int forcePinnedMessageId, Integer taskId, byte[] pollOptionId, Runnable inCaseLoading, boolean resolveGroupPrimary) {
         if (waitingForGetDifference) {
             return;
         }
@@ -19256,10 +19309,12 @@ public class ChatActivity extends BaseFragment implements
                 nextScrollLoadIndex = loadIndex;
                 nextScrollForce = forceScroll;
                 nextScrollForcePinnedMessageId = forcePinnedMessageId;
+                nextScrollResolveGroupPrimary = resolveGroupPrimary;
                 NotificationCenter.getInstance(currentAccount).doOnIdle(() -> {
                     if (nextScrollToMessageId != 0) {
-                        scrollToMessageId(nextScrollToMessageId, nextScrollFromMessageId, nextScrollSelect, nextScrollLoadIndex, nextScrollForce, nextScrollForcePinnedMessageId);
+                        scrollToMessageId(nextScrollToMessageId, nextScrollFromMessageId, nextScrollSelect, nextScrollLoadIndex, nextScrollForce, nextScrollForcePinnedMessageId, null, null, null, nextScrollResolveGroupPrimary);
                         nextScrollToMessageId = 0;
+                        nextScrollResolveGroupPrimary = true;
                     }
                 });
             }
@@ -19304,11 +19359,13 @@ public class ChatActivity extends BaseFragment implements
 
         chatScrollHelper.setScrollDirection(scrollDirection);
         if (!SCROLL_DEBUG_DELAY && object != null) {
-            MessageObject.GroupedMessages groupedMessages = groupedMessagesMap.get(object.getGroupId());
-            if (object.getGroupId() != 0 && groupedMessages != null) {
-                MessageObject primary = groupedMessages.findPrimaryMessageObject();
-                if (primary != null) {
-                    object = primary;
+            if (resolveGroupPrimary) {
+                MessageObject.GroupedMessages groupedMessages = groupedMessagesMap.get(object.getGroupId());
+                if (object.getGroupId() != 0 && groupedMessages != null) {
+                    MessageObject primary = groupedMessages.findPrimaryMessageObject();
+                    if (primary != null) {
+                        object = primary;
+                    }
                 }
             }
 

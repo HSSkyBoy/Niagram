@@ -1898,6 +1898,8 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
 
     private int animationInProgress;
     private boolean openAnimationInProgress;
+    private boolean transitionAnimatorRunning;
+    private boolean pendingInsetsLayoutUpdate;
     private long transitionAnimationStartTime;
     private Runnable animationEndRunnable;
     private PlaceProviderObject showAfterAnimation;
@@ -4786,19 +4788,47 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         }
     }
 
-    private void setScaleToFill() {
+    private boolean setScaleToFill() {
         float bitmapWidth = centerImage.getBitmapWidth();
         float bitmapHeight = centerImage.getBitmapHeight();
         if (bitmapWidth == 0 || bitmapHeight == 0) {
-            return;
+            return false;
         }
         float containerWidth = getContainerViewWidth();
         float containerHeight = getContainerViewHeight();
+        if (containerWidth <= 0 || containerHeight <= 0) {
+            return false;
+        }
         float scaleFit = Math.min(containerHeight / bitmapHeight, containerWidth / bitmapWidth);
         float width = (int) (bitmapWidth * scaleFit);
         float height = (int) (bitmapHeight * scaleFit);
         scale = Math.max(containerWidth / width, containerHeight / height);
         updateMinMax(scale);
+        return true;
+    }
+
+    private int lastBottomContentInset;
+
+    private void applyWindowInsetsToViews() {
+        if (navigationBar != null) {
+            navigationBarHeight = insets.bottom;
+            ViewGroup.MarginLayoutParams navigationBarLayoutParams = (ViewGroup.MarginLayoutParams) navigationBar.getLayoutParams();
+            if (navigationBarLayoutParams != null
+                    && (navigationBarLayoutParams.height != navigationBarHeight || navigationBarLayoutParams.bottomMargin != -navigationBarHeight / 2)) {
+                navigationBarLayoutParams.height = navigationBarHeight;
+                navigationBarLayoutParams.bottomMargin = -navigationBarHeight / 2;
+                navigationBar.setLayoutParams(navigationBarLayoutParams);
+            }
+        }
+        if (containerView != null) {
+            final int targetBottomPadding = PhotoViewerGeometry.computeContainerBottomPadding(lastBottomContentInset, bottomNavigationBarInset);
+            if (containerView.getPaddingLeft() != insets.left
+                    || containerView.getPaddingTop() != 0
+                    || containerView.getPaddingRight() != insets.right
+                    || containerView.getPaddingBottom() != targetBottomPadding) {
+                containerView.setPadding(insets.left, 0, insets.right, targetBottomPadding);
+            }
+        }
     }
 
     public void setParentAlert(ChatAttachAlert alert) {
@@ -4941,26 +4971,24 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
 
             insets.set(r.left, r.top, r.right, bottom);
             bottomNavigationBarInset = Math.min(bottom, tappableInsets.bottom);
+            lastBottomContentInset = r.bottom;
 
-            int newTopInset = insets.top;
-            if (!oldInsets.equals(insets) || oldBottomNavigationBarInset != bottomNavigationBarInset) {
-                if (animationInProgress == 1 || animationInProgress == 3) {
-                    animatingImageView.setTranslationX(animatingImageView.getTranslationX() - getLeftInset());
-                    animationValues[0][2] = animatingImageView.getTranslationX();
+            final boolean insetsChanged = !oldInsets.equals(insets) || oldBottomNavigationBarInset != bottomNavigationBarInset;
+            final int leftInsetDelta = PhotoViewerGeometry.computeLeftInsetTranslationDelta(oldInsets.left, insets.left, animationInProgress);
+            if (leftInsetDelta != 0) {
+                animatingImageView.setTranslationX(animatingImageView.getTranslationX() - leftInsetDelta);
+                animationValues[0][2] = animatingImageView.getTranslationX();
+            }
+            if (transitionAnimatorRunning && (animationInProgress == 1 || animationInProgress == 3)) {
+                if (insetsChanged) {
+                    pendingInsetsLayoutUpdate = true;
                 }
-                if (windowView != null) {
+            } else {
+                if (insetsChanged && windowView != null) {
                     windowView.requestLayout();
                 }
+                applyWindowInsetsToViews();
             }
-
-            if (navigationBar != null) {
-                navigationBarHeight = insets.bottom;
-                ViewGroup.MarginLayoutParams navigationBarLayoutParams = (ViewGroup.MarginLayoutParams) navigationBar.getLayoutParams();
-                navigationBarLayoutParams.height = navigationBarHeight;
-                navigationBarLayoutParams.bottomMargin = -navigationBarHeight / 2;
-                navigationBar.setLayoutParams(navigationBarLayoutParams);
-            }
-            containerView.setPadding(r.left, 0, r.right, r.bottom - bottomNavigationBarInset);
             if (actionBar != null) {
                 AndroidUtilities.cancelRunOnUIThread(updateContainerFlagsRunnable);
                 if (isVisible && animationInProgress == 0) {
@@ -9925,37 +9953,32 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
     private RectF resolveDrawRegion(PlaceProviderObject object) {
         final ImageReceiver ir = object.imageReceiver;
         final RectF raw = ir.getDrawRegion();
-        final float ix = ir.getImageX();
-        final float iy = ir.getImageY();
-        final float iw = ir.getImageWidth();
-        final float ih = ir.getImageHeight();
-        if (iw > 0f && ih > 0f) {
-            final boolean staleOrEmpty = raw == null || raw.isEmpty()
-                    || raw.left > ix + 1f || raw.right < ix + iw - 1f
-                    || raw.top > iy + 1f || raw.bottom < iy + ih - 1f;
-            if (staleOrEmpty) {
-                if (object.thumb != null && !object.thumb.isRecycled() && object.thumb.getWidth() > 0 && object.thumb.getHeight() > 0) {
-                    int orient = ir.getOrientation();
-                    int animOrient = ir.getAnimatedOrientation();
-                    if (animOrient != 0) orient = animOrient;
-                    float bw = (orient % 180 != 0) ? object.thumb.getHeight() : object.thumb.getWidth();
-                    float bh = (orient % 180 != 0) ? object.thumb.getWidth() : object.thumb.getHeight();
-                    if (!ir.isAspectFit()) {
-                        float scaleW = bw / iw;
-                        float scaleH = bh / ih;
-                        if (bw / scaleH > iw) {
-                            float dw = bw / scaleH;
-                            return new RectF(ix - (dw - iw) / 2f, iy, ix + (dw + iw) / 2f, iy + ih);
-                        } else {
-                            float dh = bh / scaleW;
-                            return new RectF(ix, iy - (dh - ih) / 2f, ix + iw, iy + (dh + ih) / 2f);
-                        }
-                    }
-                }
-                return new RectF(ix, iy, ix + iw, iy + ih);
-            }
+        float bw = 0f;
+        float bh = 0f;
+        if (object.thumb != null && !object.thumb.isRecycled() && object.thumb.getWidth() > 0 && object.thumb.getHeight() > 0) {
+            int orient = ir.getOrientation();
+            int animOrient = ir.getAnimatedOrientation();
+            if (animOrient != 0) orient = animOrient;
+            bw = (orient % 180 != 0) ? object.thumb.getHeight() : object.thumb.getWidth();
+            bh = (orient % 180 != 0) ? object.thumb.getWidth() : object.thumb.getHeight();
         }
-        return raw != null ? new RectF(raw) : new RectF();
+        final float[] out = new float[4];
+        PhotoViewerGeometry.resolveDrawRegion(
+                ir.isAspectFit(),
+                raw != null,
+                raw != null ? raw.left : 0f,
+                raw != null ? raw.top : 0f,
+                raw != null ? raw.right : 0f,
+                raw != null ? raw.bottom : 0f,
+                ir.getImageX(),
+                ir.getImageY(),
+                ir.getImageWidth(),
+                ir.getImageHeight(),
+                bw,
+                bh,
+                out
+        );
+        return new RectF(out[0], out[1], out[2], out[3]);
     }
 
     private void onHideView() {
@@ -14479,7 +14502,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         }
         imagesArrTemp.clear();
         currentAvatarLocation = null;
-        containerView.setPadding(0, 0, 0, 0);
+        applyWindowInsetsToViews();
         if (currentThumb != null) {
             currentThumb.release();
         }
@@ -18024,11 +18047,16 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         if (animationInProgress != 0) {
             invalidateBlur();
             if (Math.abs(transitionAnimationStartTime - System.currentTimeMillis()) >= 500) {
+                transitionAnimatorRunning = false;
                 if (animationEndRunnable != null) {
                     animationEndRunnable.run();
                     animationEndRunnable = null;
                 }
                 animationInProgress = 0;
+                if (pendingInsetsLayoutUpdate) {
+                    pendingInsetsLayoutUpdate = false;
+                    applyWindowInsetsToViews();
+                }
             }
         }
         return animationInProgress != 0;
@@ -18408,11 +18436,16 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                     }
                     animationEndRunnable = () -> {
                         animationEndRunnable = null;
+                        transitionAnimatorRunning = false;
                         if (containerView == null || windowView == null) {
                             return;
                         }
                         containerView.setLayerType(View.LAYER_TYPE_NONE, null);
                         animationInProgress = 0;
+                        if (pendingInsetsLayoutUpdate) {
+                            pendingInsetsLayoutUpdate = false;
+                            applyWindowInsetsToViews();
+                        }
                         invalidateBlur();
                         transitionAnimationStartTime = 0;
                         leftCropState = null;
@@ -18490,6 +18523,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                         containerView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
                         setCaptionHwLayerEnabled(false);
                         transitionAnimationStartTime = System.currentTimeMillis();
+                        transitionAnimatorRunning = true;
                         AndroidUtilities.runOnUIThread(() -> {
                             transitionNotificationLocker.lock();
                             animatorSet.start();
@@ -19127,6 +19161,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                 }
                 animationEndRunnable = () -> {
                     animationEndRunnable = null;
+                    transitionAnimatorRunning = false;
                     containerView.setLayerType(View.LAYER_TYPE_NONE, null);
                     animationInProgress = 0;
                     invalidateBlur();
@@ -19163,6 +19198,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                         releasePlayer(true);
                     }
                     animationInProgress = 3;
+                    transitionAnimatorRunning = true;
                     containerView.invalidate();
                     transitionAnimationStartTime = System.currentTimeMillis();
                     containerView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
@@ -19188,6 +19224,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                 }
                 animationEndRunnable = () -> {
                     animationEndRunnable = null;
+                    transitionAnimatorRunning = false;
                     if (containerView == null) {
                         return;
                     }
@@ -19242,6 +19279,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                         releasePlayer(true);
                     }
                     animationInProgress = 2;
+                    transitionAnimatorRunning = true;
                     transitionAnimationStartTime = System.currentTimeMillis();
                     containerView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
                     animatorSet.start();
@@ -19334,6 +19372,8 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
     }
 
     private void onPhotoClosed(PlaceProviderObject object) {
+        transitionAnimatorRunning = false;
+        pendingInsetsLayoutUpdate = false;
         if (doneButtonPressed) {
             releasePlayer(true);
         }
@@ -24779,7 +24819,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
             navigationBar.layout(getPaddingLeft(), containerView.getMeasuredHeight(), navigationBar.getMeasuredWidth(), containerView.getMeasuredHeight() + navigationBar.getMeasuredHeight());
             wasLayout = true;
             if (changed) {
-                if (!dontResetZoomOnFirstLayout) {
+                if (PhotoViewerGeometry.shouldResetZoomOnLayout(changed, dontResetZoomOnFirstLayout, animationInProgress)) {
                     scale = scale1();
                     translationX = 0;
                     translationY = 0;
@@ -24799,7 +24839,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
 
                         layoutParams = (LayoutParams) photosCounterView.getLayoutParams();
                         newMargin = (ActionBar.getCurrentActionBarHeight() - dp(40)) / 2 + (isStatusBarVisible() ? AndroidUtilities.statusBarHeight : 0);
-                        if (layoutParams.topMargin != newMargin) {
+                        if (newMargin != layoutParams.topMargin) {
                             layoutParams.topMargin = newMargin;
                             photosCounterView.setLayoutParams(layoutParams);
                         }
@@ -24807,8 +24847,9 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                 }
             }
             if (dontResetZoomOnFirstLayout) {
-                setScaleToFill();
-                dontResetZoomOnFirstLayout = false;
+                if (setScaleToFill()) {
+                    dontResetZoomOnFirstLayout = false;
+                }
             }
         }
 
