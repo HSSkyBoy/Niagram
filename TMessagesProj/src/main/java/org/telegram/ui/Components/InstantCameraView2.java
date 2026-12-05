@@ -29,6 +29,8 @@ import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 
+import top.nkbe.niagram.config.NyaConfig;
+
 import androidx.annotation.NonNull;
 
 import org.telegram.messenger.AndroidUtilities;
@@ -112,6 +114,12 @@ public final class InstantCameraView2 extends InstantCameraViewBase {
     private boolean sent;
     private boolean opened;
     private boolean setVisibilityFromPause;
+    private Boolean pendingUseFrontCamera;
+
+    @Override
+    public void setUseFrontCamera(boolean useFront) {
+        pendingUseFrontCamera = useFront;
+    }
     private boolean drawInitialPlaceholder;
     private boolean switchPlaceholderVisible;
     private boolean cameraFlipInProgress;
@@ -388,11 +396,25 @@ public final class InstantCameraView2 extends InstantCameraViewBase {
         lastVisibleDurationMs = 0L;
         progressView.setProgress(0f);
         showInitialPlaceholder();
+        RoundVideoSession.CameraFacing initialFacing;
+        if (pendingUseFrontCamera != null) {
+            initialFacing = pendingUseFrontCamera ? RoundVideoSession.CameraFacing.FRONT : RoundVideoSession.CameraFacing.BACK;
+            pendingUseFrontCamera = null;
+        } else {
+            int cameraPref = NyaConfig.INSTANCE.getCameraInVideoMessages().Int();
+            if (cameraPref == 0) {
+                initialFacing = RoundVideoSession.CameraFacing.FRONT;
+            } else if (cameraPref == 1) {
+                initialFacing = RoundVideoSession.CameraFacing.BACK;
+            } else {
+                initialFacing = SharedSettings.roundVideoLastCamera.get();
+            }
+        }
         upload = new TelegramRoundVideoUpload(currentAccount, secretChat);
         activeOutputResolution = SharedSettings.roundVideoOutputResolution.get();
         session = new RoundVideoSession.Builder(getContext(), textureView)
                 .setOutputDirectory(new File(ApplicationLoader.getFilesDirFixed(), "cache"))
-                .setInitialFacing(SharedSettings.roundVideoLastCamera.get())
+                .setInitialFacing(initialFacing)
                 .setOutputResolution(activeOutputResolution)
                 .setVideoBitrate(SharedSettings.roundVideoVideoBitrate.get())
                 .setCameraResolution(SharedSettings.roundVideoCameraResolution.get())

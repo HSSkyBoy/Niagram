@@ -1762,13 +1762,13 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
                 BuildVars.DEBUG_PRIVATE_VERSION ? "Force remove premium suggestions" : null,
                 BuildVars.DEBUG_PRIVATE_VERSION ? "Share device info" : null,
                 BuildVars.DEBUG_PRIVATE_VERSION ? "Force performance class" : null,
-                BuildVars.DEBUG_PRIVATE_VERSION && !InstantCameraView.allowBigSizeCameraDebug() ? !SharedConfig.bigCameraForRound ? "Force big camera for round" : "Disable big camera for round" : null,
+                null,
                 getString(DualCameraView.dualAvailableStatic(getContext()) ? "DebugMenuDualOff" : "DebugMenuDualOn"),
                 BuildVars.DEBUG_VERSION ? SharedConfig.useSurfaceInStories ? "back to TextureView in stories" : "use SurfaceView in stories" : null,
                 BuildVars.DEBUG_PRIVATE_VERSION ? SharedConfig.photoViewerBlur ? "do not blur in photoviewer" : "blur in photoviewer" : null,
                 !SharedConfig.payByInvoice ? getString(R.string.DebugMenuEnableInvoicePayment) : getString(R.string.DebugMenuDisableInvoicePayment),
                 BuildVars.DEBUG_PRIVATE_VERSION ? "Update Attach Bots" : null,
-                !SharedConfig.isUsingCamera2(currentAccount) ? getString(R.string.DebugMenuUseCamera2Api) : getString(R.string.DebugMenuUseOldCamera1Api),
+                null,
                 BuildVars.DEBUG_VERSION ? "Clear Mini Apps Permissions and Files" : null,
                 BuildVars.DEBUG_PRIVATE_VERSION ? "Clear all login tokens" : null,
                 SharedConfig.canBlurChat() && Build.VERSION.SDK_INT >= 31 ? SharedConfig.useNewBlur ? getString(R.string.DebugMenuUseCpuBlur) : getString(R.string.DebugMenuUseNewGpuBlur) : null,
@@ -1778,7 +1778,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
                 getString(R.string.DebugMenuReloadAppConfig),
                 !SharedConfig.forceForumTabs ? getString(R.string.DebugMenuForceForumTabs) : getString(R.string.DebugMenuDoNotForceForumTabs),
                 getString(R.string.DebugMenuMakeMemoryDump),
-                BuildVars.DEBUG_PRIVATE_VERSION ? (SharedConfig.fastWallpaperDisabled ? "enable wallpaper shader" : "disable wallpaper shader") : null,
+                null,
                 getString(SharedConfig.frameMetricsEnabled ? R.string.DebugMenuHideFrameMetrics : R.string.DebugMenuShowFrameMetrics),
                 BuildVars.DEBUG_PRIVATE_VERSION ? (SharedConfig.shadowsInSections ? "disable shadows in settings" : "enable shadows in settings") : null,
                 BuildVars.DEBUG_PRIVATE_VERSION ? (SharedConfig.debugViewMetrics ? "disable debug view metrics" : "enable debug view metrics") : null,
@@ -1856,8 +1856,6 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
                 editor.apply();
             } else if (which == 7) { // Call settings
                 VoIPHelper.showCallDebugSettings(getParentActivity());
-            } else if (which == 8) { // ?
-                SharedConfig.toggleRoundCamera16to9();
             } else if (which == 9) { // Check app update
                 ((LaunchActivity) getParentActivity()).checkAppUpdate(true, null);
             } else if (which == 10) { // Read all chats
@@ -2036,8 +2034,6 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
                 });
                 builder2.setNegativeButton(getString("Cancel", R.string.Cancel), null);
                 builder2.show();
-            } else if (which == 22) {
-                SharedConfig.toggleRoundCamera();
             } else if (which == 23) {
                 boolean enabled = DualCameraView.dualAvailableStatic(getContext());
                 MessagesController.getGlobalMainSettings().edit().putBoolean("dual_available", !enabled).apply();
@@ -2056,8 +2052,6 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
                 SharedConfig.togglePaymentByInvoice();
             } else if (which == 27) {
                 getMediaDataController().loadAttachMenuBots(false, true);
-            } else if (which == 28) {
-                SharedConfig.toggleUseCamera2(currentAccount);
             } else if (which == 29) {
                 BotBiometry.clear();
                 BotLocation.clear();
@@ -2083,8 +2077,6 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
                 SharedConfig.toggleForceForumTabs();
             } else if (which == 37) {
                 FileLog.getInstance().dumpMemory(true);
-            } else if (which == 38) {
-                SharedConfig.toggleFastWallpaperDisabled();
             } else if (which == 39) {
                 SharedConfig.toggleFrameMetricsEnabled();
                 if (LaunchActivity.instance != null) {
