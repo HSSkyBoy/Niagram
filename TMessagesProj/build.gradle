@@ -137,6 +137,10 @@ android {
         buildConfig true
     }
 
+    testOptions {
+        unitTests.returnDefaultValues = true
+    }
+
     defaultConfig {
         versionName verName
         versionCode verCode
@@ -297,6 +301,7 @@ dependencies {
     implementation 'com.neovisionaries:nv-websocket-client:2.14'
     implementation 'androidx.sharetarget:sharetarget:1.2.0'
     implementation 'androidx.interpolator:interpolator:1.0.0'
+    implementation 'androidx.swiperefreshlayout:swiperefreshlayout:1.0.0'
     implementation 'androidx.biometric:biometric:1.1.0'
     implementation 'androidx.webkit:webkit:1.14.0'
     compileOnly 'org.checkerframework:checker-qual:2.5.2'
@@ -318,7 +323,9 @@ dependencies {
     implementation 'com.google.android.gms:play-services-safetynet:18.0.1'
     api platform('com.google.firebase:firebase-bom:34.19.0')
     implementation 'com.google.firebase:firebase-pnv'
-    implementation 'com.google.android.recaptcha:recaptcha:18.7.1'
+    implementation('com.google.android.recaptcha:recaptcha:18.7.1') {
+        exclude group: 'com.google.crypto.tink', module: 'tink-android'
+    }
     implementation 'com.googlecode.mp4parser:isoparser:1.0.6'
     implementation 'com.google.mlkit:language-id:17.0.6'
     implementation 'com.google.code.gson:gson:2.14.0'
@@ -360,4 +367,6 @@ dependencies {
     implementation project(':libs:tcp2ws')
 
     compileOnly fileTree('libs')
+
+    testImplementation 'junit:junit:4.13.2'
 }

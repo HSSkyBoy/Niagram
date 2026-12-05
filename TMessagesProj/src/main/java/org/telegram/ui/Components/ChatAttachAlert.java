@@ -4435,11 +4435,6 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
                 .show();
     }
 
-    @Override
-    protected boolean shouldOverlayCameraViewOverNavBar() {
-        return currentAttachLayout == photoLayout && photoLayout.cameraExpanded;
-    }
-
     private void translateComment(Context ctx, Locale target) {
         translateComment(ctx, target, 0);
     }
@@ -4479,13 +4474,11 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
     }
 
     @Override
-    @Override
     public void show() {
         super.show();
         buttonPressed = false;
         if (baseFragment instanceof ChatActivity) {
             ChatActivity chatActivity = (ChatActivity) baseFragment;
-            calcMandatoryInsets = chatActivity.isKeyboardVisible();
             if (commentTextView != null) {
                 commentTextView.setChatInfo(chatActivity.getCurrentChatInfo());
             }

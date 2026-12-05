@@ -122,7 +122,7 @@ import top.nkbe.niagram.config.NyaConfig;
 @SuppressWarnings("unchecked")
 public class MediaDataController extends BaseController {
     public int getMaxFaveStickersCount() {
-        return getUserConfig().isPremium() ? getMessagesController().stickersFavedLimitPremium : getMessagesController().stickersFavedLimitDefault;
+        return getUserConfig().isPremium() ? getMessagesController().config.stickersFavedLimitPremium.get() : getMessagesController().config.stickersFavedLimitDefault.get();
     }
 
     public final static String

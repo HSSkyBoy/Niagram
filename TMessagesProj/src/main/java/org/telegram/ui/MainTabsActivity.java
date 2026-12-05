@@ -835,10 +835,6 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         if (viewPager != null) {
             final int currentPosition = viewPager.getCurrentPosition();
             checkReplacedFragments(true);
-            if (currentPosition != positionCallsOrSettings() && dropCallsFragmentAfterPageScroll) {
-                dropFragmentAtPosition(positionCallsOrSettings());
-                dropCallsFragmentAfterPageScroll = false;
-            }
             if (currentPosition != positionProfile()) {
                 dropFragmentAtPosition(positionProfile());
             }
@@ -974,7 +970,6 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                 dropFragmentAtPosition(pos);
             }
 
-            dropCallsFragmentAfterPageScroll = false;
             lastHideContacts = hideContacts;
         }
 

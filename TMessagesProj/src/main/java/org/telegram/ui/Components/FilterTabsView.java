@@ -1783,7 +1783,11 @@ public class FilterTabsView extends FrameLayout {
 
             final int y = listView.getTop() + listView.getMeasuredHeight() / 2 - dp(14);
             float internalPadding = FolderIconHelper.getTabInternalPadding();
-            selectorDrawable.setBounds((int) (indicatorX - dp(internalPadding) - add), y, (int) (indicatorX + indicatorWidth + dp(internalPadding) + add), y + dp(28));
+            int left = (int) (indicatorX - dp(internalPadding) - add);
+            int top = y;
+            int right = (int) (indicatorX + indicatorWidth + dp(internalPadding) + add);
+            int bottom = y + dp(28);
+            selectorDrawable.setBounds(left, top, right, bottom);
             selectorDrawable.setAlpha(31);
             selectorDrawable.draw(canvas);
 

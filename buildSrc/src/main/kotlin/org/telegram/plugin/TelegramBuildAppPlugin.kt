@@ -36,14 +36,15 @@ class TelegramBuildAppPlugin : Plugin<Project> {
 
         // Only release is built for every flavor; other build types only for afat.
         androidComponents.beforeVariants { variant ->
-            val flavors = variant.productFlavors.map { it.second }
-            if (variant.buildType != "release" && "afat" !in flavors) {
+            val minApiFlavor = variant.productFlavors.firstOrNull { it.first == "minApi" }?.second
+            if (minApiFlavor != null && variant.buildType != "release" && minApiFlavor != "afat") {
                 variant.enable = false
             }
         }
 
         androidComponents.onVariants { variant ->
-            val flavor = variant.productFlavors.single { it.first == "minApi" }.second
+            val flavor = variant.productFlavors.firstOrNull { it.first == "minApi" }?.second
+                ?: return@onVariants
             val abiVersionCode = ABI_VERSION_CODES[flavor]
                 ?: error("No version code digit for flavor '$flavor' in ${project.path}")
             val baseVersionCode = project.extensions.getByType(ApplicationExtension::class.java)
