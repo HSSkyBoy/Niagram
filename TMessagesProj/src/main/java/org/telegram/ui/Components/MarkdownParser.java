@@ -70,6 +70,8 @@ public class MarkdownParser {
             java.util.regex.Pattern.compile("\\[\\^([^\\]]+)\\]");
     private static final java.util.regex.Pattern ORDERED_MARKER =
             java.util.regex.Pattern.compile("^(\\d+)[.)]\\s");
+    private static final java.util.regex.Pattern GFM_TABLE_DELIMITER =
+            java.util.regex.Pattern.compile("^[ \\t]*\\|?(?:[ \\t]*:?-{3,}:?[ \\t]*\\|)+[ \\t]*:?-{3,}:?[ \\t]*\\|?[ \\t]*$");
 
     private static final int MAX_RICH_TEXT_LEN = 8192;
     private static final int MAX_FILE_SIZE = 64 * 1024;
@@ -1418,6 +1420,141 @@ public class MarkdownParser {
                 append(plain("\n"));
             } else {
                 super.visit(customBlock);
+            }
+        }
+    }
+
+    public static boolean containsMarkdownTable(CharSequence text) {
+        if (text == null || text.length() == 0) {
+            return false;
+        }
+        final String s = text.toString();
+        if (s.indexOf('|') < 0 || s.indexOf('\n') < 0) {
+            return false;
+        }
+        final String[] lines = s.split("\\r?\\n", -1);
+        boolean inFence = false;
+        boolean prevHasPipe = false;
+        for (int i = 0; i < lines.length; i++) {
+            final String line = lines[i];
+            final String trimmed = line.trim();
+            if (trimmed.startsWith("```") || trimmed.startsWith("~~~")) {
+                inFence = !inFence;
+                prevHasPipe = false;
+                continue;
+            }
+            if (inFence) {
+                prevHasPipe = false;
+                continue;
+            }
+            if (prevHasPipe && GFM_TABLE_DELIMITER.matcher(line).matches()) {
+                return true;
+            }
+            prevHasPipe = line.indexOf('|') >= 0 && !trimmed.isEmpty();
+        }
+        return false;
+    }
+
+    public static TL_iv.RichMessage parseRichMessage(String markdown) {
+        return parseRichMessage(null, markdown, null);
+    }
+
+    public static TL_iv.RichMessage parseRichMessage(CharSequence before, String markdown, CharSequence after) {
+        if (markdown == null || markdown.isEmpty()) return null;
+        final ArrayList<TL_iv.PageBlock> mdBlocks = new ArrayList<>();
+        parse(markdown, mdBlocks);
+        if (mdBlocks.isEmpty()) return null;
+
+        for (int i = 0; i < mdBlocks.size(); i++) {
+            normalizeBlockForEditor(mdBlocks.get(i));
+        }
+
+        final TL_iv.RichMessage rich = new TL_iv.RichMessage();
+        if (before != null && before.length() > 0) {
+            rich.blocks.addAll(org.telegram.ui.iv.RichMessageConvert.blocksFromCharSequence(before));
+        }
+        rich.blocks.addAll(mdBlocks);
+        if (after != null && after.length() > 0) {
+            rich.blocks.addAll(org.telegram.ui.iv.RichMessageConvert.blocksFromCharSequence(after));
+        }
+        return rich;
+    }
+
+    private static void normalizeBlockForEditor(TL_iv.PageBlock b) {
+        if (b == null) return;
+        clearRichTextParentsRecursive(b.text);
+        if (b instanceof TL_iv.pageBlockTable) {
+            final TL_iv.pageBlockTable t = (TL_iv.pageBlockTable) b;
+            org.telegram.ui.iv.TableModel.normalizeForSend(t);
+            clearRichTextParentsRecursive(t.title);
+            if (t.rows != null) {
+                for (int r = 0; r < t.rows.size(); r++) {
+                    final TL_iv.pageTableRow row = t.rows.get(r);
+                    if (row == null || row.cells == null) continue;
+                    for (int c = 0; c < row.cells.size(); c++) {
+                        final TL_iv.pageTableCell cell = row.cells.get(c);
+                        if (cell == null) continue;
+                        clearRichTextParentsRecursive(cell.text);
+                        if (cell.header && cell.text != null && !(cell.text instanceof TL_iv.textEmpty) && !(cell.text instanceof TL_iv.textBold)) {
+                            final TL_iv.textBold bold = new TL_iv.textBold();
+                            bold.text = cell.text;
+                            cell.text = bold;
+                        }
+                    }
+                }
+            }
+        } else if (b instanceof TL_iv.pageBlockBlockquote) {
+            clearRichTextParentsRecursive(((TL_iv.pageBlockBlockquote) b).caption);
+        } else if (b instanceof TL_iv.pageBlockPullquote) {
+            clearRichTextParentsRecursive(((TL_iv.pageBlockPullquote) b).caption);
+        } else if (b instanceof TL_iv.pageBlockBlockquoteBlocks) {
+            final TL_iv.pageBlockBlockquoteBlocks q = (TL_iv.pageBlockBlockquoteBlocks) b;
+            clearRichTextParentsRecursive(q.caption);
+            if (q.blocks != null) {
+                for (TL_iv.PageBlock inner : q.blocks) normalizeBlockForEditor(inner);
+            }
+        } else if (b instanceof TL_iv.pageBlockDetails) {
+            final TL_iv.pageBlockDetails d = (TL_iv.pageBlockDetails) b;
+            clearRichTextParentsRecursive(d.title);
+            if (d.blocks != null) {
+                for (TL_iv.PageBlock inner : d.blocks) normalizeBlockForEditor(inner);
+            }
+        } else if (b instanceof TL_iv.pageBlockList) {
+            final TL_iv.pageBlockList l = (TL_iv.pageBlockList) b;
+            if (l.items != null) {
+                for (TL_iv.PageListItem item : l.items) {
+                    if (item instanceof TL_iv.TL_pageListItemText) {
+                        clearRichTextParentsRecursive(((TL_iv.TL_pageListItemText) item).text);
+                    } else if (item instanceof TL_iv.TL_pageListItemBlocks) {
+                        for (TL_iv.PageBlock inner : ((TL_iv.TL_pageListItemBlocks) item).blocks) {
+                            normalizeBlockForEditor(inner);
+                        }
+                    }
+                }
+            }
+        } else if (b instanceof TL_iv.pageBlockOrderedList) {
+            final TL_iv.pageBlockOrderedList l = (TL_iv.pageBlockOrderedList) b;
+            if (l.items != null) {
+                for (TL_iv.PageListOrderedItem item : l.items) {
+                    if (item instanceof TL_iv.TL_pageListOrderedItemText) {
+                        clearRichTextParentsRecursive(((TL_iv.TL_pageListOrderedItemText) item).text);
+                    } else if (item instanceof TL_iv.TL_pageListOrderedItemBlocks) {
+                        for (TL_iv.PageBlock inner : ((TL_iv.TL_pageListOrderedItemBlocks) item).blocks) {
+                            normalizeBlockForEditor(inner);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private static void clearRichTextParentsRecursive(TL_iv.RichText t) {
+        if (t == null) return;
+        t.parentRichText = null;
+        if (t.text != null) clearRichTextParentsRecursive(t.text);
+        if (t.texts != null) {
+            for (int i = 0; i < t.texts.size(); i++) {
+                clearRichTextParentsRecursive(t.texts.get(i));
             }
         }
     }

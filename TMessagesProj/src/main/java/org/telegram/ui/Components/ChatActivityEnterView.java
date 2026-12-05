@@ -9627,7 +9627,7 @@ public class ChatActivityEnterView extends FrameLayout implements
     }
     private void showRichButton(boolean show_) {
         final boolean dictating = dictation != null && dictation.isActive(); // [DICTATION] no expand button during voice-to-text
-        final boolean show = !dictating && (richDraftActive || show_) && parentFragment != null && !parentFragment.isSecretChat() && editingMessageObject == null && MessagesController.getInstance(currentAccount).richEditorAvailable();
+        final boolean show = !dictating && (richDraftActive || (show_ && !NyaConfig.INSTANCE.getDisableRichEditor().Bool())) && parentFragment != null && !parentFragment.isSecretChat() && editingMessageObject == null && MessagesController.getInstance(currentAccount).richEditorAvailable();
 
         if (shownRichButton == show) return;
         shownRichButton = show;
@@ -12526,12 +12526,13 @@ public class ChatActivityEnterView extends FrameLayout implements
         if (aiAlwaysIntercept()) {
             return true; // [AI-ALWAYS] rewritten first, sent automatically afterwards
         }
-        if (richDraftActive && !UserConfig.getInstance(currentAccount).isPremium()) {
-            RichEditor.openConversionSheet(getContext(), this::openRichEditorWithoutFormatting, () -> {
+        if (richDraftActive && !MessagesController.getInstance(currentAccount).richEditorAllowed()) {
+            final Runnable openPremium = UserConfig.getInstance(currentAccount).isPremium() ? null : () -> {
                 if (parentFragment != null) {
                     parentFragment.showDialog(new PremiumFeatureBottomSheet(parentFragment, PremiumPreviewFragment.PREMIUM_FEATURE_RICH_EDITOR, true));
                 }
-            }, resourcesProvider);
+            };
+            RichEditor.openConversionSheet(getContext(), this::openRichEditorWithoutFormatting, openPremium, resourcesProvider);
             return true;
         }
         if (isInScheduleMode()) {
@@ -16228,14 +16229,22 @@ public class ChatActivityEnterView extends FrameLayout implements
             editor = new RichEditor(richDraftMessage);
         } else {
             final CharSequence fieldText = messageEditText.getText();
-            final CharSequence initialText = parseFieldMarkdown(fieldText);
-            editor = new RichEditor(initialText);
-            if (initialText == fieldText) {
-                int selStart = messageEditText.getSelectionStart();
-                int selEnd = messageEditText.getSelectionEnd();
-                if (selStart < 0) selStart = messageEditText.length();
-                if (selEnd < 0) selEnd = selStart;
-                editor.setInitialSelection(selStart, selEnd);
+            TL_iv.RichMessage mdRich = null;
+            if (!NyaConfig.INSTANCE.getDisableMarkdown().Bool() && MarkdownParser.containsMarkdownTable(fieldText)) {
+                mdRich = MarkdownParser.parseRichMessage(fieldText.toString());
+            }
+            if (mdRich != null) {
+                editor = new RichEditor(mdRich);
+            } else {
+                final CharSequence initialText = parseFieldMarkdown(fieldText);
+                editor = new RichEditor(initialText);
+                if (initialText == fieldText) {
+                    int selStart = messageEditText.getSelectionStart();
+                    int selEnd = messageEditText.getSelectionEnd();
+                    if (selStart < 0) selStart = messageEditText.length();
+                    if (selEnd < 0) selEnd = selStart;
+                    editor.setInitialSelection(selStart, selEnd);
+                }
             }
             editor.setOnCleared(() -> {
                 if (messageEditText != null) {
@@ -16276,23 +16285,62 @@ public class ChatActivityEnterView extends FrameLayout implements
         parentFragment.presentFragment(editor);
     }
 
+    public void openRichEditorWithRichMessage(TL_iv.RichMessage rich) {
+        if (messageEditText == null || parentFragment == null || rich == null) return;
+        if (!MessagesController.getInstance(currentAccount).richEditorAvailable()) return;
+        final RichEditor editor = new RichEditor(rich);
+        editor.setResourceProvider(resourcesProvider);
+        editor.setChatActivity(parentFragment);
+        editor.animateFrom(parentFragment);
+        editor.setOnCleared(() -> {
+            if (messageEditText != null) {
+                messageEditText.setTextWithoutInputAnimation("");
+            }
+        });
+        editor.setOnSent(() -> {
+            if (messageEditText != null) {
+                messageEditText.setTextWithoutInputAnimation("");
+            }
+            checkSendButton(true);
+        });
+        parentFragment.presentFragment(editor);
+    }
+
     private boolean handleRichHtmlPaste() {
         if (messageEditText == null) return false;
         try {
             final ClipboardManager cm = (ClipboardManager) getContext().getSystemService(Context.CLIPBOARD_SERVICE);
             final ClipData clip = cm == null ? null : cm.getPrimaryClip();
-            if (clip == null || clip.getItemCount() < 1 || clip.getDescription() == null
-                    || !clip.getDescription().hasMimeType("text/html")) {
+            if (clip == null || clip.getItemCount() < 1 || clip.getDescription() == null) {
                 return false;
             }
-            final String html = clip.getItemAt(0).getHtmlText();
-            if (TextUtils.isEmpty(html)) return false;
+            final String html = clip.getDescription().hasMimeType("text/html") ? clip.getItemAt(0).getHtmlText() : null;
+            if (TextUtils.isEmpty(html)) {
+                if (!NyaConfig.INSTANCE.getDisableMarkdown().Bool()
+                        && !NyaConfig.INSTANCE.getDisableRichEditor().Bool()
+                        && MessagesController.getInstance(currentAccount).richEditorAvailable()) {
+                    final CharSequence plain = clip.getItemAt(0).coerceToText(getContext());
+                    if (MarkdownParser.containsMarkdownTable(plain)) {
+                        final int selStart = Math.max(0, messageEditText.getSelectionStart());
+                        final int selEnd = Math.min(messageEditText.getText().length(), messageEditText.getSelectionEnd());
+                        final CharSequence before = messageEditText.getText().subSequence(0, Math.min(selStart, selEnd));
+                        final CharSequence after = messageEditText.getText().subSequence(Math.max(selStart, selEnd), messageEditText.getText().length());
+                        final TL_iv.RichMessage rich = MarkdownParser.parseRichMessage(before, plain.toString(), after);
+                        if (rich != null) {
+                            openRichEditorWithRichMessage(rich);
+                            return true;
+                        }
+                    }
+                }
+                return false;
+            }
             final java.util.HashMap<Long, TL_iv.RichText> authors = new java.util.HashMap<>();
             final List<BlockRow> rows = RichHtml.parse(html, authors);
             if (rows == null || rows.isEmpty()) return false;
 
             if (RichMessageConvert.isLossy(rows, authors)) {
-                if (!MessagesController.getInstance(currentAccount).richEditorAvailable()) {
+                if (!MessagesController.getInstance(currentAccount).richEditorAvailable()
+                        || NyaConfig.INSTANCE.getDisableRichEditor().Bool()) {
                     return false;
                 }
                 final int selStart = Math.max(0, messageEditText.getSelectionStart());
@@ -16376,7 +16424,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             }
             emojiButton.setVisibility(View.GONE);
             deleteRichDraftButton.setVisibility(View.VISIBLE);
-            sendButton.setLocked(!UserConfig.getInstance(currentAccount).isPremium());
+            sendButton.setLocked(!MessagesController.getInstance(currentAccount).richEditorAllowed());
         } else {
             richDraftPreview.setVisibility(View.GONE);
             if (messageEditText != null) {
@@ -16419,6 +16467,7 @@ public class ChatActivityEnterView extends FrameLayout implements
     public void sendConvertedRichAsSimple(CharSequence simpleText, boolean notify, int scheduleDate, int scheduleRepeatPeriod) {
         if (messageEditText == null) return;
         final SpannableStringBuilder simple = new SpannableStringBuilder(simpleText == null ? "" : simpleText);
+        if (TextUtils.isEmpty(AndroidUtilities.getTrimmedString(simple))) return;
         Emoji.replaceEmoji(simple, messageEditText.getPaint().getFontMetricsInt(), false, null);
         final AnimatedEmojiSpan[] emoji = simple.getSpans(0, simple.length(), AnimatedEmojiSpan.class);
         if (emoji != null) {

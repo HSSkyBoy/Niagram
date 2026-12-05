@@ -56,10 +56,13 @@ import org.telegram.ui.Cells.TextSelectionHelper;
 import org.telegram.ui.Components.ChatAttachAlert;
 import org.telegram.ui.Components.ItemOptions;
 import org.telegram.ui.Components.LayoutHelper;
+import org.telegram.ui.Components.MarkdownParser;
 import org.telegram.ui.Components.RecyclerListView;
 import org.telegram.ui.Components.UItem;
 import org.telegram.ui.Components.UniversalAdapter;
 import org.telegram.ui.Components.UniversalRecyclerView;
+
+import top.nkbe.niagram.config.NyaConfig;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -3478,6 +3481,7 @@ public class RichEditorListView extends UniversalRecyclerView {
         @Override public void onLanguageClick(BlockRow row, View button) { RichEditorListView.this.onLanguageClick(row, button); }
         @Override public boolean onSelectAll(BlockRow row) { return tryEscalateSelectAll(); }
         @Override public boolean onPaste(BlockRow row, RichEditText editText) { return onCellPaste(row, editText); }
+        @Override public boolean onMultiLineInsert(BlockRow row, RichEditText editText, int offset, CharSequence inserted) { return onCellMultiLineInsert(row, editText, offset, inserted); }
         @Override public int getListPaddingTop(BlockRow row) {
             final int index = rows.indexOf(row);
             return index > 0 && rows.get(index - 1).level > 0 ? dp(2) : dp(8);
@@ -7228,6 +7232,13 @@ public class RichEditorListView extends UniversalRecyclerView {
         CharSequence pasted = item.coerceToText(getContext());
         if (pasted == null) pasted = "";
 
+        final HashMap<Long, TL_iv.RichText> mdAuthors = new HashMap<>();
+        final List<BlockRow> mdBlocks = parseMarkdownTableRows(pasted, mdAuthors);
+        if (mdBlocks != null && !mdBlocks.isEmpty() && pasteBlocksAtSelection(mdBlocks)) {
+            if (!mdAuthors.isEmpty()) quoteAuthors.putAll(mdAuthors);
+            return;
+        }
+
         int sCell = textSelectionHelper.getStartCell();
         int sOff = textSelectionHelper.getStartOffset();
         int eCell = textSelectionHelper.getEndCell();
@@ -7235,6 +7246,51 @@ public class RichEditorListView extends UniversalRecyclerView {
 
         String[] lines = pasted.toString().split("\n", -1);
         applyEditRange(sCell, sOff, eCell, eOff, lines);
+    }
+
+    private static List<BlockRow> parseMarkdownTableRows(CharSequence text, Map<Long, TL_iv.RichText> authors) {
+        if (NyaConfig.INSTANCE.getDisableMarkdown().Bool() || !MarkdownParser.containsMarkdownTable(text)) {
+            return null;
+        }
+        final TL_iv.RichMessage rich = MarkdownParser.parseRichMessage(text.toString());
+        if (rich == null || rich.blocks.isEmpty()) return null;
+        final ArrayList<BlockRow> out = new ArrayList<>();
+        flattenBlocks(out, rich.blocks, authors);
+        return out.isEmpty() ? null : out;
+    }
+
+    private boolean onCellMultiLineInsert(BlockRow row, RichEditText et, int offset, CharSequence inserted) {
+        final int idx = rows.indexOf(row);
+        if (idx < 0 || inserted == null || inserted.length() == 0) return false;
+        final HashMap<Long, TL_iv.RichText> authors = new HashMap<>();
+        final List<BlockRow> mdBlocks = parseMarkdownTableRows(inserted, authors);
+        if (mdBlocks != null && !mdBlocks.isEmpty()) {
+            final boolean ok = spliceBlocksInto(idx, idx, offset, offset, mdBlocks);
+            if (ok && !authors.isEmpty()) quoteAuthors.putAll(authors);
+            if (ok) return true;
+        }
+        final ArrayList<BlockRow> lineBlocks = new ArrayList<>();
+        final int len = inserted.length();
+        int lineStart = 0;
+        for (int i = 0; i < len; i++) {
+            final char c = inserted.charAt(i);
+            if (c == '\r' || c == '\n') {
+                final CharSequence lineSeq = inserted.subSequence(lineStart, i);
+                final TL_iv.pageBlockParagraph p = new TL_iv.pageBlockParagraph();
+                RichTextCell.applyStyledTextToBlock(p, lineSeq);
+                lineBlocks.add(new BlockRow(p));
+                if (c == '\r' && i + 1 < len && inserted.charAt(i + 1) == '\n') {
+                    i++;
+                }
+                lineStart = i + 1;
+            }
+        }
+        final CharSequence tailSeq = inserted.subSequence(lineStart, len);
+        final TL_iv.pageBlockParagraph tailP = new TL_iv.pageBlockParagraph();
+        RichTextCell.applyStyledTextToBlock(tailP, tailSeq);
+        lineBlocks.add(new BlockRow(tailP));
+        if (lineBlocks.size() <= 1) return false;
+        return spliceBlocksInto(idx, idx, offset, offset, lineBlocks);
     }
 
     private boolean pasteBlocksAtSelection(List<BlockRow> blocks) {
@@ -7248,18 +7304,27 @@ public class RichEditorListView extends UniversalRecyclerView {
         ClipboardManager cm = (ClipboardManager) getContext().getSystemService(Context.CLIPBOARD_SERVICE);
         if (cm == null || !cm.hasPrimaryClip()) return false;
         ClipData clip = cm.getPrimaryClip();
-        if (clip == null || clip.getItemCount() == 0 || clip.getDescription() == null
-            || !clip.getDescription().hasMimeType("text/html")) {
+        if (clip == null || clip.getItemCount() == 0 || clip.getDescription() == null) {
             return false;
         }
-        String html;
-        try { html = clip.getItemAt(0).getHtmlText(); } catch (Exception e) { return false; }
-        if (TextUtils.isEmpty(html)) return false;
-        List<BlockRow> blocks;
         final HashMap<Long, TL_iv.RichText> authors = new HashMap<>();
-        try { blocks = resolvePastedMedia(RichHtml.parse(html, authors)); } catch (Exception e) { FileLog.e(e); return false; }
-        if (blocks == null || blocks.isEmpty()) return false;
-        if (blocks.size() == 1 && isPlainParagraphRow(blocks.get(0))) return false;
+        List<BlockRow> blocks = null;
+        if (clip.getDescription().hasMimeType("text/html")) {
+            String html;
+            try { html = clip.getItemAt(0).getHtmlText(); } catch (Exception e) { html = null; }
+            if (!TextUtils.isEmpty(html)) {
+                try { blocks = resolvePastedMedia(RichHtml.parse(html, authors)); } catch (Exception e) { FileLog.e(e); return false; }
+            }
+        }
+        if (blocks == null || blocks.isEmpty()) {
+            final CharSequence plain = clip.getItemAt(0).coerceToText(getContext());
+            blocks = parseMarkdownTableRows(plain, authors);
+            if (blocks == null || blocks.isEmpty()) {
+                return false;
+            }
+        } else if (blocks.size() == 1 && isPlainParagraphRow(blocks.get(0))) {
+            return false;
+        }
         int idx = rows.indexOf(row);
         if (idx < 0) return false;
         int s = Math.max(0, Math.min(et.getSelectionStart(), et.getSelectionEnd()));

@@ -5328,7 +5328,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                 isFinalGroupMedia = params.get("final") != null;
             }
 
-            if (!((params != null && params.containsKey("fwd_id")) || MessageObject.isForwardedMessage(newMsg)) && canUsePangu) {
+            if (richMessage == null && (caption != null || message != null) && !((params != null && params.containsKey("fwd_id")) || MessageObject.isForwardedMessage(newMsg)) && canUsePangu) {
                 kotlin.Pair<String, ArrayList<TLRPC.MessageEntity>> pair;
                 if (caption != null) {
                     pair = StringUtils.spacingText(caption, entities);
@@ -6630,14 +6630,18 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
             }
         } catch (Exception e) {
             FileLog.e(e);
-            getMessagesStorage().markMessageAsSendError(newMsg, scheduleDate != 0 ? 1 : 0);
+            if (newMsg != null) {
+                getMessagesStorage().markMessageAsSendError(newMsg, scheduleDate != 0 ? 1 : 0);
+            }
             if (newMsgObj != null) {
                 newMsgObj.messageOwner.send_state = MessageObject.MESSAGE_SEND_STATE_SEND_ERROR;
                 newMsgObj.messageOwner.errorAllowedPriceStars = 0;
                 newMsgObj.messageOwner.errorNewPriceStars = 0;
             }
-            getNotificationCenter().postNotificationName(NotificationCenter.messageSendError, newMsg.id);
-            processSentMessage(newMsg.id);
+            if (newMsg != null) {
+                getNotificationCenter().postNotificationName(NotificationCenter.messageSendError, newMsg.id);
+                processSentMessage(newMsg.id);
+            }
         }
     }
 
@@ -9980,51 +9984,9 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         }
     }
 
-    private static void clearRichTextParents(TL_iv.RichText t) {
-        if (t == null) return;
-        t.parentRichText = null;
-        if (t.text != null) clearRichTextParents(t.text);
-        if (t.texts != null) {
-            for (TL_iv.RichText c : t.texts) clearRichTextParents(c);
-        }
-    }
-
     // GSON cant serialize structures with cyclic references
     private static void clearRichTextParentsInBlock(TL_iv.PageBlock b, java.util.IdentityHashMap<Object, Boolean> seen) {
-        if (b == null || seen.put(b, Boolean.TRUE) != null) return;
-        for (java.lang.reflect.Field f : b.getClass().getFields()) {
-            if (java.lang.reflect.Modifier.isStatic(f.getModifiers())) continue;
-            try {
-                Object v = f.get(b);
-                if (v instanceof TL_iv.RichText) {
-                    clearRichTextParents((TL_iv.RichText) v);
-                } else if (v instanceof TL_iv.PageBlock) {
-                    clearRichTextParentsInBlock((TL_iv.PageBlock) v, seen);
-                } else if (v instanceof TL_iv.PageCaption) {
-                    clearRichTextParents(((TL_iv.PageCaption) v).text);
-                    clearRichTextParents(((TL_iv.PageCaption) v).credit);
-                } else if (v instanceof java.util.List) {
-                    for (Object item : (java.util.List<?>) v) {
-                        if (item instanceof TL_iv.PageBlock) clearRichTextParentsInBlock((TL_iv.PageBlock) item, seen);
-                        else if (item instanceof TL_iv.RichText) clearRichTextParents((TL_iv.RichText) item);
-                        else if (item instanceof TL_iv.PageListItem || item instanceof TL_iv.PageListOrderedItem) {
-                            for (java.lang.reflect.Field f2 : item.getClass().getFields()) {
-                                if (java.lang.reflect.Modifier.isStatic(f2.getModifiers())) continue;
-                                try {
-                                    Object v2 = f2.get(item);
-                                    if (v2 instanceof TL_iv.RichText) clearRichTextParents((TL_iv.RichText) v2);
-                                    else if (v2 instanceof java.util.List) {
-                                        for (Object it2 : (java.util.List<?>) v2) {
-                                            if (it2 instanceof TL_iv.PageBlock) clearRichTextParentsInBlock((TL_iv.PageBlock) it2, seen);
-                                        }
-                                    }
-                                } catch (IllegalAccessException ignored2) {}
-                            }
-                        }
-                    }
-                }
-            } catch (IllegalAccessException ignored) {}
-        }
+        org.telegram.ui.iv.RichMessageConvert.clearRichTextParentsInBlock(b, seen);
     }
 
     @UiThread

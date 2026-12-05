@@ -1304,8 +1304,7 @@ public class ChatAttachAlertRichLayout extends ChatAttachAlert.AttachAlertLayout
 
     private void updateSendButtonLocked() {
         if (toolbar != null) {
-            final boolean premiumLocked = !MessagesController.getInstance(currentAccount).richEditorAllowed()
-                && !UserConfig.getInstance(currentAccount).isPremium();
+            final boolean premiumLocked = !MessagesController.getInstance(currentAccount).richEditorAllowed();
             toolbar.getSendButton().setLocked(premiumLocked && listView.isLossy());
             toolbar.setPremiumLocked(premiumLocked);
         }
@@ -1313,16 +1312,14 @@ public class ChatAttachAlertRichLayout extends ChatAttachAlert.AttachAlertLayout
 
     private boolean isSendLocked() {
         return !MessagesController.getInstance(currentAccount).richEditorAllowed()
-            && !UserConfig.getInstance(currentAccount).isPremium()
             && listView.isLossy();
     }
 
     private void showConversionSheet() {
-        RichEditor.openConversionSheet(getContext(), listView::convertToSimple, () -> {
-            if (!UserConfig.getInstance(currentAccount).isPremium()) {
-                new PremiumFeatureBottomSheet(parentAlert.baseFragment, getContext(), currentAccount, PremiumPreviewFragment.PREMIUM_FEATURE_RICH_EDITOR, true).show();
-            }
-        }, resourcesProvider);
+        final Runnable openPremium = UserConfig.getInstance(currentAccount).isPremium() ? null : () -> {
+            new PremiumFeatureBottomSheet(parentAlert.baseFragment, getContext(), currentAccount, PremiumPreviewFragment.PREMIUM_FEATURE_RICH_EDITOR, true).show();
+        };
+        RichEditor.openConversionSheet(getContext(), listView::convertToSimple, openPremium, resourcesProvider);
     }
 
     @Override

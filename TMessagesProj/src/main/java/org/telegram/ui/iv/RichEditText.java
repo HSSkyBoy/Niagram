@@ -9,6 +9,7 @@ import android.text.Editable;
 import android.text.InputFilter;
 import android.text.Layout;
 import android.text.SpannableString;
+import android.text.SpannableStringBuilder;
 import android.text.Spanned;
 import android.text.TextUtils;
 import android.text.TextWatcher;
@@ -45,6 +46,7 @@ public class RichEditText extends EditTextCaption implements Theme.Colorable {
         default void onLockedInsert(RichEditText editText, CharSequence text) {}
         default boolean onSelectAll(RichEditText editText) { return false; }
         default boolean onPaste(RichEditText editText) { return false; }
+        default boolean onMultiLineInsert(RichEditText editText, int start, CharSequence inserted) { return false; }
     }
 
     public interface InlineButtonClickListener {
@@ -64,6 +66,8 @@ public class RichEditText extends EditTextCaption implements Theme.Colorable {
     private boolean centerEmptyHint;
     private boolean applyingEmptyHint;
     private boolean autoBold;
+    private int pendingInsertStart;
+    private int pendingInsertCount;
 
     private LinkPath markPath;
     private Paint markPaint;
@@ -189,6 +193,10 @@ public class RichEditText extends EditTextCaption implements Theme.Colorable {
                 listener.onTextWillChange(RichEditText.this, count, after);
             }
             @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
+                if (!ignoreTextChange) {
+                    pendingInsertStart = start;
+                    pendingInsertCount = count;
+                }
                 if (before > 0 && count == 0) lastDeleteTime = SystemClock.uptimeMillis();
                 markPathDirty = true;
                 refreshEmptyHintGravity();
@@ -200,19 +208,62 @@ public class RichEditText extends EditTextCaption implements Theme.Colorable {
                     RichTextStyle.setStyle(s, 0, s.length(), RichTextStyle.BOLD, true, block);
                 }
                 if (allowNewlines || insertingNewline || softEnterNewline) {
+                    pendingInsertCount = 0;
                     listener.onTextChanged(RichEditText.this, s);
                     return;
+                }
+                final int insStart = pendingInsertStart;
+                final int insCount = pendingInsertCount;
+                pendingInsertCount = 0;
+                if (insCount > 1 && insStart >= 0 && insStart + insCount <= s.length()) {
+                    boolean insHasNewline = false;
+                    for (int i = insStart; i < insStart + insCount; i++) {
+                        final char c = s.charAt(i);
+                        if (c == '\n' || c == '\r') {
+                            insHasNewline = true;
+                            break;
+                        }
+                    }
+                    if (insHasNewline) {
+                        final int insEnd = insStart + insCount;
+                        final CharSequence inserted = new SpannableStringBuilder(s.subSequence(insStart, insEnd));
+                        ignoreTextChange = true;
+                        s.delete(insStart, insEnd);
+                        ignoreTextChange = false;
+                        final int caretPos = Math.min(insStart, s.length());
+                        setSelection(caretPos);
+                        if (listener.onMultiLineInsert(RichEditText.this, insStart, inserted)) {
+                            return;
+                        }
+                        final SpannableStringBuilder stripped = new SpannableStringBuilder(inserted);
+                        for (int i = stripped.length() - 1; i >= 0; i--) {
+                            final char c = stripped.charAt(i);
+                            if (c == '\n' || c == '\r') {
+                                stripped.delete(i, i + 1);
+                            }
+                        }
+                        ignoreTextChange = true;
+                        s.insert(caretPos, stripped);
+                        ignoreTextChange = false;
+                        setSelection(Math.min(caretPos + stripped.length(), s.length()));
+                        listener.onTextChanged(RichEditText.this, s);
+                        return;
+                    }
                 }
                 boolean hadNewline = false;
                 ignoreTextChange = true;
                 for (int i = s.length() - 1; i >= 0; i--) {
-                    if (s.charAt(i) == '\n') {
+                    final char c = s.charAt(i);
+                    if (c == '\n' || c == '\r') {
                         s.delete(i, i + 1);
                         hadNewline = true;
                     }
                 }
                 ignoreTextChange = false;
                 if (hadNewline) {
+                    if (insCount > 1) {
+                        listener.onTextChanged(RichEditText.this, s);
+                    }
                     listener.onEnterPressed(RichEditText.this);
                     return;
                 }

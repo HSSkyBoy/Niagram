@@ -75,6 +75,7 @@ public class RichTextCell extends FrameLayout implements Theme.Colorable, TextSe
         default void onLanguageClick(BlockRow row, View button) {}
         default boolean onSelectAll(BlockRow row) { return false; }
         default boolean onPaste(BlockRow row, RichEditText editText) { return false; }
+        default boolean onMultiLineInsert(BlockRow row, RichEditText editText, int offset, CharSequence inserted) { return false; }
         default int getListPaddingTop(BlockRow row) { return dp(8); }
         default int getListPaddingBottom(BlockRow row) { return dp(11); }
         default int getOrderedListMarkerWidth(BlockRow row, Paint paint) {
@@ -304,6 +305,13 @@ public class RichTextCell extends FrameLayout implements Theme.Colorable, TextSe
             public boolean onPaste(RichEditText et) {
                 if (delegate != null && currentRow != null) return delegate.onPaste(currentRow, et);
                 return false;
+            }
+
+            @Override
+            public boolean onMultiLineInsert(RichEditText et, int start, CharSequence inserted) {
+                if (delegate == null || currentRow == null) return false;
+                applyStyledTextToBlock(currentRow.block, et.getText());
+                return delegate.onMultiLineInsert(currentRow, et, start, inserted);
             }
 
             @Override
