@@ -23,6 +23,23 @@ abstract class GenerateLocalizationUtilsJavaTask : DefaultTask() {
     @get:OutputDirectory
     abstract val javaOutputDir: DirectoryProperty
 
+    private companion object {
+        private val LANGUAGE_ALIASES = mapOf(
+            "in" to "id",
+            "id" to "in",
+            "iw" to "he",
+            "he" to "iw",
+            "jw" to "jv",
+            "jv" to "jw",
+            "ji" to "yi",
+            "yi" to "ji",
+            "no" to "nb",
+            "nb" to "no",
+            "tl" to "fil",
+            "fil" to "tl"
+        )
+    }
+
     @TaskAction
     fun generate() {
         val localizations = sortedSetOf<String>()
@@ -31,10 +48,7 @@ abstract class GenerateLocalizationUtilsJavaTask : DefaultTask() {
         localizations.add("en")
 
         for (file in localizationFiles.files) {
-            val languageTag = getLanguageTag(file)
-            if (isBundledLanguageTag(languageTag)) {
-                localizations.add(languageTag)
-            }
+            localizations.add(getLanguageTag(file))
         }
 
         generateJava(
@@ -76,17 +90,53 @@ abstract class GenerateLocalizationUtilsJavaTask : DefaultTask() {
                 java.appendLine()
                 java.appendLine("        switch (tag) {")
 
+                val emittedTagCases = HashSet<String>()
+                fun emitTagCase(caseTag: String, targetTag: String) {
+                    if (emittedTagCases.add(caseTag)) {
+                        java.append("            case \"")
+                        java.append(escapeJavaString(caseTag))
+                        java.append("\": return \"")
+                        java.append(getLocalizationAssetName(targetTag))
+                        java.appendLine("\";")
+                    }
+                }
+
                 for (tag in languageTags) {
-                    java.append("            case \"")
-                    java.append(escapeJavaString(tag))
-                    java.append("\": return \"")
-                    java.append(getLocalizationAssetName(tag))
-                    java.appendLine("\";")
+                    emitTagCase(tag, tag)
+                }
+
+                // Emit BCP-47 / legacy ISO-639 tag equivalents (e.g. "in-ID" <-> "id-ID").
+                for (tag in languageTags) {
+                    val lang = tag.substringBefore('-')
+                    val alias = LANGUAGE_ALIASES[lang] ?: continue
+                    val aliasedTag = if ('-' in tag) {
+                        "$alias-${tag.substringAfter('-')}"
+                    } else {
+                        alias
+                    }
+                    emitTagCase(aliasedTag, tag)
+                }
+
+                // Preserve Traditional/Simplified Chinese script and region mappings.
+                if (languageTags.contains("zh-TW")) {
+                    for (variant in listOf("zh-HK", "zh-MO", "zh-Hant", "zh-Hant-TW", "zh-Hant-HK", "zh-Hant-MO")) {
+                        emitTagCase(variant, "zh-TW")
+                    }
+                }
+                if (languageTags.contains("zh-CN")) {
+                    for (variant in listOf("zh-SG", "zh-Hans", "zh-Hans-CN", "zh-Hans-SG")) {
+                        emitTagCase(variant, "zh-CN")
+                    }
                 }
 
                 java.appendLine("        }")
                 java.appendLine()
                 java.appendLine("        final String language = locale.getLanguage();")
+                if (languageTags.contains("zh-TW")) {
+                    java.appendLine("        if (\"zh\".equals(language) && \"Hant\".equals(locale.getScript())) {")
+                    java.appendLine("            return \"localization_zh_tw.bin\";")
+                    java.appendLine("        }")
+                }
                 java.appendLine()
                 java.appendLine("        switch (language) {")
 
@@ -98,12 +148,23 @@ abstract class GenerateLocalizationUtilsJavaTask : DefaultTask() {
                     }
                 }
 
+                val emittedLangCases = HashSet<String>()
+                fun emitLangCase(caseLang: String, targetTag: String) {
+                    if (emittedLangCases.add(caseLang)) {
+                        java.append("            case \"")
+                        java.append(escapeJavaString(caseLang))
+                        java.append("\": return \"")
+                        java.append(getLocalizationAssetName(targetTag))
+                        java.appendLine("\";")
+                    }
+                }
+
                 for ((lang, tag) in tagsByLanguage) {
-                    java.append("            case \"")
-                    java.append(escapeJavaString(lang))
-                    java.append("\": return \"")
-                    java.append(getLocalizationAssetName(tag))
-                    java.appendLine("\";")
+                    emitLangCase(lang, tag)
+                }
+                for ((lang, tag) in tagsByLanguage) {
+                    val alias = LANGUAGE_ALIASES[lang] ?: continue
+                    emitLangCase(alias, tag)
                 }
 
                 java.appendLine("            default: return null;")
@@ -161,10 +222,6 @@ abstract class GenerateLocalizationUtilsJavaTask : DefaultTask() {
         }
 
         return qualifier
-    }
-
-    private fun isBundledLanguageTag(languageTag: String): Boolean {
-        return languageTag == "en" || languageTag == "zh" || languageTag.startsWith("zh-")
     }
 
     private fun escapeJavaString(

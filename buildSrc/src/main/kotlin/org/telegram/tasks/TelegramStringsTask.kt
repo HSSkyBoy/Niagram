@@ -20,6 +20,7 @@ import java.io.BufferedOutputStream
 import java.io.File
 import java.io.OutputStream
 import java.nio.charset.StandardCharsets
+import java.util.Locale
 
 @CacheableTask
 abstract class TelegramStringsTask : DefaultTask() {
@@ -313,26 +314,58 @@ abstract class TelegramStringsTask : DefaultTask() {
             )
         }
 
+        fun sortLocalizationFiles(files: List<File>): List<File> {
+            return files.sortedWith(
+                compareBy<File>(
+                    { it.name != "strings.xml" },
+                    { it.absolutePath }
+                )
+            )
+        }
+
         addLocalization(
-            files = defaultLocalizationFiles,
+            files = sortLocalizationFiles(defaultLocalizationFiles),
             languageTag = "en"
         )
 
-        val localizedFilesByTag = linkedMapOf<String, MutableList<File>>()
+        val localizedFilesByTag = sortedMapOf<String, MutableList<File>>()
 
         for (file in localizationInputFiles) {
             val languageTag = getLanguageTag(file)
-            if (!isBundledLanguageTag(languageTag)) {
-                continue
-            }
             localizedFilesByTag
                 .getOrPut(languageTag) { ArrayList() }
                 .add(file)
         }
 
         for ((languageTag, files) in localizedFilesByTag) {
+            val sortedFiles = sortLocalizationFiles(files)
+            val effectiveFiles = ArrayList<File>()
+            val dashIndex = languageTag.indexOf('-')
+            if (dashIndex != -1) {
+                val baseLang = languageTag.substring(0, dashIndex)
+                val baseFiles = localizedFilesByTag[baseLang]
+                if (baseFiles != null) {
+                    effectiveFiles.addAll(sortLocalizationFiles(baseFiles))
+                }
+                effectiveFiles.addAll(sortedFiles)
+            } else {
+                effectiveFiles.addAll(sortedFiles)
+                if (sortedFiles.none { it.name == "strings_nia.xml" }) {
+                    val canonicalRegionalTag = "$languageTag-${languageTag.uppercase(Locale.ROOT)}"
+                    val fallbackRegionalFiles = localizedFilesByTag[canonicalRegionalTag]
+                        ?: localizedFilesByTag.entries.singleOrNull { (tag, tagFiles) ->
+                            tag.startsWith("$languageTag-") && tagFiles.any { it.name == "strings_nia.xml" }
+                        }?.value
+                    if (fallbackRegionalFiles != null) {
+                        effectiveFiles.addAll(
+                            sortLocalizationFiles(fallbackRegionalFiles).filter { it.name == "strings_nia.xml" }
+                        )
+                    }
+                }
+            }
+
             addLocalization(
-                files = files,
+                files = effectiveFiles,
                 languageTag = languageTag
             )
         }
@@ -499,10 +532,6 @@ abstract class TelegramStringsTask : DefaultTask() {
         }
 
         return qualifier
-    }
-
-    private fun isBundledLanguageTag(languageTag: String): Boolean {
-        return languageTag == "en" || languageTag == "zh" || languageTag.startsWith("zh-")
     }
 
     private fun formatHash(
