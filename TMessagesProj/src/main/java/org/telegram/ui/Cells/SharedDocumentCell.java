@@ -446,26 +446,30 @@ public class SharedDocumentCell extends FrameLayout implements Theme.Colorable, 
             extTextView.setVisibility(VISIBLE);
             placeholderImageView.setImageResource(AndroidUtilities.getThumbForNameOrMime(fileName, document.mime_type, false));
             extTextView.setText((idx = fileName.lastIndexOf('.')) == -1 ? "" : fileName.substring(idx + 1).toLowerCase());
-            TLRPC.PhotoSize bigthumb = FileLoader.getClosestPhotoSizeWithSize(document.thumbs, 320);
-            TLRPC.PhotoSize thumb = FileLoader.getClosestPhotoSizeWithSize(document.thumbs, 40);
-            if (thumb == bigthumb) {
-                bigthumb = null;
-            }
-            if (thumb instanceof TLRPC.TL_photoSizeEmpty || thumb == null) {
+            SharedDocumentThumbHelper.ThumbPlan thumbPlan = SharedDocumentThumbHelper.resolveForMessage(messageObject, document, currentAccount);
+            if (!thumbPlan.showThumb) {
+                thumbImageView.getImageReceiver().setNeedsQualityThumb(false);
+                thumbImageView.getImageReceiver().setShouldGenerateQualityThumb(false);
                 thumbImageView.setVisibility(INVISIBLE);
                 thumbImageView.setImageBitmap(null);
                 extTextView.setAlpha(1.0f);
                 placeholderImageView.setAlpha(1.0f);
             } else {
-                thumbImageView.getImageReceiver().setNeedsQualityThumb(bigthumb == null);
-                thumbImageView.getImageReceiver().setShouldGenerateQualityThumb(bigthumb == null);
+                thumbImageView.getImageReceiver().setNeedsQualityThumb(thumbPlan.needsQualityThumb);
+                thumbImageView.getImageReceiver().setShouldGenerateQualityThumb(thumbPlan.shouldGenerateQualityThumb);
+
+                ImageLocation imageLocation = thumbPlan.directImagePath != null
+                        ? ImageLocation.getForPath(thumbPlan.directImagePath)
+                        : ImageLocation.getForObject(thumbPlan.bigThumb, thumbPlan.thumbOwner);
+                boolean keepThumbLocation = imageLocation == null || !thumbPlan.useMessageStrippedThumb;
+                ImageLocation thumbLocation = (keepThumbLocation && thumbPlan.smallThumb != null)
+                        ? ImageLocation.getForObject(thumbPlan.smallThumb, thumbPlan.thumbOwner)
+                        : null;
+                String thumbFilter = thumbLocation != null ? "40_40_b" : null;
+                Drawable strippedDrawable = thumbPlan.useMessageStrippedThumb ? messageObject.strippedThumb : null;
 
                 thumbImageView.setVisibility(VISIBLE);
-                if (messageObject.strippedThumb != null) {
-                    thumbImageView.setImage(ImageLocation.getForDocument(bigthumb, document), "40_40", null, null, messageObject.strippedThumb, null, null, 1, messageObject);
-                } else {
-                    thumbImageView.setImage(ImageLocation.getForDocument(bigthumb, document), "40_40", ImageLocation.getForDocument(thumb, document), "40_40_b", null, 0, 1, messageObject);
-                }
+                thumbImageView.setImage(imageLocation, "40_40", thumbLocation, thumbFilter, strippedDrawable, null, 0, 1, messageObject);
             }
             updateDateView();
 
