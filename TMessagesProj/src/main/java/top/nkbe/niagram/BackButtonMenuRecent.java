@@ -28,6 +28,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import androidx.core.graphics.ColorUtils;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
@@ -263,7 +264,7 @@ public class BackButtonMenuRecent {
 
             LinearLayout root = new LinearLayout(context);
             root.setOrientation(LinearLayout.VERTICAL);
-            root.setPadding(0, dp(8), 0, dp(8));
+            root.setPadding(0, dp(8), 0, 0);
             root.setFocusableInTouchMode(true);
             root.requestFocus();
 
@@ -329,10 +330,10 @@ public class BackButtonMenuRecent {
             searchContainer.setBackground(Theme.createRoundRectDrawable(dp(20), getThemedColor(Theme.key_dialogSearchBackground)));
 
             ImageView searchIcon = new ImageView(context);
-            searchIcon.setScaleType(ImageView.ScaleType.CENTER);
+            searchIcon.setScaleType(ImageView.ScaleType.FIT_CENTER);
             searchIcon.setImageResource(R.drawable.msg_search);
             searchIcon.setColorFilter(new PorterDuffColorFilter(getThemedColor(Theme.key_dialogSearchIcon), PorterDuff.Mode.MULTIPLY));
-            searchContainer.addView(searchIcon, LayoutHelper.createFrame(36, 40, Gravity.LEFT | Gravity.CENTER_VERTICAL, 4, 0, 0, 0));
+            searchContainer.addView(searchIcon, LayoutHelper.createFrame(18, 18, Gravity.LEFT | Gravity.CENTER_VERTICAL, 12, 0, 0, 0));
 
             searchEditText = new EditTextBoldCursor(context);
             searchEditText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14.5f);
@@ -347,7 +348,7 @@ public class BackButtonMenuRecent {
             searchEditText.setHint(getString(R.string.Search));
             searchEditText.setGravity(Gravity.CENTER_VERTICAL);
             searchEditText.setPadding(0, 0, 0, 0);
-            searchContainer.addView(searchEditText, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 40, Gravity.CENTER_VERTICAL, 40, 0, 40, 0));
+            searchContainer.addView(searchEditText, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 40, Gravity.CENTER_VERTICAL, 38, 0, 40, 0));
 
             ImageView clearSearchBtn = new ImageView(context);
             clearSearchBtn.setScaleType(ImageView.ScaleType.CENTER);
@@ -427,10 +428,37 @@ public class BackButtonMenuRecent {
             listView = new RecyclerListView(context, resourcesProvider);
             listView.setLayoutManager(new LinearLayoutManager(context));
             listView.setClipToPadding(false);
-            listView.setPadding(0, dp(6), 0, dp(6));
+            listView.setPadding(0, dp(6), 0, dp(12));
             listView.setVerticalScrollBarEnabled(true);
             adapter = new Adapter();
             listView.setAdapter(adapter);
+            listView.setOnItemClickListener((view, position) -> {
+                if (position < 0 || position >= filteredPeers.size()) {
+                    return;
+                }
+                long dialogId = DialogObject.getDialogId(filteredPeers.get(position));
+                dismiss();
+                open(fragment, dialogId);
+            });
+            listView.setOnItemLongClickListener((view, position) -> {
+                if (position < 0 || position >= filteredPeers.size()) {
+                    return false;
+                }
+                long dialogId = DialogObject.getDialogId(filteredPeers.get(position));
+                ItemOptions.makeOptions(container, resourcesProvider, view)
+                        .setScrimViewBackground(Theme.createRoundRectDrawable(dp(12), getThemedColor(Theme.key_dialogBackground)))
+                        .add(R.drawable.msg_message, getString(R.string.RecentChatsOpenChat), () -> {
+                            dismiss();
+                            open(fragment, dialogId);
+                        })
+                        .add(R.drawable.msg_openprofile, getString(R.string.OpenProfile), () -> {
+                            dismiss();
+                            openProfile(fragment, dialogId);
+                        })
+                        .add(R.drawable.msg_delete, getString(R.string.RecentChatsRemove), true, () -> removePeer(dialogId))
+                        .show();
+                return true;
+            });
             contentFrame.addView(listView, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, listHeightPx));
 
             emptyContainer = new LinearLayout(context);
@@ -448,7 +476,7 @@ public class BackButtonMenuRecent {
             TextView emptyText = new TextView(context);
             emptyText.setText(getString(R.string.FilterNoChats));
             emptyText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14.5f);
-            emptyText.setTextColor(getThemedColor(Theme.key_dialogTextGray2));
+            emptyText.setTextColor(getReadableSecondaryTextColor(getThemedColor(Theme.key_dialogBackground), 0.65f));
             emptyText.setGravity(Gravity.CENTER);
             emptyContainer.addView(emptyText, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 0, 10, 0, 0));
 
@@ -504,11 +532,23 @@ public class BackButtonMenuRecent {
             updateChipStyles();
         }
 
+        private int getReadableSecondaryTextColor(int backgroundColor, float fallbackAlpha) {
+            int opaqueBg = ColorUtils.setAlphaComponent(backgroundColor, 255);
+            int candidate = getThemedColor(Theme.key_dialogTextGray2);
+            int composited = ColorUtils.compositeColors(candidate, opaqueBg);
+            if (ColorUtils.calculateContrast(composited, opaqueBg) >= 3.0) {
+                return candidate;
+            }
+            return Theme.multAlpha(getThemedColor(Theme.key_dialogTextBlack), fallbackAlpha);
+        }
+
         private void updateChipStyles() {
             int accent = getThemedColor(Theme.key_featuredStickers_addButton);
             int selectedText = getThemedColor(Theme.key_featuredStickers_buttonText);
             int inactiveBg = Theme.multAlpha(getThemedColor(Theme.key_dialogTextBlack), 0.06f);
-            int inactiveText = getThemedColor(Theme.key_dialogTextGray2);
+            int dialogBg = ColorUtils.setAlphaComponent(getThemedColor(Theme.key_dialogBackground), 255);
+            int inactiveChipCompositeBg = ColorUtils.compositeColors(inactiveBg, dialogBg);
+            int inactiveText = getReadableSecondaryTextColor(inactiveChipCompositeBg, 0.72f);
             for (CategoryChip entry : categoryChips) {
                 boolean selected = entry.category == selectedCategory;
                 entry.view.setBackground(Theme.createRoundRectDrawable(dp(18), selected ? accent : inactiveBg));
@@ -562,38 +602,24 @@ public class BackButtonMenuRecent {
             applyFilter();
         }
 
-        private class Adapter extends RecyclerView.Adapter<Adapter.Holder> {
+        private class Adapter extends RecyclerListView.SelectionAdapter {
+            @Override
+            public boolean isEnabled(RecyclerView.ViewHolder holder) {
+                return true;
+            }
+
             @NonNull
             @Override
-            public Holder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+            public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
                 return new Holder(new RecentPeerCell(parent.getContext()));
             }
 
             @Override
-            public void onBindViewHolder(@NonNull Holder holder, int position) {
+            public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
                 TLObject peer = filteredPeers.get(position);
                 long dialogId = DialogObject.getDialogId(peer);
                 RecentPeerCell cell = (RecentPeerCell) holder.itemView;
                 cell.bind(peer, dialogId);
-                cell.setOnClickListener(v -> {
-                    dismiss();
-                    open(fragment, dialogId);
-                });
-                cell.setOnLongClickListener(v -> {
-                    ItemOptions.makeOptions(container, resourcesProvider, cell)
-                            .setScrimViewBackground(Theme.createRoundRectDrawable(dp(12), getThemedColor(Theme.key_dialogBackground)))
-                            .add(R.drawable.msg_message, getString(R.string.RecentChatsOpenChat), () -> {
-                                dismiss();
-                                open(fragment, dialogId);
-                            })
-                            .add(R.drawable.msg_openprofile, getString(R.string.OpenProfile), () -> {
-                                dismiss();
-                                openProfile(fragment, dialogId);
-                            })
-                            .add(R.drawable.msg_delete, getString(R.string.RecentChatsRemove), true, () -> removePeer(dialogId))
-                            .show();
-                    return true;
-                });
                 cell.profileButton.setOnClickListener(v -> {
                     dismiss();
                     openProfile(fragment, dialogId);
@@ -617,6 +643,7 @@ public class BackButtonMenuRecent {
             private final BackupImageView avatarView;
             private final View onlineDot;
             private final TextView titleView;
+            private final LinearLayout bottomRow;
             private final TextView unreadBadgeView;
             private final TextView categoryPillView;
             private final TextView metaView;
@@ -628,7 +655,6 @@ public class BackButtonMenuRecent {
                 setOrientation(HORIZONTAL);
                 setGravity(Gravity.CENTER_VERTICAL);
                 setPadding(dp(14), dp(8), dp(10), dp(8));
-                setBackground(Theme.getSelectorDrawable(getThemedColor(Theme.key_listSelector), false));
                 setLayoutParams(new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(64)));
 
                 FrameLayout avatarFrame = new FrameLayout(context);
@@ -649,10 +675,6 @@ public class BackButtonMenuRecent {
                 LinearLayout textCol = new LinearLayout(context);
                 textCol.setOrientation(VERTICAL);
 
-                LinearLayout topRow = new LinearLayout(context);
-                topRow.setOrientation(HORIZONTAL);
-                topRow.setGravity(Gravity.CENTER_VERTICAL);
-
                 titleView = new TextView(context);
                 titleView.setLines(1);
                 titleView.setSingleLine(true);
@@ -660,21 +682,9 @@ public class BackButtonMenuRecent {
                 titleView.setTypeface(AndroidUtilities.bold());
                 titleView.setTextColor(getThemedColor(Theme.key_dialogTextBlack));
                 titleView.setEllipsize(TextUtils.TruncateAt.END);
-                topRow.addView(titleView, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f));
+                textCol.addView(titleView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
-                unreadBadgeView = new TextView(context);
-                unreadBadgeView.setLines(1);
-                unreadBadgeView.setSingleLine(true);
-                unreadBadgeView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11.5f);
-                unreadBadgeView.setTypeface(AndroidUtilities.bold());
-                unreadBadgeView.setTextColor(getThemedColor(Theme.key_chats_unreadCounterText));
-                unreadBadgeView.setGravity(Gravity.CENTER);
-                unreadBadgeView.setVisibility(View.GONE);
-                topRow.addView(unreadBadgeView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, 20, Gravity.CENTER_VERTICAL, 6, 0, 0, 0));
-
-                textCol.addView(topRow, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
-
-                LinearLayout bottomRow = new LinearLayout(context);
+                bottomRow = new LinearLayout(context);
                 bottomRow.setOrientation(HORIZONTAL);
                 bottomRow.setGravity(Gravity.CENTER_VERTICAL);
 
@@ -691,13 +701,24 @@ public class BackButtonMenuRecent {
                 metaView.setLines(1);
                 metaView.setSingleLine(true);
                 metaView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12.5f);
-                metaView.setTextColor(getThemedColor(Theme.key_dialogTextGray2));
+                metaView.setTextColor(getReadableSecondaryTextColor(getThemedColor(Theme.key_dialogBackground), 0.65f));
                 metaView.setEllipsize(TextUtils.TruncateAt.END);
                 bottomRow.addView(metaView, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f));
 
                 textCol.addView(bottomRow, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 3, 0, 0));
 
                 addView(textCol, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f, 12, 0, 6, 0));
+
+                unreadBadgeView = new TextView(context);
+                unreadBadgeView.setLines(1);
+                unreadBadgeView.setSingleLine(true);
+                unreadBadgeView.setIncludeFontPadding(false);
+                unreadBadgeView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11.5f);
+                unreadBadgeView.setTypeface(AndroidUtilities.bold());
+                unreadBadgeView.setTextColor(getThemedColor(Theme.key_chats_unreadCounterText));
+                unreadBadgeView.setGravity(Gravity.CENTER);
+                unreadBadgeView.setVisibility(View.GONE);
+                addView(unreadBadgeView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, 20, Gravity.CENTER_VERTICAL, 4, 0, 4, 0));
 
                 int iconColor = getThemedColor(Theme.key_dialogTextGray3);
                 int selectorColor = getThemedColor(Theme.key_listSelector);
@@ -796,6 +817,7 @@ public class BackButtonMenuRecent {
                         LayoutParams lp = (LayoutParams) unreadBadgeView.getLayoutParams();
                         lp.width = LayoutParams.WRAP_CONTENT;
                         lp.height = dp(20);
+                        lp.gravity = Gravity.CENTER_VERTICAL;
                         unreadBadgeView.setLayoutParams(lp);
                     } else {
                         unreadBadgeView.setText("");
@@ -805,6 +827,7 @@ public class BackButtonMenuRecent {
                         LayoutParams lp = (LayoutParams) unreadBadgeView.getLayoutParams();
                         lp.width = dp(10);
                         lp.height = dp(10);
+                        lp.gravity = Gravity.CENTER_VERTICAL;
                         unreadBadgeView.setLayoutParams(lp);
                     }
                     unreadBadgeView.setVisibility(View.VISIBLE);
@@ -844,6 +867,7 @@ public class BackButtonMenuRecent {
                     metaView.setText("");
                     metaView.setVisibility(View.GONE);
                 }
+                bottomRow.setVisibility(categoryPillView.getVisibility() == View.VISIBLE || metaView.getVisibility() == View.VISIBLE ? View.VISIBLE : View.GONE);
             }
         }
     }
