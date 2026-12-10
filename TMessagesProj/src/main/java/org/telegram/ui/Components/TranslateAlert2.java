@@ -12,6 +12,7 @@ import android.graphics.Path;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
 import android.graphics.Rect;
+import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.net.Uri;
 import android.os.Build;
@@ -75,6 +76,8 @@ import org.telegram.ui.ActionBar.BottomSheet;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.Cells.TextSelectionHelper;
+
+import top.nkbe.niagram.helpers.TypefaceHelper;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -167,6 +170,11 @@ public class TranslateAlert2 extends BottomSheet implements NotificationCenter.N
         ThemeBind.linkTextColor(loadingTextView, ThemeBind.multAlpha(Theme.key_dialogTextBlack, .2f), resourcesProvider);
         loadingTextView.setText(Emoji.replaceEmoji(text == null ? "" : text.toString(), loadingTextView.getPaint().getFontMetricsInt(), true));
 
+        Typeface regularTf = TypefaceHelper.getRegularTypeface();
+        if (regularTf != null) {
+            loadingTextView.setTypeface(regularTf);
+        }
+
         textViewContainer = new FrameLayout(context) {
             @Override
             protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
@@ -180,6 +188,9 @@ public class TranslateAlert2 extends BottomSheet implements NotificationCenter.N
         ThemeBind.textColor(textView, Theme.key_dialogTextBlack, resourcesProvider);
         ThemeBind.linkTextColor(textView, Theme.key_chat_messageLinkIn, resourcesProvider);
         textView.setTextIsSelectable(true);
+        if (regularTf != null) {
+            textView.setTypeface(regularTf);
+        }
         ThemeBind.highlightColor(textView, Theme.key_chat_inTextSelectionHighlight, resourcesProvider);
         int handleColor = lastHandleColor = getThemedColor(Theme.key_chat_TextSelectionCursor);
         try {
