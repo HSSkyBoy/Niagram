@@ -10176,7 +10176,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             return;
         }
         final boolean fromMonoforum = previousTransitionFragment instanceof ChatActivity && ChatObject.isMonoForum(((ChatActivity) previousTransitionFragment).getCurrentChat());
-        if (fromMonoforum) {
+        if (fromMonoforum || NyaConfig.INSTANCE.getHideAvatarTtlBadge().Bool()) {
             timeItem.setTag(null);
             timeItem.setVisibility(View.GONE);
         } else if (currentEncryptedChat != null) {

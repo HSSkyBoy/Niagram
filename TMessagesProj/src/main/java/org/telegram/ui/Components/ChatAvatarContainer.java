@@ -1045,7 +1045,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
 
 
     public void showTimeItem(boolean animated) {
-        if (avatarImageView.getVisibility() != VISIBLE) {
+        if (avatarImageView.getVisibility() != VISIBLE || NyaConfig.INSTANCE.getHideAvatarTtlBadge().Bool()) {
             return;
         }
         animatorTimeVisible.setValue(true, animated);
@@ -1059,7 +1059,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         if (timerDrawable == null) {
             return;
         }
-        boolean show = !stars;
+        boolean show = !stars && !NyaConfig.INSTANCE.getHideAvatarTtlBadge().Bool();
         if (value == 0 && !secretChatTimer) {
             show = false;
             return;
