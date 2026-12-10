@@ -1369,6 +1369,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
 
         drawNameLock = false;
         drawVerified = false;
+        final boolean hideVerified = forbidVerified || NyaConfig.INSTANCE.getHideChatHeaderVerifiedBadge().Bool();
         verifiedType = 0;
         drawBotVerified = false;
         drawPremium = false;
@@ -1443,7 +1444,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                     }
                 }
             } else {
-                drawVerified = !forbidVerified && customDialog.verified;
+                drawVerified = !hideVerified && customDialog.verified;
                 if (useForceThreeLines || SharedConfig.useThreeLinesLayout) {
                     if (!LocaleController.isRTL) {
                         nameLeft = dp(messagePaddingStart + 6);
@@ -1571,11 +1572,11 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                             emojiStatus.set(DialogObject.getEmojiStatusDocumentId(chat.emoji_status), false);
                             emojiStatus.setParticles(DialogObject.isEmojiStatusCollectible(chat.emoji_status), false);
                         } else {
-                            drawVerified = !forbidVerified && chat.verifiedExtended();
+                            drawVerified = !hideVerified && chat.verifiedExtended();
                             if (drawVerified) {
                                 verifiedType = chat.getVerifiedType();
                             }
-                            drawBotVerified = !forbidVerified && chat.bot_verification_icon != 0;
+                            drawBotVerified = !hideVerified && chat.bot_verification_icon != 0;
                         }
                     } else if (user != null) {
                         dialogBotVerificationIcon = DialogObject.getBotVerificationIcon(user);
@@ -1589,11 +1590,11 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                             drawScam = DRAW_SCAM_SPAM;
                             Theme.dialogs_spamDrawable.checkText();
                         } else {
-                            drawVerified = !forbidVerified && user.verifiedExtended();
+                            drawVerified = !hideVerified && user.verifiedExtended();
                             if (drawVerified) {
                                 verifiedType = user.getVerifiedType();
                             }
-                            drawBotVerified = !forbidVerified && !UserObject.isUserSelf(user) && user.bot_verification_icon != 0;
+                            drawBotVerified = !hideVerified && !UserObject.isUserSelf(user) && user.bot_verification_icon != 0;
                         }
                         drawPremium = drawScam != DRAW_SCAM_SPAM && MessagesController.getInstance(currentAccount).isPremiumUser(user) && UserConfig.getInstance(currentAccount).clientUserId != user.id && user.id != 0;
                         if (drawPremium) {

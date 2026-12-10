@@ -1122,7 +1122,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
     }
 
     public AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable getBotVerificationDrawable(long icon, boolean animated) {
-        if (icon == 0) {
+        if (icon == 0 || NyaConfig.INSTANCE.getHideChatHeaderVerifiedBadge().Bool()) {
             return null;
         }
         botVerificationDrawable.set(icon, animated);
