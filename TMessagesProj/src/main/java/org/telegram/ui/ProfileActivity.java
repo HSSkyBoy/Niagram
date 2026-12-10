@@ -2759,7 +2759,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 } else if (id == report) {
                     ReportBottomSheet.openChat(ProfileActivity.this, getDialogId());
                 } else if (id == edit_channel) {
-                    if (userId != 0 && chatId == 0 && !isBot && getContactsController().contactsDict.get(userId) == null) {
+                    TLRPC.User editUser = userId != 0 ? getMessagesController().getUser(userId) : null;
+                    boolean canEditBot = isBot && editUser != null && editUser.bot_can_edit;
+                    if (userId != 0 && chatId == 0 && !canEditBot && (isBot || getContactsController().contactsDict.get(userId) == null)) {
                         setUserAlias();
                         return;
                     }
@@ -13096,7 +13098,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 /*if (user.bot && user.bot_can_edit) {
                     editItemVisible = true;
                 }*/
-                editItemVisible = getContactsController().contactsDict.get(userId) == null;
+                editItemVisible = isBot || getContactsController().contactsDict.get(userId) == null;
 
                 if (userInfo != null && userInfo.phone_calls_available) {
                     callItemVisible = true;

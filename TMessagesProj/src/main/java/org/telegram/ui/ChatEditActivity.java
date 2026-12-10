@@ -1220,7 +1220,7 @@ public class ChatEditActivity extends BaseFragment implements ImageUpdater.Image
         }
 
         SimpleActionBarMenu menu = simpleActionBar.createMenu();
-        if (canEditBotInfo() || currentUser != null || ChatObject.canChangeChatInfo(currentChat) || /*signCell != null ||*/ historyCell != null) {
+        if (canEditBotInfo() || (currentUser == null && (ChatObject.canChangeChatInfo(currentChat) || /*signCell != null ||*/ historyCell != null))) {
             doneButton = simpleActionBar.createDoneButton(done_button, getString(R.string.Save));
         } else {
             doneButton = simpleActionBar.createDoneButton(fake_done_button, getString(R.string.Save));
