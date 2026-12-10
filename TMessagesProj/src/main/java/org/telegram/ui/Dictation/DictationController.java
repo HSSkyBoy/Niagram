@@ -38,6 +38,8 @@ import org.telegram.messenger.R;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.Components.BulletinFactory;
 
+import top.nkbe.niagram.config.NyaConfig;
+
 import java.util.ArrayList;
 
 public class DictationController implements DictationRecognizer.Listener, DictationControlsView.Delegate, DictationOverlay.Delegate {
@@ -1229,8 +1231,10 @@ public class DictationController implements DictationRecognizer.Listener, Dictat
         // "All Styles": an ordinary item row (same icon column, text x, height, font, colour as the styles below), with a
         // "⋯ in a circle" icon. It opens the app's standard AI editor (all styles) on the current text; the text chosen
         // there comes back through the same rebuild path (wave, master window, glow fade, undo).
-        menu.addRow(new AllStylesRow(context, textColor, Theme.getColor(Theme.key_actionBarDefaultSubmenuItemIcon, rp)), 44,
-            () -> host.openAiEditor(regionText(), this::applyExternal));
+        if (!NyaConfig.INSTANCE.getDisableAiEditor().Bool()) {
+            menu.addRow(new AllStylesRow(context, textColor, Theme.getColor(Theme.key_actionBarDefaultSubmenuItemIcon, rp)), 44,
+                () -> host.openAiEditor(regionText(), this::applyExternal));
+        }
         addTranslateRow(menu, textColor);
         final ArrayList<DictationAi.Style> list = ai.styles();
         list.add(DictationAi.ENHANCE);
