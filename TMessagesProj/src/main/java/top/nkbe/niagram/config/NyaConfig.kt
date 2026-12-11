@@ -835,6 +835,7 @@ object NyaConfig {
 
     @JvmField val customAudioBitrate = addConfig("customAudioBitrate", ConfigItem.configTypeInt, 32)
     @JvmField val enhancedFileLoader = addConfig("enhancedFileLoader", ConfigItem.configTypeInt, ENHANCED_LOADER_OFF)
+    @JvmField val maxConcurrentDownloads = addConfig("maxConcurrentDownloads", ConfigItem.configTypeInt, 3)
     @JvmField val uploadBoost = addConfig("uploadBoost", ConfigItem.configTypeBool, false)
     @JvmField val useOSMDroidMap = addConfig("useOSMDroidMap", ConfigItem.configTypeBool, true)
     @JvmField val mapDriftingFixForGoogleMaps = addConfig("mapDriftingFixForGoogleMaps", ConfigItem.configTypeBool, true)

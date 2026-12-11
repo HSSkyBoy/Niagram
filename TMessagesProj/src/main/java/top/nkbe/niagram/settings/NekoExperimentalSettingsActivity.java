@@ -110,6 +110,19 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
             NyaConfig.ENHANCED_LOADER_BALANCED,
             NyaConfig.ENHANCED_LOADER_EXTREME
     }, null));
+    private final AbstractConfigCell maxConcurrentDownloadsRow = cellGroup.appendCell(new ConfigCellSelectBox(null, NyaConfig.maxConcurrentDownloads, new String[]{
+            "1",
+            "2",
+            "3",
+            "5",
+            getString(R.string.MaxConcurrentDownloadsUnlimited)
+    }, new int[]{
+            1,
+            2,
+            3,
+            5,
+            0
+    }, null));
     private final AbstractConfigCell dividerConnection = cellGroup.appendCell(new ConfigCellDivider());
 
     // Media

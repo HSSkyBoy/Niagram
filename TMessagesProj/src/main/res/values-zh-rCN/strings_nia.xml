@@ -788,6 +788,8 @@
     <string name="enhancedFileLoaderExtreme">极限加速（8×512KB）</string>
     <string name="enhancedFileLoaderBalancedNotice">平衡加速（6×256KB）可大幅提升下载速度，同时避免非 Premium 账号触发 Telegram 服务器限速，推荐大多数用户使用。</string>
     <string name="enhancedFileLoaderExtremeNotice">极限加速（8×512KB）以最多的并发请求下载。\n\n⚠️ 注意：非 Premium 账号下载大文件时，可能因 Telegram 服务器的带宽限制，在约 65–75MB 处暂停 7–10 秒；如遇此情况，请改用“平衡加速”。</string>
+    <string name="maxConcurrentDownloads">最大同时下载数</string>
+    <string name="MaxConcurrentDownloadsUnlimited">无上限</string>
     <string name="mapDriftingFixForGoogleMaps">修复 Google 地图在中国的定位偏移</string>
     <string name="useOSMDroidMap">使用 OSMDroid 地图</string>
     <string name="UnknownNekoSettingsOption">找不到这个 Neo 设置选项。</string>

@@ -4,6 +4,8 @@ package org.telegram.messenger;
 
 import java.util.ArrayList;
 
+import top.nkbe.niagram.config.NyaConfig;
+
 public class FileLoaderPriorityQueue {
 
     public static final int TYPE_SMALL = 0;
@@ -88,10 +90,18 @@ public class FileLoaderPriorityQueue {
     }
 
     private void checkLoadingOperationInternal() {
-        int activeCount = 0;
-        int lastPriority = 0;
-        boolean pauseAllNextOperations = false;
-        int max = type == TYPE_LARGE ? MessagesController.getInstance(currentAccount).config.largeQueueMaxActiveOperations.get() : MessagesController.getInstance(currentAccount).config.smallQueueMaxActiveOperations.get();
+        int defaultMax = type == TYPE_LARGE
+                ? MessagesController.getInstance(currentAccount).config.largeQueueMaxActiveOperations.get()
+                : MessagesController.getInstance(currentAccount).config.smallQueueMaxActiveOperations.get();
+        int configuredMax = NyaConfig.maxConcurrentDownloads.Int();
+        int max;
+        if (configuredMax <= 0) {
+            max = Integer.MAX_VALUE;
+        } else if (type == TYPE_LARGE) {
+            max = configuredMax;
+        } else {
+            max = Math.max(configuredMax, defaultMax);
+        }
         tmpListOperations.clear();
         // Until the visible story can be shown, other large downloads wait, as they would share its bandwidth.
         FileLoadOperation visibleStory = null;
@@ -103,46 +113,45 @@ public class FileLoaderPriorityQueue {
                 workerQueue.postRunnable(checkVisibleStoryRunnable, 250);
             }
         }
-        for (int i = 0; i < allOperations.size(); i++) {
-            FileLoadOperation prevOperation = i > 0 ? allOperations.get(i - 1) : null;
-            FileLoadOperation operation = allOperations.get(i);
-            // On a fast connection the visible story's own thumbnail and video load together.
-            if (visibleStory != null && operation != visibleStory && !(operation.parentObject == visibleStory.parentObject && DownloadSpeedEstimator.isFast())) {
-                if (operation.wasStarted()) {
-                    operation.pause();
-                }
-                continue;
-            }
-            if (i > 0 && !pauseAllNextOperations) {
-                if (type == TYPE_LARGE) {
-                    if (prevOperation != null && prevOperation.isStory && prevOperation.getPriority() >= PRIORITY_VALUE_MAX && operation.getPriority() <= PRIORITY_VALUE_LOW) {
-                        pauseAllNextOperations = true;
+        if (visibleStory != null) {
+            for (int i = 0; i < allOperations.size(); i++) {
+                FileLoadOperation operation = allOperations.get(i);
+                if (operation == visibleStory || (operation.parentObject == visibleStory.parentObject && DownloadSpeedEstimator.isFast())) {
+                    if (!operation.preFinished) {
+                        tmpListOperations.add(operation);
                     }
-                }
-                if (lastPriority > PRIORITY_VALUE_LOW && operation.getPriority() == PRIORITY_VALUE_LOW) {
-                    pauseAllNextOperations = true;
-                }
-            }
-            if (operation.preFinished) {
-                //operation will not use connections
-                //just skip
-                max++;
-//                if (BuildVars.DEBUG_PRIVATE_VERSION)
-//                    FileLog.d("{"+name+"}.checkLoadingOperationInternal: #" + i + " "+operation.getFileName()+" priority="+operation.getPriority()+" isStory="+operation.isStory+" preFinished="+ operation.preFinished+" pauseAllNextOperations=" + pauseAllNextOperations + " max=" + max + " => skip");
-                continue;
-            } else if (!pauseAllNextOperations && i < max) {
-//                if (BuildVars.DEBUG_PRIVATE_VERSION)
-//                    FileLog.d("{"+name+"}.checkLoadingOperationInternal: #" + i + " " +operation.getFileName()+" priority="+operation.getPriority()+" isStory="+operation.isStory+" preFinished="+ operation.preFinished+" pauseAllNextOperations=" + pauseAllNextOperations + " max=" + max + " => start");
-                tmpListOperations.add(operation);
-                activeCount++;
-            } else {
-//                if (BuildVars.DEBUG_PRIVATE_VERSION)
-//                    FileLog.d("{"+name+"}.checkLoadingOperationInternal: #" + i + " " +operation.getFileName()+" priority="+operation.getPriority()+" isStory="+operation.isStory+" preFinished="+ operation.preFinished+" pauseAllNextOperations=" + pauseAllNextOperations + " max=" + max + " => pause");
-                if (operation.wasStarted()) {
+                } else if (operation.wasStarted()) {
                     operation.pause();
                 }
             }
-            lastPriority = operation.getPriority();
+            for (int i = 0; i < tmpListOperations.size(); i++) {
+                tmpListOperations.get(i).start();
+            }
+            return;
+        }
+
+        for (int i = 0; i < allOperations.size() && tmpListOperations.size() < max; i++) {
+            FileLoadOperation operation = allOperations.get(i);
+            if (!operation.preFinished && operation.getPriority() == Integer.MAX_VALUE) {
+                tmpListOperations.add(operation);
+            }
+        }
+        for (int i = 0; i < allOperations.size() && tmpListOperations.size() < max; i++) {
+            FileLoadOperation operation = allOperations.get(i);
+            if (!operation.preFinished && operation.wasStarted() && !tmpListOperations.contains(operation)) {
+                tmpListOperations.add(operation);
+            }
+        }
+        for (int i = 0; i < allOperations.size(); i++) {
+            FileLoadOperation operation = allOperations.get(i);
+            if (operation.preFinished || tmpListOperations.contains(operation)) {
+                continue;
+            }
+            if (tmpListOperations.size() < max) {
+                tmpListOperations.add(operation);
+            } else if (operation.wasStarted()) {
+                operation.pause();
+            }
         }
         for (int i = 0; i < tmpListOperations.size(); i++) {
             tmpListOperations.get(i).start();
