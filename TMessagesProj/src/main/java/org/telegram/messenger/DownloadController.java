@@ -634,6 +634,39 @@ public class DownloadController extends BaseController implements NotificationCe
         return canDownloadMediaInternal(messageObject) == 1;
     }
 
+    private static long getPhotoMediaSize(TLRPC.MessageMedia media) {
+        if (media == null) {
+            return 0;
+        }
+        TLRPC.Photo photo = null;
+        if (media instanceof TLRPC.TL_messageMediaPhoto) {
+            photo = media.photo;
+        } else if (media instanceof TLRPC.TL_messageMediaWebPage && media.webpage != null) {
+            photo = media.webpage.photo;
+        } else if (media instanceof TLRPC.TL_messageMediaGame && media.game != null) {
+            photo = media.game.photo;
+        }
+        if (photo == null || photo.sizes == null || photo.sizes.isEmpty()) {
+            return 0;
+        }
+        TLRPC.PhotoSize sizeFull = FileLoader.getClosestPhotoSizeWithSize(photo.sizes, AndroidUtilities.getPhotoSize(true), false, null, true);
+        if (sizeFull != null && sizeFull.size > 0) {
+            return sizeFull.size;
+        }
+        int max = 0;
+        for (int i = 0; i < photo.sizes.size(); i++) {
+            TLRPC.PhotoSize ps = photo.sizes.get(i);
+            if (ps != null && ps.size > max) {
+                max = ps.size;
+            }
+        }
+        return max;
+    }
+
+    private static boolean isWithinPhotoSizeLimit(long size, long maxSize) {
+        return maxSize <= 0 || size <= 0 || size <= maxSize;
+    }
+
     public boolean canDownloadMedia(int type, long size) {
         Preset preset;
         int networkType = ApplicationLoader.getAutodownloadNetworkType();
@@ -656,7 +689,7 @@ public class DownloadController extends BaseController implements NotificationCe
         }
         int mask = preset.mask[1];
         long maxSize = preset.sizes[typeToIndex(type)];
-        return (type == AUTODOWNLOAD_TYPE_PHOTO || size != 0 && size <= maxSize) && (type == AUTODOWNLOAD_TYPE_AUDIO || (mask & type) != 0);
+        return (type == AUTODOWNLOAD_TYPE_PHOTO ? isWithinPhotoSizeLimit(size, maxSize) : (size != 0 && size <= maxSize)) && (type == AUTODOWNLOAD_TYPE_AUDIO || (mask & type) != 0);
     }
 
     public int canDownloadMediaType(MessageObject messageObject) {
@@ -708,11 +741,12 @@ public class DownloadController extends BaseController implements NotificationCe
         TLRPC.Message msg = message.messageOwner;
         int type;
         boolean isVideo;
+        boolean isPhoto = false;
         if ((isVideo = MessageObject.isVideoMessage(msg)) || MessageObject.isGifMessage(msg) || MessageObject.isRoundVideoMessage(msg) || MessageObject.isGameMessage(msg)) {
             type = AUTODOWNLOAD_TYPE_VIDEO;
         } else if (MessageObject.isVoiceMessage(msg)) {
             type = AUTODOWNLOAD_TYPE_AUDIO;
-        } else if (MessageObject.isPhoto(msg) || MessageObject.isStickerMessage(msg) || MessageObject.isAnimatedStickerMessage(msg)) {
+        } else if ((isPhoto = MessageObject.isPhoto(msg)) || MessageObject.isStickerMessage(msg) || MessageObject.isAnimatedStickerMessage(msg)) {
             type = AUTODOWNLOAD_TYPE_PHOTO;
         } else if (MessageObject.getDocument(msg) != null) {
             type = AUTODOWNLOAD_TYPE_DOCUMENT;
@@ -776,7 +810,9 @@ public class DownloadController extends BaseController implements NotificationCe
             maxSize = preset.sizes[typeToIndex(type)];
         }
         long size;
-        if (message.highestQuality != null) {
+        if (isPhoto) {
+            size = getPhotoMediaSize(MessageObject.getMedia(msg));
+        } else if (message.highestQuality != null) {
             size = message.highestQuality.document.size;
         } else if (message.thumbQuality != null) {
             size = message.thumbQuality.document.size;
@@ -786,7 +822,8 @@ public class DownloadController extends BaseController implements NotificationCe
         if (isVideo && preset.preloadVideo && size > maxSize && maxSize > 2 * 1024 * 1024) {
             return (mask & type) != 0 ? 2 : 0;
         } else {
-            return (type == AUTODOWNLOAD_TYPE_PHOTO || size != 0 && size <= maxSize) && (type == AUTODOWNLOAD_TYPE_AUDIO || (mask & type) != 0) ? 1 : 0;
+            boolean sizeOk = type == AUTODOWNLOAD_TYPE_PHOTO ? (!isPhoto || isWithinPhotoSizeLimit(size, maxSize)) : (size != 0 && size <= maxSize);
+            return sizeOk && (type == AUTODOWNLOAD_TYPE_AUDIO || (mask & type) != 0) ? 1 : 0;
         }
     }
 
@@ -798,11 +835,12 @@ public class DownloadController extends BaseController implements NotificationCe
         TLRPC.Message msg = message.messageOwner;
         int type;
         boolean isVideo;
+        boolean isPhoto = false;
         if ((isVideo = MessageObject.isVideoMessage(msg)) || MessageObject.isGifMessage(msg) || MessageObject.isRoundVideoMessage(msg) || MessageObject.isGameMessage(msg)) {
             type = AUTODOWNLOAD_TYPE_VIDEO;
         } else if (MessageObject.isVoiceMessage(msg)) {
             type = AUTODOWNLOAD_TYPE_AUDIO;
-        } else if (MessageObject.isPhoto(msg) || MessageObject.isStickerMessage(msg) || MessageObject.isAnimatedStickerMessage(msg)) {
+        } else if ((isPhoto = MessageObject.isPhoto(msg)) || MessageObject.isStickerMessage(msg) || MessageObject.isAnimatedStickerMessage(msg)) {
             type = AUTODOWNLOAD_TYPE_PHOTO;
         } else if (MessageObject.getDocument(msg) != null) {
             type = AUTODOWNLOAD_TYPE_DOCUMENT;
@@ -869,7 +907,8 @@ public class DownloadController extends BaseController implements NotificationCe
         if (isVideo && preset.preloadVideo && size > maxSize && maxSize > 2 * 1024 * 1024) {
             return (mask & type) != 0 ? 2 : 0;
         } else {
-            return (type == AUTODOWNLOAD_TYPE_PHOTO || size != 0 && size <= maxSize) && (type == AUTODOWNLOAD_TYPE_AUDIO || (mask & type) != 0) ? 1 : 0;
+            boolean sizeOk = type == AUTODOWNLOAD_TYPE_PHOTO ? (!isPhoto || isWithinPhotoSizeLimit(size, maxSize)) : (size != 0 && size <= maxSize);
+            return sizeOk && (type == AUTODOWNLOAD_TYPE_AUDIO || (mask & type) != 0) ? 1 : 0;
         }
     }
 
@@ -884,11 +923,12 @@ public class DownloadController extends BaseController implements NotificationCe
 
         int type;
         boolean isVideo;
+        boolean isPhoto = false;
         if ((isVideo = MessageObject.isVideoMessage(message)) || MessageObject.isGifMessage(message) || MessageObject.isRoundVideoMessage(message) || MessageObject.isGameMessage(message)) {
             type = AUTODOWNLOAD_TYPE_VIDEO;
         } else if (MessageObject.isVoiceMessage(message)) {
             type = AUTODOWNLOAD_TYPE_AUDIO;
-        } else if (MessageObject.isPhoto(message) || MessageObject.isStickerMessage(message) || MessageObject.isAnimatedStickerMessage(message)) {
+        } else if ((isPhoto = MessageObject.isPhoto(message)) || MessageObject.isStickerMessage(message) || MessageObject.isAnimatedStickerMessage(message)) {
             type = AUTODOWNLOAD_TYPE_PHOTO;
         } else if (MessageObject.getDocument(message) != null) {
             type = AUTODOWNLOAD_TYPE_DOCUMENT;
@@ -951,11 +991,12 @@ public class DownloadController extends BaseController implements NotificationCe
         } else {
             maxSize = preset.sizes[typeToIndex(type)];
         }
-        long size = MessageObject.getMessageSize(message);
+        long size = isPhoto ? getPhotoMediaSize(MessageObject.getMedia(message)) : MessageObject.getMessageSize(message);
         if (isVideo && preset.preloadVideo && size > maxSize && maxSize > 2 * 1024 * 1024) {
             return (mask & type) != 0 ? 2 : 0;
         } else {
-            return (type == AUTODOWNLOAD_TYPE_PHOTO || size != 0 && size <= maxSize) && (type == AUTODOWNLOAD_TYPE_AUDIO || (mask & type) != 0) ? 1 : 0;
+            boolean sizeOk = type == AUTODOWNLOAD_TYPE_PHOTO ? (!isPhoto || isWithinPhotoSizeLimit(size, maxSize)) : (size != 0 && size <= maxSize);
+            return sizeOk && (type == AUTODOWNLOAD_TYPE_AUDIO || (mask & type) != 0) ? 1 : 0;
         }
     }
 
@@ -1033,11 +1074,11 @@ public class DownloadController extends BaseController implements NotificationCe
         } else {
             maxSize = preset.sizes[typeToIndex(type)];
         }
-        long size = MessageObject.getMediaSize(media);
+        long size = type == AUTODOWNLOAD_TYPE_PHOTO ? getPhotoMediaSize(media) : MessageObject.getMediaSize(media);
         if (isVideo && preset.preloadVideo && size > maxSize && maxSize > 2 * 1024 * 1024) {
             return (mask & type) != 0 ? 2 : 0;
         } else {
-            return (type == AUTODOWNLOAD_TYPE_PHOTO || size != 0 && size <= maxSize) && (type == AUTODOWNLOAD_TYPE_AUDIO || (mask & type) != 0) ? 1 : 0;
+            return (type == AUTODOWNLOAD_TYPE_PHOTO ? isWithinPhotoSizeLimit(size, maxSize) : (size != 0 && size <= maxSize)) && (type == AUTODOWNLOAD_TYPE_AUDIO || (mask & type) != 0) ? 1 : 0;
         }
     }
 

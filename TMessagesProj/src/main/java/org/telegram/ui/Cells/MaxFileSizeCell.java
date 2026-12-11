@@ -36,10 +36,16 @@ public class MaxFileSizeCell extends FrameLayout {
     private TextView sizeTextView;
     private SeekBarView seekBarView;
 
+    private final boolean isPhoto;
     private long currentSize;
 
     public MaxFileSizeCell(Context context) {
+        this(context, false);
+    }
+
+    public MaxFileSizeCell(Context context, boolean isPhoto) {
         super(context);
+        this.isPhoto = isPhoto;
 
         setWillNotDraw(false);
 
@@ -77,26 +83,53 @@ public class MaxFileSizeCell extends FrameLayout {
         seekBarView.setDelegate(new SeekBarView.SeekBarViewDelegate() {
             @Override
             public void onSeekBarDrag(boolean stop, float progress) {
-                int size = 500 * 1024;
-                if (progress <= 0.25f) {
-                    size += 524 * 1024 * (progress / 0.25f);
-                } else {
-                    progress -= 0.25f;
-                    size += 524 * 1024;
-
-                    if (progress < 0.25f) {
-                        size += 9 * 1024 * 1024 * (progress / 0.25f);
+                int size;
+                if (MaxFileSizeCell.this.isPhoto) {
+                    size = 10 * 1024;
+                    if (progress <= 0.25f) {
+                        size += 90 * 1024 * (progress / 0.25f);
                     } else {
                         progress -= 0.25f;
-                        size += 9 * 1024 * 1024;
+                        size += 90 * 1024;
 
-                        if (progress <= 0.25f) {
-                            size += 90 * 1024 * 1024 * (progress / 0.25f);
+                        if (progress < 0.25f) {
+                            size += 400 * 1024 * (progress / 0.25f);
                         } else {
                             progress -= 0.25f;
-                            size += 90 * 1024 * 1024;
+                            size += 400 * 1024;
 
-                            size += (FileLoader.DEFAULT_MAX_FILE_SIZE - size) * (progress / 0.25f);
+                            if (progress <= 0.25f) {
+                                size += 1548 * 1024 * (progress / 0.25f);
+                            } else {
+                                progress -= 0.25f;
+                                size += 1548 * 1024;
+
+                                size += 8 * 1024 * 1024 * (progress / 0.25f);
+                            }
+                        }
+                    }
+                } else {
+                    size = 500 * 1024;
+                    if (progress <= 0.25f) {
+                        size += 524 * 1024 * (progress / 0.25f);
+                    } else {
+                        progress -= 0.25f;
+                        size += 524 * 1024;
+
+                        if (progress < 0.25f) {
+                            size += 9 * 1024 * 1024 * (progress / 0.25f);
+                        } else {
+                            progress -= 0.25f;
+                            size += 9 * 1024 * 1024;
+
+                            if (progress <= 0.25f) {
+                                size += 90 * 1024 * 1024 * (progress / 0.25f);
+                            } else {
+                                progress -= 0.25f;
+                                size += 90 * 1024 * 1024;
+
+                                size += (FileLoader.DEFAULT_MAX_FILE_SIZE - size) * (progress / 0.25f);
+                            }
                         }
                     }
                 }
@@ -178,6 +211,33 @@ public class MaxFileSizeCell extends FrameLayout {
         sizeTextView.setText(LocaleController.formatString("AutodownloadSizeLimitUpTo", R.string.AutodownloadSizeLimitUpTo, AndroidUtilities.formatFileSize(size)));
 
         float progress = 0.0f;
+        if (isPhoto) {
+            size -= 10 * 1024;
+            if (size < 90 * 1024) {
+                progress = Math.max(0, size / (float) (90 * 1024)) * 0.25f;
+            } else {
+                progress += 0.25f;
+                size -= 90 * 1024;
+
+                if (size < 400 * 1024) {
+                    progress += Math.max(0, size / (float) (400 * 1024)) * 0.25f;
+                } else {
+                    progress += 0.25f;
+                    size -= 400 * 1024;
+
+                    if (size < 1548 * 1024) {
+                        progress += Math.max(0, size / (float) (1548 * 1024)) * 0.25f;
+                    } else {
+                        progress += 0.25f;
+                        size -= 1548 * 1024;
+
+                        progress += Math.max(0, size / (float) (8 * 1024 * 1024)) * 0.25f;
+                    }
+                }
+            }
+            seekBarView.setProgress(Math.max(0.0f, Math.min(1.0f, progress)));
+            return;
+        }
         size -= 500 * 1024;
         if (size < 524 * 1024) {
             progress = Math.max(0, size / (float) (524 * 1024)) * 0.25f;

@@ -345,7 +345,7 @@ public class DataAutoDownloadActivity extends BaseFragment {
                         } else if (a == 2) {
                             cells[a].setTextAndCheck(LocaleController.getString(R.string.AutodownloadGroupChats), (currentPreset.mask[DownloadController.PRESET_NUM_GROUP] & type) != 0, true);
                         } else {
-                            cells[a].setTextAndCheck(LocaleController.getString(R.string.AutodownloadChannels), (currentPreset.mask[DownloadController.PRESET_NUM_CHANNEL] & type) != 0, position != photosRow);
+                            cells[a].setTextAndCheck(LocaleController.getString(R.string.AutodownloadChannels), (currentPreset.mask[DownloadController.PRESET_NUM_CHANNEL] & type) != 0, true);
                         }
                         cells[a].setBackgroundDrawable(Theme.getSelectorDrawable(false));
                         cells[a].setOnClickListener(v -> {
@@ -360,10 +360,10 @@ public class DataAutoDownloadActivity extends BaseFragment {
                                     break;
                                 }
                             }
-                            if (position == videosRow && sizeCell[0].isEnabled() != hasAny) {
+                            if ((position == videosRow || position == photosRow) && sizeCell[0] != null && sizeCell[0].isEnabled() != hasAny) {
                                 ArrayList<Animator> animators = new ArrayList<>();
                                 sizeCell[0].setEnabled(hasAny, animators);
-                                if (sizeCell[0].getSize() > 2 * 1024 * 1024) {
+                                if (checkCell[0] != null && sizeCell[0].getSize() > 2 * 1024 * 1024) {
                                     checkCell[0].setEnabled(hasAny, animators);
                                 }
 
@@ -441,14 +441,13 @@ public class DataAutoDownloadActivity extends BaseFragment {
                             infoCell.setText(LocaleController.getString(R.string.AutoDownloadPreloadMusicInfo));
                         }
                     } else {
-                        sizeCell[0] = null;
+                        sizeCell[0] = new MaxFileSizeCell(getParentActivity(), true);
+                        sizeCell[0].setSize(currentPreset.sizes[index]);
+                        sizeCell[0].setText(LocaleController.getString(R.string.AutoDownloadMaxPhotoSize));
+                        linearLayout.addView(sizeCell[0], LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 50));
                         checkCell[0] = null;
-
-                        View divider = new View(getParentActivity());
-                        ThemeBind.backgroundColor(divider, Theme.key_divider);
-                        linearLayout.addView(divider, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1));
                     }
-                    if (position == videosRow) {
+                    if (position == videosRow || position == photosRow) {
                         boolean hasAny = false;
                         for (int b = 0; b < cells.length; b++) {
                             if (cells[b].isChecked()) {
@@ -458,9 +457,11 @@ public class DataAutoDownloadActivity extends BaseFragment {
                         }
                         if (!hasAny) {
                             sizeCell[0].setEnabled(false, null);
-                            checkCell[0].setEnabled(false, null);
+                            if (checkCell[0] != null) {
+                                checkCell[0].setEnabled(false, null);
+                            }
                         }
-                        if (currentPreset.sizes[index] <= 2 * 1024 * 1024) {
+                        if (position == videosRow && checkCell[0] != null && currentPreset.sizes[index] <= 2 * 1024 * 1024) {
                             checkCell[0].setEnabled(false, null);
                         }
                     }
@@ -572,36 +573,45 @@ public class DataAutoDownloadActivity extends BaseFragment {
             presets.add(typePreset);
         }
         Collections.sort(presets, (o1, o2) -> {
+            int index0 = DownloadController.typeToIndex(DownloadController.AUTODOWNLOAD_TYPE_PHOTO);
             int index1 = DownloadController.typeToIndex(DownloadController.AUTODOWNLOAD_TYPE_VIDEO);
             int index2 = DownloadController.typeToIndex(DownloadController.AUTODOWNLOAD_TYPE_DOCUMENT);
+            boolean photo1 = false;
             boolean video1 = false;
             boolean doc1 = false;
             for (int a = 0; a < o1.mask.length; a++) {
+                if ((o1.mask[a] & DownloadController.AUTODOWNLOAD_TYPE_PHOTO) != 0) {
+                    photo1 = true;
+                }
                 if ((o1.mask[a] & DownloadController.AUTODOWNLOAD_TYPE_VIDEO) != 0) {
                     video1 = true;
                 }
                 if ((o1.mask[a] & DownloadController.AUTODOWNLOAD_TYPE_DOCUMENT) != 0) {
                     doc1 = true;
                 }
-                if (video1 && doc1) {
+                if (photo1 && video1 && doc1) {
                     break;
                 }
             }
+            boolean photo2 = false;
             boolean video2 = false;
             boolean doc2 = false;
             for (int a = 0; a < o2.mask.length; a++) {
+                if ((o2.mask[a] & DownloadController.AUTODOWNLOAD_TYPE_PHOTO) != 0) {
+                    photo2 = true;
+                }
                 if ((o2.mask[a] & DownloadController.AUTODOWNLOAD_TYPE_VIDEO) != 0) {
                     video2 = true;
                 }
                 if ((o2.mask[a] & DownloadController.AUTODOWNLOAD_TYPE_DOCUMENT) != 0) {
                     doc2 = true;
                 }
-                if (video2 && doc2) {
+                if (photo2 && video2 && doc2) {
                     break;
                 }
             }
-            long size1 = (video1 ? o1.sizes[index1] : 0) + (doc1 ? o1.sizes[index2] : 0) + (o1.preloadStories ? 1 : 0);
-            long size2 = (video2 ? o2.sizes[index1] : 0) + (doc2 ? o2.sizes[index2] : 0) + (o2.preloadStories ? 1 : 0);
+            long size1 = (photo1 ? o1.sizes[index0] : 0) + (video1 ? o1.sizes[index1] : 0) + (doc1 ? o1.sizes[index2] : 0) + (o1.preloadStories ? 1 : 0);
+            long size2 = (photo2 ? o2.sizes[index0] : 0) + (video2 ? o2.sizes[index1] : 0) + (doc2 ? o2.sizes[index2] : 0) + (o2.preloadStories ? 1 : 0);
 
             if (size1 > size2) {
                 return 1;
@@ -760,19 +770,11 @@ public class DataAutoDownloadActivity extends BaseFragment {
                         }
                         if (count == 4) {
                             builder.setLength(0);
-                            if (position == photosRow) {
-                                builder.append(LocaleController.getString(R.string.AutoDownloadOnAllChats));
-                            } else {
-                                builder.append(LocaleController.formatString("AutoDownloadUpToOnAllChats", R.string.AutoDownloadUpToOnAllChats, AndroidUtilities.formatFileSize(maxSize)));
-                            }
+                            builder.append(LocaleController.formatString("AutoDownloadUpToOnAllChats", R.string.AutoDownloadUpToOnAllChats, AndroidUtilities.formatFileSize(maxSize)));
                         } else if (count == 0) {
                             builder.append(LocaleController.getString(R.string.AutoDownloadOff));
                         } else {
-                            if (position == photosRow) {
-                                builder = new StringBuilder(LocaleController.formatString("AutoDownloadOnFor", R.string.AutoDownloadOnFor, builder.toString()));
-                            } else {
-                                builder = new StringBuilder(LocaleController.formatString("AutoDownloadOnUpToFor", R.string.AutoDownloadOnUpToFor, AndroidUtilities.formatFileSize(maxSize), builder.toString()));
-                            }
+                            builder = new StringBuilder(LocaleController.formatString("AutoDownloadOnUpToFor", R.string.AutoDownloadOnUpToFor, AndroidUtilities.formatFileSize(maxSize), builder.toString()));
                         }
                     }
                     if (animateChecked) {

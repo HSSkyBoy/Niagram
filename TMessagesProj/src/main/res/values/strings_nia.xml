@@ -814,6 +814,7 @@
     <string name="enhancedFileLoaderExtremeNotice">Extreme (8×512KB) downloads with the maximum number of parallel requests.\n\n⚠️ Note: On non-Premium accounts, large downloads may stall for 7–10 seconds at around 65–75MB because of Telegram\'s server-side bandwidth throttling. If this happens, switch to Balanced mode.</string>
     <string name="maxConcurrentDownloads">Max Concurrent Downloads</string>
     <string name="MaxConcurrentDownloadsUnlimited">Unlimited</string>
+    <string name="AutoDownloadMaxPhotoSize">Maximum photo size</string>
     <string name="mapDriftingFixForGoogleMaps">Fix Google Maps Drifting in China</string>
     <string name="useOSMDroidMap">Use OSMDroid Map</string>
     <string name="UnknownNekoSettingsOption">There is no such Neo-Settings option.</string>
