@@ -72,7 +72,7 @@ public final class SettingsBackupHelper {
         userconfig.add("proxyRotationEnabled");
         userconfig.add("proxyRotationTimeout");
         userconfig.add("storageCacheDir");
-        spToJSON("userconfing", configJson, userconfig::contains, isCloud);
+        spToJSON("userconfing", configJson, userconfig::contains, includeApiKeys);
 
         ArrayList<String> mainconfigBlacklist = new ArrayList<>();
         mainconfigBlacklist.add("directShareHash");
@@ -168,6 +168,9 @@ public final class SettingsBackupHelper {
 
     @SuppressLint("ApplySharedPref")
     public static void importSettings(JsonObject configJson, boolean isCloud) throws JSONException {
+        if (configJson == null) {
+            return;
+        }
         Map<String, Integer> configTypes = new HashMap<>();
         try {
             configTypes.putAll(NyaConfig.INSTANCE.getConfigTypes());
@@ -193,80 +196,91 @@ public final class SettingsBackupHelper {
             SharedPreferences preferences = ApplicationLoader.applicationContext.getSharedPreferences(spName, Activity.MODE_PRIVATE);
             SharedPreferences.Editor editor = preferences.edit();
             for (Map.Entry<String, JsonElement> config : element.getValue().getAsJsonObject().entrySet()) {
-                String key = config.getKey();
-                if ("nkmrcfg".equals(spName) && isDeviceSpecificPushKey(key)) {
-                    continue;
-                }
-                if (isCloud && "mainconfig".equals(spName) && isCloudExcludedMainConfigKey(key)) {
-                    continue;
-                }
-                if (config.getValue().isJsonArray()) {
-                    com.google.gson.JsonArray array = config.getValue().getAsJsonArray();
-                    java.util.HashSet<String> set = new java.util.HashSet<>();
-                    for (JsonElement item : array) {
-                        if (item.isJsonPrimitive()) {
-                            set.add(item.getAsString());
-                        }
-                    }
-                    String actualKey = key;
-                    if (key.endsWith("_string_set")) {
-                        actualKey = StringsKt.substringBeforeLast(key, "_string_set", key);
-                    }
-                    editor.putStringSet(actualKey, set);
-                    continue;
-                }
-                if (!config.getValue().isJsonPrimitive()) {
-                    continue;
-                }
-                JsonPrimitive value = config.getValue().getAsJsonPrimitive();
-                if ("nkmrcfg".equals(spName)) {
-                    boolean shouldSkip = true;
-                    for (String prefix : preservePrefixes) {
-                        if (key.startsWith(prefix)) {
-                            shouldSkip = false;
-                            break;
-                        }
-                    }
-                    if (shouldSkip) {
-                        String actualKey = key;
-                        if (key.endsWith("_long")) {
-                            actualKey = StringsKt.substringBeforeLast(key, "_long", key);
-                        } else if (key.endsWith("_float")) {
-                            actualKey = StringsKt.substringBeforeLast(key, "_float", key);
-                        }
-                        Integer type = configTypes.get(actualKey);
-                        shouldSkip = type == null || !isCompatibleConfigValue(key, value, type);
-                    }
-                    if (shouldSkip) {
+                try {
+                    String key = config.getKey();
+                    if ("nkmrcfg".equals(spName) && isDeviceSpecificPushKey(key)) {
                         continue;
                     }
-                }
-                if (value.isBoolean()) {
-                    editor.putBoolean(key, value.getAsBoolean());
-                } else if (value.isNumber()) {
-                    boolean isLong = false;
-                    boolean isFloat = false;
-                    if (key.endsWith("_long")) {
-                        key = StringsKt.substringBeforeLast(key, "_long", key);
-                        isLong = true;
-                    } else if (key.endsWith("_float")) {
-                        key = StringsKt.substringBeforeLast(key, "_float", key);
-                        isFloat = true;
+                    if (isCloud && "mainconfig".equals(spName) && isCloudExcludedMainConfigKey(key)) {
+                        continue;
                     }
-                    if (isLong) {
-                        editor.putLong(key, value.getAsLong());
-                    } else if (isFloat) {
-                        editor.putFloat(key, value.getAsFloat());
+                    if (config.getValue() == null) {
+                        continue;
+                    }
+                    if (config.getValue().isJsonArray()) {
+                        com.google.gson.JsonArray array = config.getValue().getAsJsonArray();
+                        java.util.HashSet<String> set = new java.util.HashSet<>();
+                        for (JsonElement item : array) {
+                            if (item != null && item.isJsonPrimitive()) {
+                                set.add(item.getAsString());
+                            }
+                        }
+                        String actualKey = key;
+                        if (key.endsWith("_string_set")) {
+                            actualKey = StringsKt.substringBeforeLast(key, "_string_set", key);
+                        }
+                        editor.putStringSet(actualKey, set);
+                        continue;
+                    }
+                    if (!config.getValue().isJsonPrimitive()) {
+                        continue;
+                    }
+                    JsonPrimitive value = config.getValue().getAsJsonPrimitive();
+                    if ("nkmrcfg".equals(spName)) {
+                        boolean shouldSkip = true;
+                        for (String prefix : preservePrefixes) {
+                            if (key.startsWith(prefix)) {
+                                shouldSkip = false;
+                                break;
+                            }
+                        }
+                        if (shouldSkip) {
+                            String actualKey = key;
+                            if (key.endsWith("_long")) {
+                                actualKey = StringsKt.substringBeforeLast(key, "_long", key);
+                            } else if (key.endsWith("_float")) {
+                                actualKey = StringsKt.substringBeforeLast(key, "_float", key);
+                            }
+                            Integer type = configTypes.get(actualKey);
+                            shouldSkip = type == null || !isCompatibleConfigValue(key, value, type);
+                        }
+                        if (shouldSkip) {
+                            continue;
+                        }
+                    }
+                    if (value.isBoolean()) {
+                        editor.putBoolean(key, value.getAsBoolean());
+                    } else if (value.isNumber()) {
+                        boolean isLong = false;
+                        boolean isFloat = false;
+                        if (key.endsWith("_long")) {
+                            key = StringsKt.substringBeforeLast(key, "_long", key);
+                            isLong = true;
+                        } else if (key.endsWith("_float")) {
+                            key = StringsKt.substringBeforeLast(key, "_float", key);
+                            isFloat = true;
+                        }
+                        if (isLong) {
+                            editor.putLong(key, value.getAsLong());
+                        } else if (isFloat) {
+                            editor.putFloat(key, value.getAsFloat());
+                        } else {
+                            editor.putInt(key, value.getAsInt());
+                        }
                     } else {
-                        editor.putInt(key, value.getAsInt());
+                        editor.putString(key, value.getAsString());
                     }
-                } else {
-                    editor.putString(key, value.getAsString());
+                } catch (Exception e) {
+                    org.telegram.messenger.FileLog.e(e);
                 }
             }
             editor.commit();
         }
-        PushListenerController.reconcilePushRegistration();
+        try {
+            PushListenerController.reconcilePushRegistration();
+        } catch (Throwable t) {
+            org.telegram.messenger.FileLog.e(t);
+        }
     }
 
     private static boolean isCompatibleConfigValue(String key, JsonPrimitive value, int type) {

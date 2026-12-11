@@ -1,5 +1,7 @@
 package top.nkbe.niagram.helpers;
 
+import android.text.TextUtils;
+
 import com.google.gson.Gson;
 
 import org.telegram.messenger.AccountInstance;
@@ -42,10 +44,16 @@ public class CloudStorageHelper extends AccountInstance {
 
     private void invokeWebViewCustomMethod(String method, String data, boolean searchUser, Utilities.Callback2<String, String> callback) {
         TLRPC.User user = getMessagesController().getUser(WEBVIEW_BOT_ID);
-        if (user == null) {
+        if (user == null || user.min || user.access_hash == 0) {
             if (searchUser) {
-                getUserHelper().resolveUser(WEBVIEW_BOT, WEBVIEW_BOT_ID, arg -> invokeWebViewCustomMethod(method, data, false, callback));
-            } else {
+                getUserHelper().resolveUser(WEBVIEW_BOT, WEBVIEW_BOT_ID, resolvedUser -> {
+                    if (resolvedUser != null) {
+                        invokeWebViewCustomMethod(method, data, false, callback);
+                    } else if (callback != null) {
+                        callback.run(null, "USER_NOT_FOUND");
+                    }
+                });
+            } else if (callback != null) {
                 callback.run(null, "USER_NOT_FOUND");
             }
             return;
@@ -77,8 +85,11 @@ public class CloudStorageHelper extends AccountInstance {
 
     public void getItem(String key, Utilities.Callback2<String, String> callback) {
         getItems(new String[]{key}, (res, error) -> {
+            if (callback == null) {
+                return;
+            }
             if (error == null) {
-                callback.run(res.get(key), null);
+                callback.run(res != null ? res.get(key) : null, null);
             } else {
                 callback.run(null, error);
             }
@@ -89,9 +100,17 @@ public class CloudStorageHelper extends AccountInstance {
         HashMap<String, String[]> map = new HashMap<>();
         map.put("keys", keys);
         invokeWebViewCustomMethod("getStorageValues", gson.toJson(map), (res, error) -> {
+            if (callback == null) {
+                return;
+            }
             if (error == null) {
-                //noinspection unchecked
-                callback.run(gson.fromJson(res, HashMap.class), null);
+                try {
+                    //noinspection unchecked
+                    HashMap<String, String> parsed = !TextUtils.isEmpty(res) ? gson.fromJson(res, HashMap.class) : null;
+                    callback.run(parsed != null ? parsed : new HashMap<>(), null);
+                } catch (Exception e) {
+                    callback.run(null, e.getLocalizedMessage());
+                }
             } else {
                 callback.run(null, error);
             }
@@ -110,9 +129,16 @@ public class CloudStorageHelper extends AccountInstance {
 
     public void getKeys(Utilities.Callback2<String[], String> callback) {
         invokeWebViewCustomMethod("getStorageKeys", "{}", (res, error) -> {
+            if (callback == null) {
+                return;
+            }
             if (error == null) {
-                String[] keys = gson.fromJson(res, String[].class);
-                callback.run(keys, null);
+                try {
+                    String[] keys = !TextUtils.isEmpty(res) ? gson.fromJson(res, String[].class) : null;
+                    callback.run(keys != null ? keys : new String[0], null);
+                } catch (Exception e) {
+                    callback.run(null, e.getLocalizedMessage());
+                }
             } else {
                 callback.run(null, error);
             }

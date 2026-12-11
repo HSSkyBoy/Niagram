@@ -57,6 +57,10 @@ public class CloudSettingsHelper {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private long localSyncedDate = preferences.getLong("updated_at", -1);
     private boolean autoSync = preferences.getBoolean("auto_sync", false);
+    private boolean isSyncing = false;
+    private boolean pendingAutoSync = false;
+    private boolean isRestoring = false;
+    private final ArrayList<Utilities.Callback2<Boolean, String>> pendingSyncCallbacks = new ArrayList<>();
 
     private static final String SETTINGS_CHUNKS_COUNT_KEY = "neko_settings";
     private static final String SETTINGS_CHUNK_KEY_PREFIX = "neko_settings_";
@@ -132,7 +136,7 @@ public class CloudSettingsHelper {
 
         var storageHelper = getCloudStorageHelper();
         storageHelper.getItem(SETTINGS_UPDATED_AT_KEY, (res, error) -> {
-            if (error == null && AndroidUtilities.isNumeric(res)) {
+            if (error == null && !TextUtils.isEmpty(res) && AndroidUtilities.isNumeric(res)) {
                 cloudSyncedDate.put(selectedAccount, Long.parseLong(res));
                 restoreButton.setEnabled(true);
                 restoreButton.setClickable(true);
@@ -227,7 +231,7 @@ public class CloudSettingsHelper {
     }
 
     public void doAutoSync() {
-        if (!autoSync) {
+        if (!autoSync || isRestoring) {
             return;
         }
         handler.removeCallbacks(cloudSyncRunnable);
@@ -235,29 +239,67 @@ public class CloudSettingsHelper {
     }
 
     private void syncToCloud(Utilities.Callback2<Boolean, String> callback) {
+        if (isSyncing) {
+            pendingAutoSync = true;
+            if (callback != null) {
+                pendingSyncCallbacks.add(callback);
+            }
+            return;
+        }
+        isSyncing = true;
         try {
             String settingsJson = SettingsBackupHelper.backupSettingsJson(true, 0);
             String payload = gzipBase64Encode(settingsJson);
             int numChunks = (int) Math.ceil((double) payload.length() / MAX_CHUNK_CHARS);
             syncChunk(payload, 0, numChunks, MAX_CHUNK_CHARS, callback);
         } catch (Exception error) {
-            callback.run(false, error.toString());
+            finishSync(false, error.toString(), callback);
+        }
+    }
+
+    private void finishSync(boolean success, String error, Utilities.Callback2<Boolean, String> callback) {
+        isSyncing = false;
+        if (callback != null) {
+            callback.run(success, error);
+        }
+        if (pendingAutoSync || !pendingSyncCallbacks.isEmpty()) {
+            pendingAutoSync = false;
+            ArrayList<Utilities.Callback2<Boolean, String>> queued = new ArrayList<>(pendingSyncCallbacks);
+            pendingSyncCallbacks.clear();
+            syncToCloud((nextSuccess, nextError) -> {
+                for (Utilities.Callback2<Boolean, String> cb : queued) {
+                    if (cb != null) {
+                        cb.run(nextSuccess, nextError);
+                    }
+                }
+            });
         }
     }
 
     private void syncChunk(String setting, int index, int numChunks, int chunkSize, Utilities.Callback2<Boolean, String> callback) {
         if (index >= numChunks) {
-            getCloudStorageHelper().setItem(SETTINGS_CHUNKS_COUNT_KEY, String.valueOf(numChunks), (res, error) -> {
-                if (error == null) {
-                    localSyncedDate = System.currentTimeMillis();
-                    cloudSyncedDate.put(UserConfig.selectedAccount, localSyncedDate);
-                    getCloudStorageHelper().setItem(SETTINGS_UPDATED_AT_KEY, String.valueOf(localSyncedDate), null);
-                    getCloudStorageHelper().setItem(SETTINGS_ENCODING_KEY, SETTINGS_ENCODING_GZIP_BASE64_V1, null);
-                    preferences.edit().putLong("updated_at", localSyncedDate).apply();
-                    callback.run(true, null);
-                } else {
-                    callback.run(false, error);
+            final long syncedAt = System.currentTimeMillis();
+            getCloudStorageHelper().setItem(SETTINGS_ENCODING_KEY, SETTINGS_ENCODING_GZIP_BASE64_V1, (encRes, encError) -> {
+                if (encError != null) {
+                    finishSync(false, encError, callback);
+                    return;
                 }
+                getCloudStorageHelper().setItem(SETTINGS_CHUNKS_COUNT_KEY, String.valueOf(numChunks), (res, error) -> {
+                    if (error != null) {
+                        finishSync(false, error, callback);
+                        return;
+                    }
+                    getCloudStorageHelper().setItem(SETTINGS_UPDATED_AT_KEY, String.valueOf(syncedAt), (dateRes, dateError) -> {
+                        if (dateError != null) {
+                            finishSync(false, dateError, callback);
+                            return;
+                        }
+                        localSyncedDate = syncedAt;
+                        cloudSyncedDate.put(UserConfig.selectedAccount, localSyncedDate);
+                        preferences.edit().putLong("updated_at", localSyncedDate).apply();
+                        finishSync(true, null, callback);
+                    });
+                });
             });
             return;
         }
@@ -269,7 +311,7 @@ public class CloudSettingsHelper {
 
         getCloudStorageHelper().setItem(storageKey, chunk, (res, error) -> {
             if (error != null) {
-                callback.run(false, error);
+                finishSync(false, error, callback);
             } else {
                 syncChunk(setting, index + 1, numChunks, chunkSize, callback);
             }
@@ -283,23 +325,25 @@ public class CloudSettingsHelper {
                 return;
             }
             String countStr = meta.get(SETTINGS_CHUNKS_COUNT_KEY);
-            if (!AndroidUtilities.isNumeric(countStr)) {
+            if (TextUtils.isEmpty(countStr) || !AndroidUtilities.isNumeric(countStr)) {
                 callback.run(false, null);
                 return;
             }
             int numChunks = 0;
             try {
-                if (countStr != null) {
-                    numChunks = Integer.parseInt(countStr);
-                }
+                numChunks = Integer.parseInt(countStr);
             } catch (Exception e) {
                 FileLog.e(e);
                 callback.run(false, e.getLocalizedMessage());
                 return;
             }
+            if (numChunks <= 0) {
+                callback.run(false, null);
+                return;
+            }
             String encoding = meta.get(SETTINGS_ENCODING_KEY);
             fetchChunksFromCloud(numChunks, 0, new StringBuilder(), (payload, chunksError) -> {
-                if (chunksError != null) {
+                if (chunksError != null || payload == null) {
                     callback.run(false, chunksError);
                     return;
                 }
@@ -307,10 +351,22 @@ public class CloudSettingsHelper {
                     String json;
                     if (SETTINGS_ENCODING_GZIP_BASE64_V1.equals(encoding)) {
                         json = gzipBase64Decode(payload);
+                    } else if (TextUtils.isEmpty(encoding) && !payload.trim().startsWith("{")) {
+                        json = gzipBase64Decode(payload);
                     } else {
                         json = payload;
                     }
-                    SettingsBackupHelper.importSettings(GsonUtil.toJsonObject(json), true);
+                    var parsedJson = GsonUtil.toJsonObject(json);
+                    if (parsedJson == null) {
+                        callback.run(false, "Invalid backup data");
+                        return;
+                    }
+                    isRestoring = true;
+                    try {
+                        SettingsBackupHelper.importSettings(parsedJson, true);
+                    } finally {
+                        isRestoring = false;
+                    }
                     localSyncedDate = System.currentTimeMillis();
                     preferences.edit().putLong("updated_at", localSyncedDate).apply();
                     callback.run(true, null);
