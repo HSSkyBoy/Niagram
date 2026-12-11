@@ -142,6 +142,8 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
     private final AbstractConfigCell hideBotInfoMediaRow = cellGroup.appendCell(new ConfigCellTextCheck(NyaConfig.INSTANCE.getHideBotInfoMedia(), getString(R.string.HideBotInfoMediaNotice)));
     private final AbstractConfigCell hideFloatingDateRow = cellGroup.appendCell(new ConfigCellTextCheck(NyaConfig.INSTANCE.getHideFloatingDate()));
     private final AbstractConfigCell hideMessageTimeRow = cellGroup.appendCell(new ConfigCellTextCheck(NyaConfig.INSTANCE.getHideMessageTime()));
+    private final AbstractConfigCell hideMessageViewsRow = cellGroup.appendCell(new ConfigCellTextCheck(NyaConfig.INSTANCE.getHideMessageViews()));
+    private final AbstractConfigCell hideMessageForwardsRow = cellGroup.appendCell(new ConfigCellTextCheck(NyaConfig.INSTANCE.getHideMessageForwards()));
     private final AbstractConfigCell hideMessageStatusToggleRow = cellGroup.appendCell(new ConfigCellTextCheck2("HideMessageStatusGroup", getString(R.string.HideMessageStatusGroup), new ArrayList<>() {{
         add(new ConfigCellCheckBox(NyaConfig.INSTANCE.getHideMessageSentCheck()));
         add(new ConfigCellCheckBox(NyaConfig.INSTANCE.getHideMessageSendStatus()));
@@ -174,7 +176,6 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
     private final AbstractConfigCell showEditedIconRow = cellGroup.appendCell(new ConfigCellTextCheck(NyaConfig.INSTANCE.getShowEditedIcon()));
     private final AbstractConfigCell customEditedMessageRow = cellGroup.appendCell(new ConfigCellTextInput(null, NyaConfig.INSTANCE.getCustomEditedMessage(), "", null));
     private final AbstractConfigCell dateOfForwardMsgRow = cellGroup.appendCell(new ConfigCellTextCheck(NyaConfig.INSTANCE.getDateOfForwardedMsg()));
-    private final AbstractConfigCell showForwardCountRow = cellGroup.appendCell(new ConfigCellTextCheck(NyaConfig.INSTANCE.getShowForwardCount()));
     private final AbstractConfigCell showVoteCountBeforeVoteRow = cellGroup.appendCell(new ConfigCellTextCheck(NyaConfig.INSTANCE.getShowVoteCountBeforeVote()));
     private final AbstractConfigCell showFullAboutRow = cellGroup.appendCell(new ConfigCellTextCheck(NyaConfig.INSTANCE.getShowFullAbout()));
     private final AbstractConfigCell showGroupMemberJoinDateRow = cellGroup.appendCell(new ConfigCellTextCheck(NyaConfig.INSTANCE.getShowGroupMemberJoinDate(), getString(R.string.ShowGroupMemberJoinDateNotice)));
@@ -630,7 +631,9 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
             if (key.equals(NyaConfig.disableProximityEvents.getKey())) {
                 MediaController.getInstance().recreateProximityWakeLock();
             } else if (key.equals(NyaConfig.INSTANCE.getDisableAiEditor().getKey())
-                    || key.equals(NyaConfig.INSTANCE.getDisableRichEditor().getKey())) {
+                    || key.equals(NyaConfig.INSTANCE.getDisableRichEditor().getKey())
+                    || key.equals(NyaConfig.INSTANCE.getHideMessageViews().getKey())
+                    || key.equals(NyaConfig.INSTANCE.getHideMessageForwards().getKey())) {
                 NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.reloadInterface);
             } else if (key.equals(NyaConfig.showSeconds.getKey())) {
                 tooltip.showWithAction(0, UndoView.ACTION_NEED_RESTART, null, null);

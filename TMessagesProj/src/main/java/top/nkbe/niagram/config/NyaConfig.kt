@@ -1815,6 +1815,18 @@ object NyaConfig {
             ConfigItem.configTypeBool,
             false
         )
+    val hideMessageViews =
+        addConfig(
+            "HideMessageViews",
+            ConfigItem.configTypeBool,
+            false
+        )
+    val hideMessageForwards =
+        addConfig(
+            "HideMessageForwards",
+            ConfigItem.configTypeBool,
+            false
+        )
     val hideMessageSentCheck =
         addConfig(
             "HideMessageSentCheck",
@@ -2365,6 +2377,9 @@ object NyaConfig {
             }
             if (prefs.contains("HideGiftButton") && !prefs.contains("HideGiftButtons")) {
                 prefs.edit().putBoolean("HideGiftButtons", prefs.getBoolean("HideGiftButton", false)).remove("HideGiftButton").apply()
+            }
+            if (prefs.contains("ShowForwardCount") && !prefs.contains("HideMessageForwards")) {
+                prefs.edit().putBoolean("HideMessageForwards", !prefs.getBoolean("ShowForwardCount", true)).apply()
             }
             for (i in configs.indices) {
                 val o = configs[i]
