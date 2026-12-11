@@ -1803,6 +1803,12 @@ object NyaConfig {
             ConfigItem.configTypeBool,
             false
         )
+    val hideChatSearchIcon =
+        addConfig(
+            "HideChatSearchIcon",
+            ConfigItem.configTypeBool,
+            false
+        )
     val hideFloatingDate =
         addConfig(
             "HideFloatingDate",

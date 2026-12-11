@@ -954,6 +954,7 @@
     <string name="DialogsMenu">主页右上角菜单</string>
     <string name="HideChatHeaderVerifiedBadge">隐藏聊天标题栏的认证标志</string>
     <string name="HideChatHeaderConnectionState">隐藏聊天标题栏的连接状态</string>
+    <string name="HideChatSearchIcon">隐藏聊天页面搜索图标</string>
     <string name="HideFloatingDate">隐藏悬浮日期</string>
     <string name="HideMessageTime">隐藏消息时间戳</string>
     <string name="HideMessageViews">隐藏阅读量</string>

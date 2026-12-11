@@ -977,6 +977,7 @@
     <string name="DialogsMenu">Home Menu Items</string>
     <string name="HideChatHeaderVerifiedBadge">Hide verified badge in chat header</string>
     <string name="HideChatHeaderConnectionState">Hide connection status in chat header</string>
+    <string name="HideChatSearchIcon">Hide Chat Search Icon</string>
     <string name="HideFloatingDate">Hide floating date</string>
     <string name="HideMessageTime">Hide message timestamp</string>
     <string name="HideMessageViews">Hide View Count</string>
