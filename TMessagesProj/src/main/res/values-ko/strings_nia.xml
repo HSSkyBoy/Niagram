@@ -86,7 +86,9 @@
     <string name="ShowTimeHint">자세히 보려면 시간을 탭</string>
     <string name="SearchHashtagDefaultPageChannel">채널의 기본 해시태그 검색 페이지</string>
     <string name="SearchHashtagDefaultPageChat">채팅의 기본 해시태그 검색 페이지</string>
+    <string name="EnablePanguOnReceiving">받을 때 Pangu 활성화</string>
     <string name="EnablePanguOnSending">보낼 때 Pangu 활성화</string>
+    <string name="EnablePanguOnEditing">편집할 때 Pangu 활성화</string>
     <string name="PanguInfo">가독성을 위해 CJK(중국어, 일본어, 한국어) 텍스트와 라틴 문자, 숫자, 기호 사이에 공백을 자동으로 넣습니다.</string>
     <string name="SendWithPangu">Pangu로 보내기</string>
     <string name="SendWithoutPangu">Pangu 없이 보내기</string>

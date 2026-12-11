@@ -94,7 +94,9 @@
     <string name="ShowTimeHint">Chạm vào Thời gian để xem Chi tiết</string>
     <string name="SearchHashtagDefaultPageChannel">Trang tìm kiếm Hashtag mặc định trong Kênh</string>
     <string name="SearchHashtagDefaultPageChat">Trang tìm kiếm hashtag mặc định trong Trò chuyện</string>
+    <string name="EnablePanguOnReceiving">Bật Pangu khi Nhận</string>
     <string name="EnablePanguOnSending">Bật Pangu khi Gửi</string>
+    <string name="EnablePanguOnEditing">Bật Pangu khi Sửa</string>
     <string name="PanguInfo">Tự động chèn khoảng trắng giữa chữ CJK (Trung, Nhật, Hàn) với chữ Latinh, chữ số và ký hiệu để dễ đọc hơn.</string>
     <string name="SendWithPangu">Gửi bằng Pangu</string>
     <string name="SendWithoutPangu">Gửi không dùng Pangu</string>

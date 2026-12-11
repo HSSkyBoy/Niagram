@@ -95,7 +95,9 @@
     <string name="ShowTimeHint">انقر على الوقت لعرض التفاصيل</string>
     <string name="SearchHashtagDefaultPageChannel">صفحة البحث الافتراضية عن الوسوم في القنوات</string>
     <string name="SearchHashtagDefaultPageChat">صفحة البحث الافتراضية عن الوسوم في الدردشات</string>
+    <string name="EnablePanguOnReceiving">تفعيل Pangu عند الاستلام</string>
     <string name="EnablePanguOnSending">تفعيل Pangu عند الإرسال</string>
+    <string name="EnablePanguOnEditing">تفعيل Pangu عند التعديل</string>
     <string name="PanguInfo">يضيف مسافات تلقائيًا بين نصوص CJK (الصينية واليابانية والكورية) والحروف اللاتينية والأرقام والرموز لتحسين قابلية القراءة.</string>
     <string name="SendWithPangu">إرسال مع Pangu</string>
     <string name="SendWithoutPangu">إرسال بدون Pangu</string>

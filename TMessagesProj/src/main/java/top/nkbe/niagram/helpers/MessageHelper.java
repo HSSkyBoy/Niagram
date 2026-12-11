@@ -1238,6 +1238,9 @@ public class MessageHelper extends BaseController {
         if (messageObject == null || messageObject.messageOwner == null) {
             return null;
         }
+        if (messageObject.hasPanguApplied() && (text == messageObject.messageText || text == messageObject.caption || TextUtils.equals(text, messageObject.getPanguSpacedText()))) {
+            return messageObject.getPanguSpacedEntities();
+        }
         final TLRPC.Message messageOwner = messageObject.messageOwner;
         if (summarized) {
             if (messageObject.translated && messageOwner.translatedSummaryText != null) {
@@ -1362,6 +1365,9 @@ public class MessageHelper extends BaseController {
 
     private CharSequence extractMessageCaption(MessageObject messageObject, MessageObject.GroupedMessages messageGroup) {
         if (messageObject == null) return null;
+        if (messageObject.hasPanguApplied() && messageObject.messageOwner != null && !TextUtils.isEmpty(messageObject.messageOwner.message)) {
+            return messageObject.messageOwner.message;
+        }
         if (messageObject.caption != null) {
             return messageObject.caption;
         }

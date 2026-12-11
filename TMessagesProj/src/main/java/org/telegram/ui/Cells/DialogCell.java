@@ -6130,7 +6130,13 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             applyName = false;
             return SpannableStringBuilder.valueOf("🔒 " + LocaleController.getString(R.string.ChatLockedMessage));
         }
+        if (message != null) {
+            message.refreshPanguIfNeeded();
+        }
         MessageObject captionMessage = getCaptionMessage();
+        if (captionMessage != null && captionMessage != message) {
+            captionMessage.refreshPanguIfNeeded();
+        }
         CharSequence msgText = message != null ? message.messageText : null;
         applyName = true;
         if (!TextUtils.isEmpty(restrictionReason)) {
@@ -6195,10 +6201,11 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                 if (message != null) {
                     message.spoilLoginCode();
                 }
+                ArrayList<TLRPC.MessageEntity> captionEntities = message != null ? message.getEntities() : null;
                 if (!NyaConfig.showSpoilersDirectly.Bool())
-                    MediaDataController.addTextStyleRuns(message.messageOwner.entities, mess, msgBuilder, TextStyleSpan.FLAG_STYLE_SPOILER | TextStyleSpan.FLAG_STYLE_STRIKE);
+                    MediaDataController.addTextStyleRuns(captionEntities, mess, msgBuilder, TextStyleSpan.FLAG_STYLE_SPOILER | TextStyleSpan.FLAG_STYLE_STRIKE);
                 if (message != null && message.messageOwner != null) {
-                    MediaDataController.addAnimatedEmojiSpans(message.messageOwner.entities, msgBuilder, currentMessagePaint == null ? null : currentMessagePaint.getFontMetricsInt());
+                    MediaDataController.addAnimatedEmojiSpans(captionEntities, msgBuilder, currentMessagePaint == null ? null : currentMessagePaint.getFontMetricsInt());
                 }
                 CharSequence charSequence = new SpannableStringBuilder(emoji).append(AndroidUtilities.replaceNewLines(msgBuilder));
                 if (applyThumbs) {
@@ -6288,7 +6295,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                 }
             }
         } else if (message.messageOwner.message != null) {
-            CharSequence mess = message.messageOwner.message;
+            CharSequence mess = message.hasPanguApplied() && message.messageText != null ? message.messageText.toString() : message.messageOwner.message;
             if (message.hasHighlightedWords()) {
                 if (message.messageTrimmedToHighlight != null) {
                     mess = message.messageTrimmedToHighlight;
@@ -6316,7 +6323,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             if (!NyaConfig.showSpoilersDirectly.Bool())
                 MediaDataController.addTextStyleRuns(message, (Spannable) mess, TextStyleSpan.FLAG_STYLE_SPOILER | TextStyleSpan.FLAG_STYLE_STRIKE);
             if (message != null && message.messageOwner != null) {
-                MediaDataController.addAnimatedEmojiSpans(message.messageOwner.entities, mess, currentMessagePaint == null ? null : currentMessagePaint.getFontMetricsInt());
+                MediaDataController.addAnimatedEmojiSpans(message.getEntities(), mess, currentMessagePaint == null ? null : currentMessagePaint.getFontMetricsInt());
             }
             if (applyThumbs) {
                 mess = applyThumbs(mess);

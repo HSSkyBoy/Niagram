@@ -1,6 +1,7 @@
 package top.nkbe.niagram.utils
 
 import org.telegram.tgnet.TLRPC
+import top.nkbe.niagram.helpers.MessageHelper
 import ws.vinta.pangu.Pangu
 import kotlin.math.ceil
 
@@ -39,44 +40,66 @@ object StringUtils {
     fun canUsePangu(text: String?): Boolean {
         if (text.isNullOrEmpty() || text.startsWith("/")) return false
         val panguText = pangu.spacingText(text)
-        return panguText.length != text.length
+        return panguText != text
     }
 
     @JvmStatic
     fun spacingText(text: String?, entities: ArrayList<TLRPC.MessageEntity>?): Pair<String, ArrayList<TLRPC.MessageEntity>?> {
         if (text.isNullOrEmpty()) return Pair("", entities)
         if (text.startsWith("/")) return Pair(text, entities) // command
-        if (entities.isNullOrEmpty()) return Pair(pangu.spacingText(text), entities)
 
         val panguText = pangu.spacingText(text)
-
-        if (panguText.length == text.length) return Pair(panguText, entities) // processed or unnecessary
-
-        var skip = 0
-        for (i in text.indices) {
-            if (i + skip >= panguText.length) break
-            if (text[i] == panguText[i + skip]) continue
-
-            entities.forEach {
-                if (it.offset >= i + skip) { // text is after this entity
-                    it.offset += 1
-                } else if (it.offset + it.length >= i + skip) { // text is in this entity
-                    it.length += 1
-                } // text is before this entity
-            }
-            skip += 1
+        if (entities.isNullOrEmpty() || panguText == text) {
+            return Pair(panguText, entities)
         }
 
-        // prevent out of bound
-        entities.forEach {
-            if (it.offset >= panguText.length) {
-                it.offset = panguText.length - 1
-            }
-            if (it.offset + it.length > panguText.length) {
-                it.length = panguText.length - it.offset
+        val indexMap = IntArray(text.length + 1)
+        val removed = BooleanArray(text.length)
+        var i = 0
+        var j = 0
+        while (i < text.length && j < panguText.length) {
+            if (text[i] == panguText[j]) {
+                indexMap[i] = j
+                i++
+                j++
+            } else if (panguText[j].isWhitespace() && !text[i].isWhitespace()) {
+                j++
+            } else if (text[i].isWhitespace()) {
+                indexMap[i] = j
+                removed[i] = true
+                i++
+            } else {
+                indexMap[i] = j
+                i++
+                j++
             }
         }
+        while (i < text.length) {
+            indexMap[i] = j.coerceAtMost(panguText.length)
+            removed[i] = true
+            i++
+        }
+        indexMap[text.length] = panguText.length
 
-        return Pair(panguText, entities)
+        val mappedEntities = ArrayList<TLRPC.MessageEntity>(entities.size)
+        for (entity in entities) {
+            val copied = MessageHelper.copyMessageEntity(entity) ?: continue
+            val origStart = copied.offset.coerceIn(0, text.length)
+            val origEnd = (copied.offset + copied.length).coerceIn(origStart, text.length)
+            if (origEnd <= origStart) {
+                copied.offset = indexMap[origStart].coerceIn(0, panguText.length)
+                copied.length = 0
+                mappedEntities.add(copied)
+                continue
+            }
+            val newStart = indexMap[origStart]
+            val lastIndex = origEnd - 1
+            val newEnd = (indexMap[lastIndex] + if (removed[lastIndex]) 0 else 1).coerceIn(newStart, panguText.length)
+            copied.offset = newStart.coerceIn(0, panguText.length)
+            copied.length = (newEnd - copied.offset).coerceAtLeast(0)
+            mappedEntities.add(copied)
+        }
+
+        return Pair(panguText, mappedEntities)
     }
 }

@@ -137,6 +137,7 @@ import top.nkbe.niagram.filters.ReactionFilter;
 import top.nkbe.niagram.config.NyaConfig;
 import top.nkbe.niagram.helpers.MessageHelper;
 import top.nkbe.niagram.syntaxhighlight.SyntaxHighlight;
+import top.nkbe.niagram.utils.StringUtils;
 
 public class MessageObject {
     private static final int MESSAGE_ID_RESERVED_BITS_MASK = 0x70000000;
@@ -3993,6 +3994,82 @@ public class MessageObject {
         }
     }
 
+    private String panguSourceText;
+    private ArrayList<TLRPC.MessageEntity> panguBaseEntities;
+    private String panguSpacedText;
+    private ArrayList<TLRPC.MessageEntity> panguSpacedEntities;
+    private boolean panguApplied;
+    private boolean panguCheckedState;
+    private boolean captionPanguApplied;
+
+    public boolean shouldUsePanguOnReceiving() {
+        return NyaConfig.INSTANCE.getEnablePanguOnReceiving().Bool()
+                && messageOwner != null
+                && !isOut()
+                && !isRestrictedMessage
+                && !(getMedia(messageOwner) instanceof TLRPC.TL_messageMediaUnsupported);
+    }
+
+    public boolean hasPanguApplied() {
+        return panguApplied;
+    }
+
+    public String getPanguSpacedText() {
+        return panguSpacedText;
+    }
+
+    public ArrayList<TLRPC.MessageEntity> getPanguSpacedEntities() {
+        return panguSpacedEntities;
+    }
+
+    private String applyPanguForReceiving(String text, ArrayList<TLRPC.MessageEntity> baseEntities) {
+        panguCheckedState = shouldUsePanguOnReceiving();
+        if (!panguCheckedState || TextUtils.isEmpty(text)) {
+            panguApplied = false;
+            panguSourceText = null;
+            panguBaseEntities = null;
+            panguSpacedText = null;
+            panguSpacedEntities = null;
+            return text;
+        }
+        if (panguApplied && TextUtils.equals(text, panguSourceText) && baseEntities == panguBaseEntities) {
+            return panguSpacedText;
+        }
+        kotlin.Pair<String, ArrayList<TLRPC.MessageEntity>> pair = StringUtils.spacingText(text, baseEntities);
+        String spacedText = pair.getFirst();
+        if (TextUtils.equals(spacedText, text)) {
+            panguApplied = false;
+            panguSourceText = null;
+            panguBaseEntities = null;
+            panguSpacedText = null;
+            panguSpacedEntities = null;
+            return text;
+        }
+        panguApplied = true;
+        panguSourceText = text;
+        panguBaseEntities = baseEntities;
+        panguSpacedText = spacedText;
+        panguSpacedEntities = pair.getSecond();
+        return spacedText;
+    }
+
+    public void refreshPanguIfNeeded() {
+        if (panguCheckedState != shouldUsePanguOnReceiving()) {
+            boolean wasTranslated = translated || summarized;
+            updateMessageText();
+            if (wasTranslated) {
+                translated = false;
+                summarized = false;
+                updateTranslation(false);
+            }
+            if (caption != null) {
+                caption = null;
+                generateCaption();
+            }
+            resetLayout();
+        }
+    }
+
     public void applyNewText() {
         translated = false;
         summarized = false;
@@ -4007,7 +4084,10 @@ public class MessageObject {
         if (isFromUser()) {
             fromUser = MessagesController.getInstance(currentAccount).getUser(messageOwner.from_id.user_id);
         }
-        messageText = text;
+        messageText = MessageHelper.zalgoFilter(text);
+        panguApplied = false;
+        final ArrayList<TLRPC.MessageEntity> baseEntities = MessageHelper.getEntitiesForText(this, messageText, summarized);
+        messageText = applyPanguForReceiving(messageText.toString(), baseEntities);
         final ArrayList<TLRPC.MessageEntity> entities = getEntities();
         final TextPaint paint;
         if (getMedia(messageOwner) instanceof TLRPC.TL_messageMediaGame) {
@@ -4018,7 +4098,6 @@ public class MessageObject {
         int[] emojiOnly = allowsBigEmoji() ? new int[1] : null;
         messageText = Emoji.replaceEmoji(messageText, paint.getFontMetricsInt(), false, emojiOnly);
         messageText = replaceAnimatedEmoji(messageText, entities, paint.getFontMetricsInt());
-        messageText = MessageHelper.zalgoFilter(messageText);
         if (emojiOnly != null && emojiOnly[0] > 1) {
             replaceEmojiToLottieFrame(messageText, emojiOnly);
         }
@@ -6407,6 +6486,9 @@ public class MessageObject {
                 }
             } else if (messageOwner.translated && !TextUtils.isEmpty(messageOwner.translatedMessage)) {
                 messageText = MessageHelper.zalgoFilter(messageOwner.translatedMessage);
+                panguApplied = false;
+                ArrayList<TLRPC.MessageEntity> baseEntities = MessageHelper.getEntitiesForText(this, messageText, summarized);
+                messageText = applyPanguForReceiving(messageText.toString(), baseEntities);
             } else {
                 if (messageOwner.message != null) {
                     try {
@@ -6422,6 +6504,13 @@ public class MessageObject {
                     messageText = messageOwner.message;
                 }
                 messageText = MessageHelper.zalgoFilter(messageText);
+                panguApplied = false;
+                if (messageText != null) {
+                    ArrayList<TLRPC.MessageEntity> baseEntities = MessageHelper.getEntitiesForText(this, messageText, summarized);
+                    messageText = applyPanguForReceiving(messageText.toString(), baseEntities);
+                } else {
+                    panguCheckedState = shouldUsePanguOnReceiving();
+                }
             }
         }
 
@@ -7146,6 +7235,7 @@ public class MessageObject {
     }
 
     public boolean checkLayout() {
+        refreshPanguIfNeeded();
         if (type != TYPE_TEXT && type != TYPE_EMOJIS && type != TYPE_ARTICLE || messageOwner.peer_id == null || messageText == null || messageText.length() == 0 && !isBotPendingDraft) {
             return false;
         }
@@ -7963,10 +8053,12 @@ public class MessageObject {
     public void generateCaption() {
         if (isRoundVideo()) return;
         final boolean hideLinks = shouldHideLinks();
+        final boolean panguReceiving = shouldUsePanguOnReceiving();
         if (caption != null &&
             (translated && (messageOwner.translatedText != null || summarized && messageOwner.translatedSummaryText != null)) == captionTranslated &&
             summarized == captionSummarized &&
-            hideLinks == captionLinksHidden
+            hideLinks == captionLinksHidden &&
+            panguReceiving == captionPanguApplied
         ) {
             return;
         }
@@ -8009,15 +8101,6 @@ public class MessageObject {
             newCaptionSummarized = false;
             newCaptionTranslated = false;
         }
-        if (caption != null &&
-            newCaptionTranslated == captionTranslated &&
-            newCaptionSummarized == captionSummarized &&
-            TextUtils.equals(caption, text)
-        ) {
-            return;
-        }
-        captionTranslated = newCaptionTranslated;
-        captionSummarized = newCaptionSummarized;
 
         if (messageOwner.translatedSummaryText != null && summarized && translated) {
             entities = MessageHelper.getEntitiesForText(this, text, true);
@@ -8029,7 +8112,45 @@ public class MessageObject {
             // NekoX Translate
             entities = MessageHelper.getEntitiesForText(this, text, summarized);
         }
-        if (!isMediaEmpty() && !(getMedia(messageOwner) instanceof TLRPC.TL_messageMediaGame) && !TextUtils.isEmpty(text)) {
+
+        final boolean isCaptionMedia = !isMediaEmpty() && !(getMedia(messageOwner) instanceof TLRPC.TL_messageMediaGame);
+        if (isCaptionMedia && !TextUtils.isEmpty(text)) {
+            text = MessageHelper.zalgoFilter(text);
+            if (panguReceiving) {
+                if (panguApplied && TextUtils.equals(text, panguSpacedText)) {
+                    entities = panguSpacedEntities;
+                } else {
+                    panguApplied = false;
+                    text = applyPanguForReceiving(text, entities);
+                    if (panguApplied) {
+                        entities = panguSpacedEntities;
+                    }
+                }
+            } else {
+                panguCheckedState = false;
+                panguApplied = false;
+                panguSourceText = null;
+                panguBaseEntities = null;
+                panguSpacedText = null;
+                panguSpacedEntities = null;
+            }
+        } else if (isCaptionMedia) {
+            panguCheckedState = panguReceiving;
+        }
+
+        if (caption != null &&
+            newCaptionTranslated == captionTranslated &&
+            newCaptionSummarized == captionSummarized &&
+            captionPanguApplied == panguReceiving &&
+            TextUtils.equals(caption, text)
+        ) {
+            return;
+        }
+        captionTranslated = newCaptionTranslated;
+        captionSummarized = newCaptionSummarized;
+        captionPanguApplied = panguReceiving;
+
+        if (isCaptionMedia && !TextUtils.isEmpty(text)) {
             caption = Emoji.replaceEmoji(text, Theme.chat_msgTextPaint.getFontMetricsInt(), false);
             caption = replaceAnimatedEmoji(caption, entities, Theme.chat_msgTextPaint.getFontMetricsInt(), false);
             caption = MessageHelper.zalgoFilter(caption);

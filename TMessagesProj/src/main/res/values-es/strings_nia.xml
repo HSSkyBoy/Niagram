@@ -94,7 +94,9 @@
     <string name="ShowTimeHint">Toca la hora para ver los detalles</string>
     <string name="SearchHashtagDefaultPageChannel">Página predeterminada de búsqueda de hashtags en canales</string>
     <string name="SearchHashtagDefaultPageChat">Página predeterminada de búsqueda de hashtags en chats</string>
+    <string name="EnablePanguOnReceiving">Activar Pangu al recibir</string>
     <string name="EnablePanguOnSending">Activar Pangu al enviar</string>
+    <string name="EnablePanguOnEditing">Activar Pangu al editar</string>
     <string name="PanguInfo">Añade automáticamente espacios entre el texto CJK (chino, japonés, coreano) y las letras latinas, los dígitos y los símbolos para mejorar la legibilidad.</string>
     <string name="SendWithPangu">Enviar con Pangu</string>
     <string name="SendWithoutPangu">Enviar sin Pangu</string>

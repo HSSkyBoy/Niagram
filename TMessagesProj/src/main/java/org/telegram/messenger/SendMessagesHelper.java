@@ -2342,7 +2342,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                 if (msgObj.getId() <= 0 || msgObj.needDrawBluredPreview()) {
                     if (msgObj.type == MessageObject.TYPE_TEXT && !TextUtils.isEmpty(msgObj.messageText)) {
                         TLRPC.WebPage webPage = msgObj.messageOwner.media != null ? msgObj.messageOwner.media.webpage : null;
-                        final SendMessageParams params = SendMessageParams.of(msgObj.messageText.toString(), peer, null, replyToTopMsg, webPage, webPage != null, msgObj.messageOwner.entities, null, null, notify, scheduleDate, scheduleRepeatPeriod, null, false);
+                        final SendMessageParams params = SendMessageParams.of(msgObj.messageText.toString(), peer, null, replyToTopMsg, webPage, webPage != null, msgObj.getEntities(), null, null, notify, scheduleDate, scheduleRepeatPeriod, null, false);
                         params.suggestionParams = suggestionParams;
                         params.monoForumPeer = monoForumPeerId;
                         params.quick_reply_shortcut = msgObj.getQuickReplyName();
@@ -3148,6 +3148,9 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                 prevMessageData.cleanup();
 
                 if (pollToAddOptionMessageObject != null) {
+                    if (pollToAddOptionMessageObject.text != null && NyaConfig.INSTANCE.getEnablePanguOnEditing().Bool()) {
+                        pollToAddOptionMessageObject.text = StringUtils.spacingText(pollToAddOptionMessageObject.text);
+                    }
                     TLRPC.TL_messageMediaPoll messageMediaPoll = (TLRPC.TL_messageMediaPoll) newMsg.media;
                     TLRPC.TL_pollAnswer pollAnswer = new TLRPC.TL_pollAnswer();
                     pollAnswer.text = pollToAddOptionMessageObject.text;
@@ -3267,6 +3270,19 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
 
             if (!retry) {
                 if (messageObject.editingMessage != null) {
+                    if (NyaConfig.INSTANCE.getEnablePanguOnEditing().Bool()) {
+                        if (messageObject.editingMessageEntities == null) {
+                            CharSequence[] messageArr = new CharSequence[]{messageObject.editingMessage};
+                            ArrayList<TLRPC.MessageEntity> parsedEntities = getMediaDataController().getEntities(messageArr, supportsSendingNewEntities);
+                            messageObject.editingMessage = messageArr[0];
+                            if (parsedEntities != null && !parsedEntities.isEmpty()) {
+                                messageObject.editingMessageEntities = parsedEntities;
+                            }
+                        }
+                        kotlin.Pair<String, ArrayList<TLRPC.MessageEntity>> pair = StringUtils.spacingText(messageObject.editingMessage.toString(), messageObject.editingMessageEntities);
+                        messageObject.editingMessage = pair.getFirst();
+                        messageObject.editingMessageEntities = pair.getSecond();
+                    }
                     String oldMessge = newMsg.message;
                     newMsg.message = messageObject.editingMessage.toString();
                     messageObject.caption = null;
@@ -3629,6 +3645,11 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
 
         req.peer = getMessagesController().getInputPeer(messageObject.getDialogId());
         if (message != null) {
+            if (NyaConfig.INSTANCE.getEnablePanguOnEditing().Bool()) {
+                kotlin.Pair<String, ArrayList<TLRPC.MessageEntity>> pair = StringUtils.spacingText(message, entities);
+                message = pair.getFirst();
+                entities = pair.getSecond();
+            }
             req.message = message;
             req.flags |= 2048;
             req.no_webpage = !searchLinks;
@@ -3806,6 +3827,9 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
             CharSequence[] message = new CharSequence[]{caption};
             inputPollAnswer.text.entities = getMediaDataController().getEntities(message, true);
             inputPollAnswer.text.text = message[0].toString();
+            if (NyaConfig.INSTANCE.getEnablePanguOnEditing().Bool()) {
+                inputPollAnswer.text = StringUtils.spacingText(inputPollAnswer.text);
+            }
         }
 
         if (attachedMedia instanceof PollAttachedMediaGallery) {

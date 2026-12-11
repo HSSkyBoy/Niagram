@@ -12987,7 +12987,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             return;
         }
         ArrayList<TLRPC.MessageEntity> entities = MediaDataController.getInstance(currentAccount).getEntities(message, supportsSendingNewEntities());
-        if (!TextUtils.equals(message[0], editingMessageObject.messageText) || entities != null && !entities.isEmpty() || !editingMessageObject.messageOwner.entities.isEmpty() || editingMessageObject.messageOwner.media instanceof TLRPC.TL_messageMediaWebPage) {
+        if (!TextUtils.equals(message[0], editingMessageObject.messageText) || (NyaConfig.INSTANCE.getEnablePanguOnEditing().Bool() && StringUtils.canUsePangu(message[0] != null ? message[0].toString() : null)) || entities != null && !entities.isEmpty() || !editingMessageObject.messageOwner.entities.isEmpty() || editingMessageObject.messageOwner.media instanceof TLRPC.TL_messageMediaWebPage) {
             editingMessageObject.editingMessage = message[0];
             editingMessageObject.editingMessageEntities = entities;
             editingMessageObject.editingMessageSearchWebPage = messageWebPageSearch;
@@ -13040,6 +13040,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                 sendMessageParams.hasMediaSpoilers = editingMessageObject.hasMediaSpoilers();
                 sendMessageParams.replyToMsg = editingMessageObject;
                 sendMessageParams.parentObject = editingMessageObject;
+                sendMessageParams.canUsePangu = NyaConfig.INSTANCE.getEnablePanguOnEditing().Bool();
 
                 if (editingMessageObject.getDocument() instanceof TLRPC.TL_document) {
                     sendMessageParams.document = (TLRPC.TL_document) editingMessageObject.getDocument();
@@ -15489,7 +15490,12 @@ public class ChatActivityEnterView extends FrameLayout implements
             doneButton.animate().alpha(1f).scaleX(1).scaleY(1).setDuration(150).setInterpolator(CubicBezierInterpolator.DEFAULT).start();
 
             CharSequence editingText;
-            if (caption) {
+            if (editingMessageObject.hasPanguApplied() && editingMessageObject.messageOwner != null && editingMessageObject.messageOwner.message != null) {
+                currentLimit = caption
+                        ? accountInstance.getMessagesController().getCaptionMaxLengthLimit()
+                        : accountInstance.getMessagesController().getMaxMessageLength();
+                editingText = editingMessageObject.messageOwner.message;
+            } else if (caption) {
                 currentLimit = accountInstance.getMessagesController().getCaptionMaxLengthLimit();
                 editingText = editingMessageObject.caption;
             } else {

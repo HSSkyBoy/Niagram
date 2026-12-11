@@ -126,8 +126,10 @@
     <string name="ShowTimeHint">Tap Time for Details</string>
     <string name="SearchHashtagDefaultPageChannel">Default Hashtag Search Page in Channels</string>
     <string name="SearchHashtagDefaultPageChat">Default Hashtag Search Page in Chats</string>
-    <string name="Pangu" translatable="false">Pangu</string>
+    <string name="Pangu">Pangu</string>
+    <string name="EnablePanguOnReceiving">Enable Pangu on Receiving</string>
     <string name="EnablePanguOnSending">Enable Pangu on Sending</string>
+    <string name="EnablePanguOnEditing">Enable Pangu on Editing</string>
     <string name="PanguInfo">Automatically adds spaces between CJK (Chinese, Japanese, Korean) text and Latin letters, digits, and symbols for better readability.</string>
     <string name="SendWithPangu">Send with Pangu</string>
     <string name="SendWithoutPangu">Send without Pangu</string>

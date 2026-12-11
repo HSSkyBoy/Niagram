@@ -126,8 +126,11 @@
     <string name="ShowTimeHint">点按时间显示详细信息</string>
     <string name="SearchHashtagDefaultPageChannel">频道中话题标签的默认搜索页面</string>
     <string name="SearchHashtagDefaultPageChat">聊天中话题标签的默认搜索页面</string>
-    <string name="EnablePanguOnSending">发送时应用 Pangu 排版</string>
-    <string name="PanguInfo">自动在中日韩文字与拉丁字母、数字及符号之间插入空格，让文字更易阅读。</string>
+    <string name="Pangu">盘古之白</string>
+    <string name="EnablePanguOnReceiving">接收消息 Pangu 化</string>
+    <string name="EnablePanguOnSending">发送消息 Pangu 化</string>
+    <string name="EnablePanguOnEditing">编辑消息 Pangu 化</string>
+    <string name="PanguInfo">使文字更具可读性。在 CJK（中文、日文、韩文）、半宽英文、数字和符号字符之间自动插入空格。</string>
     <string name="SendWithPangu">使用 Pangu 发送</string>
     <string name="SendWithoutPangu">不使用 Pangu 发送</string>
     <string name="DefaultHlsVideoQuality">默认视频画质</string>

@@ -611,9 +611,21 @@ object NyaConfig {
             ConfigItem.configTypeInt,
             0
         )
+    val enablePanguOnReceiving =
+        addConfig(
+            "EnablePanguOnReceiving",
+            ConfigItem.configTypeBool,
+            false
+        )
     val enablePanguOnSending =
         addConfig(
             "EnablePanguOnSending",
+            ConfigItem.configTypeBool,
+            false
+        )
+    val enablePanguOnEditing =
+        addConfig(
+            "EnablePanguOnEditing",
             ConfigItem.configTypeBool,
             false
         )

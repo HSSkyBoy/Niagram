@@ -94,7 +94,9 @@
     <string name="ShowTimeHint">برای جزئیات روی زمان ضربه بزنید</string>
     <string name="SearchHashtagDefaultPageChannel">صفحه جستجوی پیش‌فرض هشتگ‌ها در کانال‌ها</string>
     <string name="SearchHashtagDefaultPageChat">صفحه جستجوی پیش‌فرض هشتگ‌ها در چت‌ها</string>
+    <string name="EnablePanguOnReceiving">فعالسازی Pangu هنگام دریافت</string>
     <string name="EnablePanguOnSending">فعالسازی Pangu هنگام ارسال</string>
+    <string name="EnablePanguOnEditing">فعالسازی Pangu هنگام ویرایش</string>
     <string name="PanguInfo">به‌طور خودکار بین متن CJK (چینی، ژاپنی، کره‌ای) و حروف لاتین، اعداد و نمادها فاصله می‌گذارد تا خوانایی بهتر شود.</string>
     <string name="SendWithPangu">ارسال با Pangu</string>
     <string name="SendWithoutPangu">ارسال بدون Pangu</string>

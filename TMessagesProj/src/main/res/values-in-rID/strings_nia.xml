@@ -94,7 +94,9 @@
     <string name="ShowTimeHint">Ketuk Waktu untuk Rincian</string>
     <string name="SearchHashtagDefaultPageChannel">Halaman Pencarian Hashtag Default di Saluran</string>
     <string name="SearchHashtagDefaultPageChat">Halaman Pencarian Hashtag Default di Obrolan</string>
+    <string name="EnablePanguOnReceiving">Aktifkan Pangu saat Menerima</string>
     <string name="EnablePanguOnSending">Aktifkan Pangu saat Mengirim</string>
+    <string name="EnablePanguOnEditing">Aktifkan Pangu saat Mengedit</string>
     <string name="PanguInfo">Menambahkan spasi secara otomatis di antara teks CJK (Mandarin, Jepang, Korea) dan huruf Latin, angka, serta simbol agar lebih mudah dibaca.</string>
     <string name="SendWithPangu">Kirim dengan Pangu</string>
     <string name="SendWithoutPangu">Kirim tanpa Pangu</string>

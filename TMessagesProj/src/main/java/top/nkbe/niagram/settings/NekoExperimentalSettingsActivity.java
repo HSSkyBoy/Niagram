@@ -30,6 +30,7 @@ import org.telegram.ui.ActionBar.ActionBarLayout;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Cells.TextCheckCell;
+import org.telegram.ui.Cells.TextInfoPrivacyCell;
 import org.telegram.ui.Cells.TextSettingsCell;
 import org.telegram.ui.Components.AlertsCreator;
 import org.telegram.ui.Components.BlurredRecyclerView;
@@ -149,8 +150,10 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
 
     // Pangu
     private final AbstractConfigCell headerPangu = cellGroup.appendCell(new ConfigCellHeader(getString(R.string.Pangu)));
-    private final AbstractConfigCell enablePanguOnSendingRow = cellGroup.appendCell(new ConfigCellTextCheck(NyaConfig.INSTANCE.getEnablePanguOnSending(), getString(R.string.PanguInfo)));
-    private final AbstractConfigCell dividerPangu = cellGroup.appendCell(new ConfigCellDivider());
+    private final AbstractConfigCell enablePanguOnReceivingRow = cellGroup.appendCell(new ConfigCellTextCheck(NyaConfig.INSTANCE.getEnablePanguOnReceiving()));
+    private final AbstractConfigCell enablePanguOnSendingRow = cellGroup.appendCell(new ConfigCellTextCheck(NyaConfig.INSTANCE.getEnablePanguOnSending()));
+    private final AbstractConfigCell enablePanguOnEditingRow = cellGroup.appendCell(new ConfigCellTextCheck(NyaConfig.INSTANCE.getEnablePanguOnEditing()));
+    private final AbstractConfigCell panguInfoRow = cellGroup.appendCell(new ConfigCellCustom("PanguInfo", CellGroup.ITEM_TYPE_TEXT, false));
 
     public NekoExperimentalSettingsActivity() {
         if (NyaConfig.INSTANCE.getBackAnimationStyle().Int() != ActionBarLayout.BACK_ANIMATION_SPRING) {
@@ -206,6 +209,8 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
                 ProxyUtil.checkVpnState();
             } else if (key.equals(NyaConfig.INSTANCE.getHideStoriesFromHeader().getKey())) {
                 tooltip.showWithAction(0, UndoView.ACTION_NEED_RESTART, null, null);
+            } else if (key.equals(NyaConfig.INSTANCE.getEnablePanguOnReceiving().getKey())) {
+                NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.reloadInterface);
             } else if (key.equals(NyaConfig.enhancedFileLoader.getKey())) {
                 final int mode = (int) newValue;
                 if (mode == NyaConfig.ENHANCED_LOADER_BALANCED) {
@@ -397,6 +402,10 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
                     if (NyaConfig.customAudioBitrate.Int() == 32)
                         value += " (" + getString(R.string.Default) + ")";
                     textSettingsCell.setTextAndValue(getString(R.string.customGroupVoipAudioBitrate), value, true);
+                }
+            } else if (holder.itemView instanceof TextInfoPrivacyCell textInfoPrivacyCell) {
+                if (position == cellGroup.rows.indexOf(panguInfoRow)) {
+                    textInfoPrivacyCell.setText(getString(R.string.PanguInfo));
                 }
             }
         }

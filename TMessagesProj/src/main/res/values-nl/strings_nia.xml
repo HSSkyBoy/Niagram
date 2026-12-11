@@ -95,7 +95,9 @@
     <string name="ShowTimeHint">Tik op de tijd voor details</string>
     <string name="SearchHashtagDefaultPageChannel">Standaard zoekpagina voor hashtags in kanalen</string>
     <string name="SearchHashtagDefaultPageChat">Standaard zoekpagina voor hashtags in chats</string>
+    <string name="EnablePanguOnReceiving">Pangu inschakelen bij ontvangen</string>
     <string name="EnablePanguOnSending">Pangu inschakelen bij versturen</string>
+    <string name="EnablePanguOnEditing">Pangu inschakelen bij bewerken</string>
     <string name="PanguInfo">Voegt automatisch spaties toe tussen CJK-tekst (Chinees, Japans, Koreaans) en Latijnse letters, cijfers en symbolen voor betere leesbaarheid.</string>
     <string name="SendWithPangu">Versturen met Pangu</string>
     <string name="SendWithoutPangu">Versturen zonder Pangu</string>

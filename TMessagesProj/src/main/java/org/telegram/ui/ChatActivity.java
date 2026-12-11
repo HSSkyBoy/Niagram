@@ -16976,7 +16976,7 @@ public class ChatActivity extends BaseFragment implements
                         Spannable cs = new SpannableStringBuilder(Emoji.replaceEmoji(mess, replyObjectTextView.getPaint().getFontMetricsInt(), false));
                         MediaDataController.addTextStyleRuns(messageObjectToEdit, cs);
                         if (messageObjectToEdit.messageOwner != null) {
-                            cs = MessageObject.replaceAnimatedEmoji(cs, messageObjectToEdit.messageOwner.entities, replyObjectTextView.getPaint().getFontMetricsInt());
+                            cs = MessageObject.replaceAnimatedEmoji(cs, messageObjectToEdit.getEntities(), replyObjectTextView.getPaint().getFontMetricsInt());
                         }
                         replyObjectTextView.setText(AnimatedEmojiSpan.cloneSpans(cs, -1, replyObjectTextView.getPaint().getFontMetricsInt()));
                     }
@@ -17190,7 +17190,7 @@ public class ChatActivity extends BaseFragment implements
 
                 CharSequence replyObjectText = null;
                 CharSequence sourceText = null;
-                ArrayList<TLRPC.MessageEntity> entities = messageObjectToReply != null && messageObjectToReply.messageOwner != null ? messageObjectToReply.messageOwner.entities : null;
+                ArrayList<TLRPC.MessageEntity> entities = messageObjectToReply != null && messageObjectToReply.messageOwner != null ? messageObjectToReply.getEntities() : null;
                 if (replyingQuote != null && replyingQuote.todo) {
                     replyObjectText = MessageObject.formatTextWithEntities(replyingQuote.task.title, false, replyObjectTextView.getPaint());
                 } else if (replyingQuote != null && replyingQuote.poll) {
@@ -17252,8 +17252,8 @@ public class ChatActivity extends BaseFragment implements
                         }
                     }
                     mess = Emoji.replaceEmoji(mess, replyObjectTextView.getPaint().getFontMetricsInt(), false);
-                    if (messageObjectToReply.messageOwner != null && messageObjectToReply.messageOwner.entities != null) {
-                        mess = MessageObject.replaceAnimatedEmoji(mess, messageObjectToReply.messageOwner.entities, replyObjectTextView.getPaint().getFontMetricsInt());
+                    if (messageObjectToReply.messageOwner != null && entities != null) {
+                        mess = MessageObject.replaceAnimatedEmoji(mess, entities, replyObjectTextView.getPaint().getFontMetricsInt());
                     }
                     replyObjectText = mess;
                 }
@@ -17446,9 +17446,9 @@ public class ChatActivity extends BaseFragment implements
                         }
                         mess = Emoji.replaceEmoji(mess, replyObjectTextView.getPaint().getFontMetricsInt(), false);
                         if (mess instanceof Spannable) {
-                            MediaDataController.addTextStyleRuns(messageObject.messageOwner.entities, messageObject.messageText, (Spannable) mess);
+                            MediaDataController.addTextStyleRuns(messageObject.getEntities(), messageObject.messageText, (Spannable) mess);
                             if (messageObject.messageOwner != null) {
-                                mess = MessageObject.replaceAnimatedEmoji(mess, messageObject.messageOwner.entities, replyObjectTextView.getPaint().getFontMetricsInt());
+                                mess = MessageObject.replaceAnimatedEmoji(mess, messageObject.getEntities(), replyObjectTextView.getPaint().getFontMetricsInt());
                             }
                         }
                         if (userNamesCount == 1) {

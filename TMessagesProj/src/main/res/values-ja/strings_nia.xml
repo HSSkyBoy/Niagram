@@ -86,7 +86,9 @@
     <string name="ShowTimeHint">時間をタップして詳細を表示</string>
     <string name="SearchHashtagDefaultPageChannel">チャンネルでのハッシュタグ検索ページ</string>
     <string name="SearchHashtagDefaultPageChat">チャットでのハッシュタグ検索ページ</string>
+    <string name="EnablePanguOnReceiving">受信時に Pangu を有効化</string>
     <string name="EnablePanguOnSending">送信時に Pangu を有効化</string>
+    <string name="EnablePanguOnEditing">編集時に Pangu を有効化</string>
     <string name="PanguInfo">テキストを読みやすくします。CJK（中国語、日本語、韓国語）、半角英数字、記号の間に自動的にスペースを挿入します。</string>
     <string name="SendWithPangu">Pangu を使用して送信</string>
     <string name="SendWithoutPangu">Pangu を使用せずに送信</string>

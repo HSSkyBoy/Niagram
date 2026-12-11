@@ -61,7 +61,12 @@ public class CellGroup {
     }
 
     public boolean needSetDivider(AbstractConfigCell cell) {
-        return !(rows.get(rows.indexOf(cell) + 1) instanceof ConfigCellDivider);
+        int nextIndex = rows.indexOf(cell) + 1;
+        if (nextIndex <= 0 || nextIndex >= rows.size()) {
+            return false;
+        }
+        AbstractConfigCell next = rows.get(nextIndex);
+        return !(next instanceof ConfigCellDivider) && next.getType() != ITEM_TYPE_TEXT;
     }
 
 }

@@ -86,7 +86,9 @@
     <string name="ShowTimeHint">Подробности по нажатию на время</string>
     <string name="SearchHashtagDefaultPageChannel">Страница поиска по хэштегам в каналах по умолчанию</string>
     <string name="SearchHashtagDefaultPageChat">Страница поиска по хэштегам в чатах по умолчанию</string>
+    <string name="EnablePanguOnReceiving">Включить Pangu при получении</string>
     <string name="EnablePanguOnSending">Включить Pangu при отправке</string>
+    <string name="EnablePanguOnEditing">Включить Pangu при редактировании</string>
     <string name="PanguInfo">Автоматическая расстановка пробелов для удобочитаемости: добавление пробелов между символами CJK (китайскими, японскими, корейскими), латинскими буквами, цифрами и специальными знаками.</string>
     <string name="SendWithPangu">Отправить с Pangu</string>
     <string name="SendWithoutPangu">Отправить без Pangu</string>

@@ -94,7 +94,9 @@
     <string name="ShowTimeHint">Ayrıntılar için Saate Dokunun</string>
     <string name="SearchHashtagDefaultPageChannel">Kanallarda Varsayılan Hashtag Arama Sayfası</string>
     <string name="SearchHashtagDefaultPageChat">Sohbetlerde Varsayılan Hashtag Arama Sayfası</string>
+    <string name="EnablePanguOnReceiving">Alırken Pangu\'yu Etkinleştir</string>
     <string name="EnablePanguOnSending">Gönderirken Pangu\'yu Etkinleştir</string>
+    <string name="EnablePanguOnEditing">Düzenlerken Pangu\'yu Etkinleştir</string>
     <string name="PanguInfo">Daha iyi okunabilirlik için CJK (Çince, Japonca, Korece) metin ile Latin harfleri, rakamlar ve semboller arasına otomatik olarak boşluk ekler.</string>
     <string name="SendWithPangu">Pangu ile gönder</string>
     <string name="SendWithoutPangu">Pangu olmadan gönder</string>

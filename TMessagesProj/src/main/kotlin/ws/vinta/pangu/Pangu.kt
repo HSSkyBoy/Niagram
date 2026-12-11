@@ -96,7 +96,7 @@ class Pangu {
             }.reversed().forEach { append(it) }
         }.toString()
 
-        var suffixOffset = text.lastIndex
+        var suffixOffset = text.length
         val suffix: String = StringBuilder().apply {
             arrayListOf<Char>().apply {
                 for (i in matcher.end() until text.length) {
@@ -112,7 +112,7 @@ class Pangu {
 
         val url = "$prefix://$suffix"
         val first: String? = if (0 != prefixOffset) text.substring(0, prefixOffset) else null
-        val last: String? = if (text.lastIndex != suffixOffset) text.substring(suffixOffset) else null
+        val last: String? = if (suffixOffset < text.length) text.substring(suffixOffset) else null
 
         Triple(first, url, last)
     }

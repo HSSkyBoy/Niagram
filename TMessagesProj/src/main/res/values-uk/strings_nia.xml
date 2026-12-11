@@ -85,7 +85,9 @@
     <string name="ShowTimeHint">Натисніть «Час» для детальної інформації</string>
     <string name="SearchHashtagDefaultPageChannel">Типовий пошук хештегів у каналах</string>
     <string name="SearchHashtagDefaultPageChat">Типовий пошук хештегів у чатах</string>
+    <string name="EnablePanguOnReceiving">Увімкнути Pangu при отриманні</string>
     <string name="EnablePanguOnSending">Увімкнути Pangu при надсиланні</string>
+    <string name="EnablePanguOnEditing">Увімкнути Pangu при редагуванні</string>
     <string name="PanguInfo">Автоматично додає пробіли між текстом CJK (китайським, японським, корейським) і латинськими літерами, цифрами та символами для кращої читабельності.</string>
     <string name="SendWithPangu">Надіслати з Pangu</string>
     <string name="SendWithoutPangu">Надіслати без Pangu</string>
