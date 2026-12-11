@@ -249,7 +249,11 @@ public class EmojiHelper extends BaseRemoteHelper implements NotificationCenter.
         }
         try {
             Typeface typeface;
-            typeface = new Typeface.Builder(path).build();
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                typeface = new Typeface.Builder(path).build();
+            } else {
+                typeface = Typeface.createFromFile(path);
+            }
             return typeface != null && !typeface.equals(Typeface.DEFAULT);
         } catch (Exception ignored) {
             return false;

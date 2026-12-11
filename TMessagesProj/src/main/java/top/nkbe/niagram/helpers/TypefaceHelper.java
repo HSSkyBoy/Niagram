@@ -155,6 +155,10 @@ public class TypefaceHelper {
     }
 
     public static Typeface createTypefaceFromAsset(String assetPath) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            // Typeface.Builder is API 26+. The asset file itself already carries its weight/style.
+            return Typeface.createFromAsset(ApplicationLoader.applicationContext.getAssets(), assetPath);
+        }
         Typeface.Builder builder = new Typeface.Builder(ApplicationLoader.applicationContext.getAssets(), assetPath);
         if (assetPath.contains("rextrabold")) {
             builder.setWeight(800);
