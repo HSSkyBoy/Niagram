@@ -1,6 +1,7 @@
 package org.telegram.ui.Components;
 
 import android.content.ComponentName;
+import android.content.Context;
 import android.content.Intent;
 import android.view.KeyEvent;
 import android.view.Menu;
@@ -10,6 +11,7 @@ import android.view.SubMenu;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
 import org.telegram.messenger.MessagesController;
@@ -39,6 +41,27 @@ public class MenuToItemOptions implements Menu {
         this(itemOptions, editText::performMenuAction, editText.getOnPremiumMenuLockClickListener(), editText::shouldShowQuoteButton);
     }
 
+    private CharSequence resolveTitle(int titleRes) {
+        Context context = itemOptions.getContext();
+        if (context == null) {
+            context = ApplicationLoader.applicationContext;
+        }
+        if ((titleRes >>> 24) == 0x01 && context != null) {
+            try {
+                return context.getString(titleRes);
+            } catch (Exception ignore) {
+            }
+        }
+        String title = LocaleController.getString(titleRes);
+        if ((title == null || title.startsWith("LOC_ERR:")) && context != null) {
+            try {
+                return context.getString(titleRes);
+            } catch (Exception ignore) {
+            }
+        }
+        return title;
+    }
+
     @Override
     public MenuItem add(int groupId, int itemId, int order, CharSequence title) {
         // same filtering as FloatingToolbar.getVisibleAndEnabledMenuItems
@@ -60,18 +83,18 @@ public class MenuToItemOptions implements Menu {
 
     @Override
     public MenuItem add(int groupId, int itemId, int order, int titleRes) {
-        return this.add(groupId, itemId, order, LocaleController.getString(titleRes));
+        return this.add(groupId, itemId, order, resolveTitle(titleRes));
     }
 
 
     @Override
     public MenuItem add(CharSequence title) {
-        return null;
+        return this.add(0, 0, 0, title);
     }
 
     @Override
     public MenuItem add(int titleRes) {
-        return null;
+        return this.add(0, 0, 0, titleRes);
     }
 
     @Override

@@ -1134,6 +1134,8 @@ public class EditTextCaption extends EditTextBoldCursor implements FloatingToolb
         } else if (itemId == R.id.menu_date) {
             makeSelectedDate();
             return true;
+        } else if (itemId == android.R.id.cut || itemId == android.R.id.copy || itemId == android.R.id.paste) {
+            return onTextContextMenuItem(itemId);
         } else if (itemId == R.id.menu_translate) {
             translateSelected();
             return true;
@@ -1329,7 +1331,9 @@ public class EditTextCaption extends EditTextBoldCursor implements FloatingToolb
             try {
                 AndroidUtilities.addToClipboard(getText().subSequence(start, end));
                 Activity activity = AndroidUtilities.findActivity(getContext());
-                activity.closeContextMenu();
+                if (activity != null) {
+                    activity.closeContextMenu();
+                }
                 if (floatingActionMode != null) {
                     floatingActionMode.finish();
                 }
