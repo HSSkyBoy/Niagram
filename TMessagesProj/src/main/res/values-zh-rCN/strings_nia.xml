@@ -608,6 +608,7 @@
     <string name="DefaultHlsVideoQualityMedium">中画质 (720p)</string>
     <string name="DefaultHlsVideoQualityLow">低画质 (480p)</string>
     <string name="PreferOriginalQuality">优先使用原始画质</string>
+    <string name="PreferH264Video">优先使用 H.264 编码播放视频</string>
 
     <!-- Ban by ID in ChatUsersActivity -->
     <string name="NiaBanById">按用户 ID 封禁</string>

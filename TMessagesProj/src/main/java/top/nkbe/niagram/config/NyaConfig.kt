@@ -641,6 +641,12 @@ object NyaConfig {
             ConfigItem.configTypeBool,
             false
         )
+    val preferH264Video =
+        addConfig(
+            "PreferH264Video",
+            ConfigItem.configTypeBool,
+            false
+        )
     val disableBotOpenButton =
         addConfig(
             "DisableBotOpenButton",

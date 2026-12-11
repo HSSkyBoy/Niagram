@@ -623,6 +623,7 @@
     <string name="DefaultHlsVideoQualityMedium">Medium Quality (720p)</string>
     <string name="DefaultHlsVideoQualityLow">Low Quality (480p)</string>
     <string name="PreferOriginalQuality">Prefer Original Quality</string>
+    <string name="PreferH264Video">Prefer H.264 Video Playback</string>
 
     <!-- Ban by ID in ChatUsersActivity -->
     <string name="NiaBanById">Ban by User ID</string>
