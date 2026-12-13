@@ -99,7 +99,7 @@ commit_of() {
   fi
   echo "$commit"
 }
-nova_commit=$(commit_of "$twidget_dir/nova" nova_vm nova_embed nova_embed_ffi nova_meter small_string wtf8 regress nova_vm_derive Cargo.toml)
+nova_commit=$(commit_of "$twidget_dir/nova-safe" nova_vm nova_embed nova_embed_ffi nova_meter small_string wtf8 regress nova_vm_derive Cargo.toml)
 twidget_commit=$(commit_of "$twidget_dir/twidget" rust litehtml/include/litehtml/master_css.h)
 sandbox_commit=$(commit_of "$twidget_dir/widget-sandbox" packages/rust packages/core/profile.json)
 client_commit=$(commit_of "$twidget_dir" rust)

@@ -1,0 +1,121 @@
+name: Rebuild Slim Rust Prebuilds
+
+on:
+  workflow_dispatch:
+    inputs:
+      abis:
+        description: 'Space-separated Android ABIs to rebuild'
+        required: false
+        default: 'arm64-v8a x86_64 armeabi-v7a'
+      build_tgrust:
+        description: 'Rebuild slimmed libtgrust.a (without tinyasr/tinylid and .eh_frame)'
+        type: boolean
+        default: true
+      build_twidget_rust:
+        description: 'Rebuild size-optimized libtwidget_rust.a (opt-level=z, keep unwind)'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  rebuild:
+    name: Rebuild Rust Archives
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+          submodules: recursive
+
+      - name: Setup Android SDK & NDK
+        uses: android-actions/setup-android@v4.0.1
+        with:
+          cmdline-tools-version: 14742923
+          packages: ''
+
+      - name: Install NDK 27.2.12479018
+        run: |
+          yes | sdkmanager --licenses
+          sdkmanager "ndk;27.2.12479018"
+
+      - name: Install Rust 1.99.1 & Android targets
+        run: |
+          if ! command -v rustup >/dev/null 2>&1; then
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain 1.99.1 --profile minimal
+            echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          fi
+          export PATH="$HOME/.cargo/bin:$PATH"
+          rustup toolchain install 1.99.1 --profile minimal
+          rustup target add --toolchain 1.99.1 aarch64-linux-android armv7-linux-androideabi x86_64-linux-android i686-linux-android
+
+      - name: Record prebuild sizes before rebuild
+        shell: bash
+        run: |
+          set -euo pipefail
+          {
+            for abi in ${{ inputs.abis }}; do
+              for lib in libtgrust.a libtwidget_rust.a; do
+                p="TMessagesProj/jni/prebuild/lib/$abi/$lib"
+                if [ -f "$p" ]; then
+                  echo "$abi|$lib|$(wc -c < "$p" | tr -d ' ')"
+                else
+                  echo "$abi|$lib|0"
+                fi
+              done
+            done
+          } > /tmp/before_sizes.txt
+          cat /tmp/before_sizes.txt
+
+      - name: Build slimmed libtgrust.a
+        if: inputs.build_tgrust
+        env:
+          ANDROID_SDK_ROOT: ${{ env.ANDROID_HOME }}
+          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/27.2.12479018
+          ABIS: ${{ inputs.abis }}
+          RUST_UNWIND_TABLES: 'no'
+        run: |
+          export PATH="$HOME/.cargo/bin:$PATH"
+          bash TMessagesProj/jni/prebuild/build_rust_bundle.sh
+
+      - name: Build size-optimized libtwidget_rust.a
+        if: inputs.build_twidget_rust
+        env:
+          ANDROID_SDK_ROOT: ${{ env.ANDROID_HOME }}
+          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/27.2.12479018
+          ABIS: ${{ inputs.abis }}
+        run: |
+          export PATH="$HOME/.cargo/bin:$PATH"
+          bash TMessagesProj/jni/prebuild/build_twidget_rust.sh
+
+      - name: Summarize size delta
+        shell: bash
+        run: |
+          set -euo pipefail
+          {
+            echo "## Rust Prebuild Size Delta"
+            echo ""
+            echo "| ABI | Archive | Before (bytes) | After (bytes) | Delta (bytes) |"
+            echo "|---|---|---|---|---|"
+            while IFS='|' read -r abi lib before; do
+              p="TMessagesProj/jni/prebuild/lib/$abi/$lib"
+              after=0
+              if [ -f "$p" ]; then
+                after=$(wc -c < "$p" | tr -d ' ')
+              fi
+              delta=$((after - before))
+              echo "| \`$abi\` | \`$lib\` | $before | $after | $delta |"
+            done < /tmp/before_sizes.txt
+          } >> "$GITHUB_STEP_SUMMARY"
+          cat "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload slimmed prebuilds artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: rust-prebuilds-slim
+          retention-days: 14
+          path: |
+            TMessagesProj/jni/prebuild/lib/
+            TMessagesProj/jni/prebuild/include/

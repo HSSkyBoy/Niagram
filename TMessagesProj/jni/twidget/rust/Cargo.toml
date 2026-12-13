@@ -50,8 +50,11 @@ num-traits = { path = "../nova-safe/num-traits" }
 unicode-id-start = { path = "../nova-safe/oxc/vendor/unicode-id-start" }
 
 [profile.release]
+opt-level = "z"
 lto = "fat"
 codegen-units = 1
+debug = false
+incremental = false
 # Nova catches a panic and ends only the script; this crate's entries catch theirs and stop only the renderer or the
 # session. Both need unwinding.
 panic = "unwind"
