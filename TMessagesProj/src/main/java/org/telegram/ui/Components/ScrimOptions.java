@@ -347,6 +347,9 @@ public class ScrimOptions extends Dialog {
     }
 
     public static void makeGlobalBlurBitmaps(Utilities.Callback2<Bitmap, Bitmap> bitmaps) {
+        final int blurDownscale = top.nkbe.niagram.helpers.GlassConfigHelper.getMenuBlurDownscale();
+        final float downscale = blurDownscale <= 0 ? 6f : blurDownscale;
+        final int amount = blurDownscale <= 0 ? 0 : blurDownscale;
         AndroidUtilities.makeGlobalBlurBitmap(bitmap -> {
             final ColorMatrix colorMatrixBg = new ColorMatrix();
             AndroidUtilities.adjustSaturationColorMatrix(colorMatrixBg, Theme.isCurrentThemeDark() ? .04f : +.25f);
@@ -364,7 +367,7 @@ public class ScrimOptions extends Dialog {
 
             bitmap.recycle();
             bitmaps.run(bitmapBg, bitmapOptions);
-        }, 15);
+        }, downscale, amount, null, null);
     }
 
     public static void makeGlobalBlurBitmaps(View cutToContainer, Utilities.Callback2<Bitmap, Bitmap> bitmaps) {
@@ -372,6 +375,9 @@ public class ScrimOptions extends Dialog {
             makeGlobalBlurBitmaps(bitmaps);
             return;
         }
+        final int blurDownscale = top.nkbe.niagram.helpers.GlassConfigHelper.getMenuBlurDownscale();
+        final float downscale = blurDownscale <= 0 ? 6f : blurDownscale;
+        final int amount = blurDownscale <= 0 ? 0 : blurDownscale;
         AndroidUtilities.makeGlobalBlurBitmap(bitmap -> {
             if (cutToContainer.getWidth() > 0 && cutToContainer.getHeight() > 0) {
                 int[] pos = new int[2];
@@ -399,7 +405,7 @@ public class ScrimOptions extends Dialog {
 
             bitmap.recycle();
             bitmaps.run(bitmapBg, bitmapOptions);
-        }, 15);
+        }, downscale, amount, null, null);
     }
 
     private void checkBitmapMatrix() {

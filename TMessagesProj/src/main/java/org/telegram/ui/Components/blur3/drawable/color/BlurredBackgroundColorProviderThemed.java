@@ -10,25 +10,35 @@ import org.telegram.messenger.SharedConfig;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ActionBar.ThemeBind;
 
+import top.nkbe.niagram.helpers.GlassConfigHelper;
+
 public class BlurredBackgroundColorProviderThemed implements BlurredBackgroundColorProvider {
 
     private final Theme.ResourcesProvider resourcesProvider;
     private final int backgroundColorId;
     private float alpha;
+    private boolean useConfiguredAlpha;
 
     public BlurredBackgroundColorProviderThemed(Theme.ResourcesProvider resourcesProvider, int backgroundColorId) {
-        this(resourcesProvider, backgroundColorId, LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS) ? 0.85f : 0.76f);
+        this.resourcesProvider = resourcesProvider;
+        this.backgroundColorId = backgroundColorId;
+        this.useConfiguredAlpha = true;
+        this.alpha = GlassConfigHelper.getGlassAlpha();
+
+        updateColors();
     }
 
     public BlurredBackgroundColorProviderThemed(Theme.ResourcesProvider resourcesProvider, int backgroundColorId, float alpha) {
         this.resourcesProvider = resourcesProvider;
         this.backgroundColorId = backgroundColorId;
+        this.useConfiguredAlpha = false;
         this.alpha = alpha;
 
         updateColors();
     }
 
     public void setAlpha(float alpha) {
+        this.useConfiguredAlpha = false;
         this.alpha = alpha;
         updateColors();
     }
@@ -94,6 +104,9 @@ public class BlurredBackgroundColorProviderThemed implements BlurredBackgroundCo
 
     public void updateColors() {
         themeGeneration = ThemeBind.generation();
+        if (useConfiguredAlpha) {
+            alpha = GlassConfigHelper.getGlassAlpha();
+        }
         final int color = Theme.getColor(backgroundColorId, resourcesProvider);
         backgroundColor = Theme.multAlpha(color, alpha);
 

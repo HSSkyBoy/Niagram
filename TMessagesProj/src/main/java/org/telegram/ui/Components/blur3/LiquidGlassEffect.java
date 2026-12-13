@@ -11,7 +11,7 @@ import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.R;
 
 import java.util.Arrays;
-import top.nkbe.niagram.config.NyaConfig;
+import top.nkbe.niagram.helpers.GlassConfigHelper;
 
 @RequiresApi(api = 33)
 public class LiquidGlassEffect {
@@ -104,8 +104,10 @@ public class LiquidGlassEffect {
             radiusRightBottom = height * (1.0f - a);
         }
 
-        float configuredIntensity = intensity * NyaConfig.INSTANCE.getLiquidGlassIntensity().Int() / 75f;
-        float configuredAngle = (float) Math.toRadians(NyaConfig.INSTANCE.getLiquidGlassAngle().Int());
+        float configuredIntensity = intensity * GlassConfigHelper.getRefractIntensityScale();
+        float configuredThickness = Math.max(0.5f, thickness * GlassConfigHelper.getRefractThicknessScale());
+        float configuredIndex = Math.max(1.01f, index + GlassConfigHelper.getRefractIndexOffset());
+        float configuredAngle = GlassConfigHelper.getRefractAngleRadians();
 
         if (
             this.downsample != downsample ||
@@ -115,10 +117,10 @@ public class LiquidGlassEffect {
             Math.abs(this.radiusRightTop - radiusRightTop) > 0.1f ||
             Math.abs(this.radiusRightBottom - radiusRightBottom) > 0.1f ||
             Math.abs(this.radiusLeftBottom - radiusLeftBottom) > 0.1f ||
-            Math.abs(this.thickness - thickness) > 0.1f ||
+            Math.abs(this.thickness - configuredThickness) > 0.1f ||
             Math.abs(this.intensity - configuredIntensity) > 0.001f ||
             Math.abs(this.angle - configuredAngle) > 0.001f ||
-            Math.abs(this.index - index) > 0.1f ||
+            Math.abs(this.index - configuredIndex) > 0.01f ||
             this.foregroundColor != foregroundColor ||
             arrowChanged
         ) {
@@ -146,14 +148,14 @@ public class LiquidGlassEffect {
             this.radiusRightTop = radiusRightTop;
             this.radiusLeftBottom = radiusLeftBottom;
             this.radiusLeftTop = radiusLeftTop;
-            this.thickness = thickness;
+            this.thickness = configuredThickness;
 
             shader.setFloatUniform("size", width / 2 * scale, height / 2 * scale);
             shader.setFloatUniform("radius", radiusRightBottom * scale, radiusRightTop * scale, radiusLeftBottom * scale, radiusLeftTop * scale);
-            shader.setFloatUniform("thickness", thickness * scale);
+            shader.setFloatUniform("thickness", configuredThickness * scale);
             shader.setFloatUniform("refract_intensity", this.intensity = configuredIntensity);
             shader.setFloatUniform("refract_angle", this.angle = configuredAngle);
-            shader.setFloatUniform("refract_index", this.index = index);
+            shader.setFloatUniform("refract_index", this.index = configuredIndex);
             shader.setFloatUniform("foreground_color_premultiplied", r, g, b, a);
             if (shader == arrowShader) {
                 shader.setFloatUniform("arrow", arrowHeight * scale, arrowTipRadius * scale, arrowFilletRadius * scale, arrowStripe * scale);

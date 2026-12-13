@@ -285,6 +285,7 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
                 add(new ConfigCellTextCheckIcon(NyaConfig.INSTANCE.getChatMenuItemLockChat(), getString(R.string.LockChat), R.drawable.baseline_lock_24));
             }}))
     ));
+    private final AbstractConfigCell collapseChatMenuNiagramRow = cellGroup.appendCell(new ConfigCellTextCheck(NyaConfig.INSTANCE.getCollapseChatMenuNiagram(), getString(R.string.CollapseChatMenuNiagramDetail)));
     private final AbstractConfigCell messageMenuRow = cellGroup.appendCell(new ConfigCellTextCheckIcon(null, "MessageMenu", null, R.drawable.msg_list, false, () ->
             showDialog(showConfigMenuWithIconAlert(this, R.string.MessageMenu, new ArrayList<>() {{
                 add(new ConfigCellTextCheckIcon(NyaConfig.INSTANCE.getShowReactions(), R.drawable.msg_reactions2));

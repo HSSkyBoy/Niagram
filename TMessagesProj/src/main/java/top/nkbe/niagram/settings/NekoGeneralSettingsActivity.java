@@ -293,10 +293,8 @@ public class NekoGeneralSettingsActivity extends BaseNekoXSettingsActivity {
 
     // Blur
     private final AbstractConfigCell headerBlur = cellGroup.appendCell(new ConfigCellHeader(getString(R.string.LiteOptionsBlur2)));
-    private final AbstractConfigCell strokeOnViews = cellGroup.appendCell(new ConfigCellTextCheck(NyaConfig.INSTANCE.getStrokeOnViews()));
+    private final AbstractConfigCell glassSettingsRow = cellGroup.appendCell(new ConfigCellText("GlassSettings", () -> presentFragment(new NekoGlassSettingsActivity())));
     private final AbstractConfigCell disableProfileAvatarBlurRow = cellGroup.appendCell(new ConfigCellTextCheck(NyaConfig.INSTANCE.getDisableProfileAvatarBlur()));
-    private final AbstractConfigCell liquidGlassAngleRow = cellGroup.appendCell(new ConfigCellCustom("LiquidGlassAngle", ConfigCellCustom.CUSTOM_ITEM_LiquidGlassAngle, true));
-    private final AbstractConfigCell liquidGlassIntensityRow = cellGroup.appendCell(new ConfigCellCustom("LiquidGlassIntensity", ConfigCellCustom.CUSTOM_ITEM_LiquidGlassIntensity, true));
     private final AbstractConfigCell dividerBlur = cellGroup.appendCell(new ConfigCellDivider());
 
     // Main Tabs
@@ -312,7 +310,6 @@ public class NekoGeneralSettingsActivity extends BaseNekoXSettingsActivity {
     private final AbstractConfigCell mainTabsHidePermissionWarningRow = cellGroup.appendCell(new ConfigCellTextCheck(NyaConfig.INSTANCE.getMainTabsHidePermissionWarning()));
     private final AbstractConfigCell mainTabsLongPressChatsRecentRow = cellGroup.appendCell(new ConfigCellTextCheck(NyaConfig.INSTANCE.getMainTabsLongPressChatsRecent()));
     private final AbstractConfigCell mainTabsSettingsOnNegativeOneRow = cellGroup.appendCell(new ConfigCellTextCheck(NyaConfig.INSTANCE.getMainTabsSettingsOnNegativeOne()));
-    private final AbstractConfigCell mainTabsLiquidGlassRow = cellGroup.appendCell(new ConfigCellTextCheck(NyaConfig.INSTANCE.getMainTabsLiquidGlass()));
     private final AbstractConfigCell hideBottomNavigationBarRow = cellGroup.appendCell(new ConfigCellTextCheck(NyaConfig.INSTANCE.getHideBottomNavigationBar()));
     private final AbstractConfigCell dividerMainTabs = cellGroup.appendCell(new ConfigCellDivider());
     private final AbstractConfigCell resetMainTabsRow = cellGroup.appendCell(new ConfigCellCustom("MainTabsResetLayout", ConfigCellCustom.CUSTOM_ITEM_MainTabsReset, true));
@@ -579,8 +576,7 @@ public class NekoGeneralSettingsActivity extends BaseNekoXSettingsActivity {
                 NyaConfig.INSTANCE.getMainTabsHideTitles().setConfigBool(!(boolean) newValue);
                 reloadUI(0);
             } else if (key.equals(NyaConfig.INSTANCE.getMainTabsAlignment().getKey())
-                    || key.equals(NyaConfig.INSTANCE.getMainTabsSettingsOnNegativeOne().getKey())
-                    || key.equals(NyaConfig.INSTANCE.getMainTabsLiquidGlass().getKey())) {
+                    || key.equals(NyaConfig.INSTANCE.getMainTabsSettingsOnNegativeOne().getKey())) {
                 reloadUI(0);
             } else if (key.equals(NyaConfig.INSTANCE.getMainTabsHidePermissionWarning().getKey())) {
                 NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.contactsPermissionBadgeCheck);
@@ -765,11 +761,7 @@ public class NekoGeneralSettingsActivity extends BaseNekoXSettingsActivity {
 
         @Override
         protected View onCreateCustomViewHolder(@NonNull ViewGroup parent, int viewType) {
-            if (viewType == ConfigCellCustom.CUSTOM_ITEM_LiquidGlassAngle) {
-                return new LiquidGlassSeekBar(mContext, true);
-            } else if (viewType == ConfigCellCustom.CUSTOM_ITEM_LiquidGlassIntensity) {
-                return new LiquidGlassSeekBar(mContext, false);
-            } else if (viewType == ConfigCellCustom.CUSTOM_ITEM_MainTabsSwitches) {
+            if (viewType == ConfigCellCustom.CUSTOM_ITEM_MainTabsSwitches) {
                 return new MainTabsSwitchGridCell(mContext);
             } else if (viewType == ConfigCellCustom.CUSTOM_ITEM_MainTabsButtonWidth) {
                 return new MainTabsWidthSeekBar(mContext);
@@ -960,52 +952,6 @@ public class NekoGeneralSettingsActivity extends BaseNekoXSettingsActivity {
             if (!bar.isDragging()) {
                 bar.setProgress(MainTabsHelper.getButtonWidthPercent() / 100f);
             }
-        }
-    }
-
-    private static class LiquidGlassSeekBar extends FrameLayout {
-        private final SeekBarView bar;
-        private final TextPaint textPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
-        private final boolean angle;
-
-        LiquidGlassSeekBar(Context context, boolean angle) {
-            super(context);
-            this.angle = angle;
-            setWillNotDraw(false);
-            textPaint.setTextSize(AndroidUtilities.dp(14));
-            bar = new SeekBarView(context);
-            bar.setReportChanges(true);
-            bar.setDelegate(new SeekBarView.SeekBarViewDelegate() {
-                @Override
-                public void onSeekBarDrag(boolean stop, float progress) {
-                    if (angle) {
-                        NyaConfig.INSTANCE.getLiquidGlassAngle().setConfigInt(Math.round(progress * 360f));
-                    } else {
-                        NyaConfig.INSTANCE.getLiquidGlassIntensity().setConfigInt(Math.round(progress * 150f));
-                    }
-                    invalidate();
-                }
-
-                @Override
-                public void onSeekBarPressed(boolean pressed) {}
-            });
-            addView(bar, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 38, Gravity.LEFT | Gravity.TOP, 12, 23, 52, 5));
-        }
-
-        @Override
-        protected void onDraw(Canvas canvas) {
-            textPaint.setColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
-            canvas.drawText(LocaleController.getString(angle ? R.string.LiquidGlassAngle : R.string.LiquidGlassIntensity), AndroidUtilities.dp(21), AndroidUtilities.dp(20), textPaint);
-            textPaint.setColor(Theme.getColor(Theme.key_windowBackgroundWhiteValueText));
-            String value = angle ? NyaConfig.INSTANCE.getLiquidGlassAngle().Int() + "°" : NyaConfig.INSTANCE.getLiquidGlassIntensity().Int() + "%";
-            canvas.drawText(value, getMeasuredWidth() - AndroidUtilities.dp(47), AndroidUtilities.dp(47), textPaint);
-        }
-
-        @Override
-        protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-            super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(66), MeasureSpec.EXACTLY));
-            float value = angle ? NyaConfig.INSTANCE.getLiquidGlassAngle().Int() / 360f : NyaConfig.INSTANCE.getLiquidGlassIntensity().Int() / 150f;
-            bar.setProgress(value);
         }
     }
 
@@ -1207,8 +1153,7 @@ public class NekoGeneralSettingsActivity extends BaseNekoXSettingsActivity {
                 mainTabsButtonWidthRow,
                 mainTabsAlignmentRow,
                 mainTabsHidePermissionWarningRow,
-                mainTabsLongPressChatsRecentRow,
-                mainTabsLiquidGlassRow
+                mainTabsLongPressChatsRecentRow
         };
         if (listAdapter == null) {
             if (hideBottomNavigationBar) {

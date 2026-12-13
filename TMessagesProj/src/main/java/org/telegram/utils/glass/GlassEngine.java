@@ -659,6 +659,7 @@ public class GlassEngine {
 
     private static GlassSettings glassSettings;
     private static int glassSettingsGenerationId;
+    private static int glassParamsGeneration;
 
     private static void checkGlassSettings() {
         final boolean isBlurEnabled = LiteMode.isEnabled(LiteMode.FLAG_CHAT_BLUR);
@@ -666,12 +667,18 @@ public class GlassEngine {
 
         final boolean glassSettingsInvalidated = glassSettings == null
             || glassSettings.isBlurEnabled != isBlurEnabled
-            || glassSettings.isLiquidGlassEnabled != isLiquidGlassEnabled;
+            || glassSettings.isLiquidGlassEnabled != isLiquidGlassEnabled
+            || glassSettings.paramsGeneration != glassParamsGeneration;
 
         if (glassSettingsInvalidated) {
-            glassSettings = new GlassSettings(isBlurEnabled, isLiquidGlassEnabled);
+            glassSettings = new GlassSettings(isBlurEnabled, isLiquidGlassEnabled, glassParamsGeneration);
             glassSettingsGenerationId++;
         }
+    }
+
+    public static void notifyGlassParamsChanged() {
+        glassParamsGeneration++;
+        checkGlassSettings();
     }
 
     public static GlassSettings getCurrentGlassSettings() {

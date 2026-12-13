@@ -4183,7 +4183,7 @@ public class ChatActivity extends BaseFragment implements
                 if (!BlurredBackgroundProviderImpl.checkBlurEnabled(currentAccount, themeDelegate)) {
                     return 0xFFFFFFFF;
                 }
-                return ColorUtils.setAlphaComponent(0xFFFFFFFF, LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS) ? 217 : 194);
+                return ColorUtils.setAlphaComponent(0xFFFFFFFF, Math.round(top.nkbe.niagram.helpers.GlassConfigHelper.getGlassAlpha() * 255f));
             }
         };
         blurredBackgroundColorProviderAccentSend = new BlurredBackgroundColorProviderThemed(themeDelegate, Theme.key_chat_messagePanelSend) {
@@ -5206,35 +5206,56 @@ public class ChatActivity extends BaseFragment implements
                     LocaleController.getString(UserObject.isBotForum(currentUser) ? R.string.ClearAllHistory : R.string.ClearHistory));
             }
             boolean addedSettings = false;
-            if (NyaConfig.INSTANCE.getChatMenuItemToBeginning().Bool()) headerItem.lazilyAddSubItem(to_the_beginning, R.drawable.ic_upward, getString(R.string.ToTheBeginning));
-            if (NyaConfig.INSTANCE.getChatMenuItemGoToMessage().Bool()) headerItem.lazilyAddSubItem(to_the_message, R.drawable.msg_go_up, getString(R.string.ToTheMessage));
-            if (NyaConfig.INSTANCE.getChatMenuItemMyRecentMessages().Bool()
+            final boolean showToBeginning = NyaConfig.INSTANCE.getChatMenuItemToBeginning().Bool();
+            final boolean showGoToMessage = NyaConfig.INSTANCE.getChatMenuItemGoToMessage().Bool();
+            final boolean showRecentMessages = NyaConfig.INSTANCE.getChatMenuItemMyRecentMessages().Bool()
                     && dialog_id != 0 && !isInPreviewMode() && !inBubbleMode && searchItem != null
                     && (!isThreadChat() || isTopic)
                     && getUserConfig().getCurrentUser() != null && !UserObject.isReplyUser(currentUser)
-                    && (currentChat == null || ChatObject.isMegagroup(currentChat) || !ChatObject.isChannel(currentChat))) {
-                headerItem.lazilyAddSubItem(nkbtn_my_recent_messages, R.drawable.menu_recent, getString(R.string.MyRecentMessages));
-            }
-            if (NyaConfig.INSTANCE.getShowAddToBookmark().Bool()) {
-                bookmarksItem = headerItem.lazilyAddSubItem(nkbtn_bookmarks_manager, R.drawable.msg_fave, getString(R.string.BookmarksManager));
-                headerItem.setSubItemShown(nkbtn_bookmarks_manager, BookmarksHelper.getBookmarkedMessageIds(currentAccount, dialog_id).length > 0);
-            }
-            hideTitleItem = NyaConfig.INSTANCE.getChatMenuItemHideTitle().Bool() ? headerItem.lazilyAddSubItem(nkheaderbtn_hide_title, R.drawable.hide_title, getString(R.string.HideTitle)) : null;
-            if (NyaConfig.INSTANCE.getChatMenuItemViewDeleted().Bool() && NyaConfig.INSTANCE.getEnableSaveDeletedMessages().Bool()) headerItem.lazilyAddSubItem(nkbtn_viewDeleted, R.drawable.msg_view_file, getString(R.string.ViewDeleted));
-            if (NyaConfig.INSTANCE.getChatMenuItemClearDeleted().Bool() && NyaConfig.INSTANCE.getEnableSaveDeletedMessages().Bool()) headerItem.lazilyAddSubItem(nkbtn_clearDeleted, R.drawable.msg_clear, getString(R.string.ClearDeleted));
-            if (ReactionLatencyHelper.isEnabled() && currentChat != null && !ChatObject.isChannelAndNotMegaGroup(currentChat)) {
-                headerItem.lazilyAddSubItem(shortcuts_auto_reaction, R.drawable.msg_fave, LocaleController.getString(R.string.AutoReactionMonitor));
-            }
-            if (dialog_id != 0) {
-                boolean isLocked = top.nkbe.niagram.helpers.ChatLockManager.isChatLocked(currentAccount, dialog_id);
-                if (NyaConfig.INSTANCE.getChatMenuItemLockChat().Bool() || isLocked) {
-                    headerItem.lazilyAddSubItem(nkbtn_lock_chat, isLocked ? R.drawable.menu_unlock : R.drawable.baseline_lock_24, LocaleController.getString(isLocked ? R.string.UnlockChat : R.string.LockChat));
+                    && (currentChat == null || ChatObject.isMegagroup(currentChat) || !ChatObject.isChannel(currentChat));
+            final boolean showBookmarks = NyaConfig.INSTANCE.getShowAddToBookmark().Bool();
+            final boolean showHideTitle = NyaConfig.INSTANCE.getChatMenuItemHideTitle().Bool();
+            final boolean showViewDeleted = NyaConfig.INSTANCE.getChatMenuItemViewDeleted().Bool() && NyaConfig.INSTANCE.getEnableSaveDeletedMessages().Bool();
+            final boolean showClearDeleted = NyaConfig.INSTANCE.getChatMenuItemClearDeleted().Bool() && NyaConfig.INSTANCE.getEnableSaveDeletedMessages().Bool();
+            final boolean showAutoReaction = ReactionLatencyHelper.isEnabled() && currentChat != null && !ChatObject.isChannelAndNotMegaGroup(currentChat);
+            final boolean isChatLocked = dialog_id != 0 && top.nkbe.niagram.helpers.ChatLockManager.isChatLocked(currentAccount, dialog_id);
+            final boolean showLockChat = dialog_id != 0 && (NyaConfig.INSTANCE.getChatMenuItemLockChat().Bool() || isChatLocked);
+            final boolean showDeleteOwn = !isTopic && NyaConfig.INSTANCE.getChatMenuItemDeleteOwnMessages().Bool()
+                    && (ChatObject.isMegagroup(currentChat) || currentChat != null && !ChatObject.isChannel(currentChat));
+
+            if (NyaConfig.INSTANCE.getCollapseChatMenuNiagram().Bool()) {
+                bookmarksItem = null;
+                hideTitleItem = null;
+                final boolean hasAnyNiagramOverflowItem = showToBeginning || showGoToMessage || showRecentMessages
+                        || (showBookmarks && BookmarksHelper.getBookmarkedMessageIds(currentAccount, dialog_id).length > 0)
+                        || showHideTitle || showViewDeleted || showClearDeleted || showAutoReaction || showLockChat || showDeleteOwn;
+                if (hasAnyNiagramOverflowItem) {
+                    headerItem.lazilyAddSwipeBackItem(R.drawable.msg_settings_old, null, getString(R.string.NiagramX), () ->
+                        buildNiagramOverflowSubMenu(context, showToBeginning, showGoToMessage, showRecentMessages, showBookmarks, showHideTitle, showViewDeleted, showClearDeleted, showAutoReaction, showLockChat, showDeleteOwn)
+                    );
+                }
+            } else {
+                if (showToBeginning) headerItem.lazilyAddSubItem(to_the_beginning, R.drawable.ic_upward, getString(R.string.ToTheBeginning));
+                if (showGoToMessage) headerItem.lazilyAddSubItem(to_the_message, R.drawable.msg_go_up, getString(R.string.ToTheMessage));
+                if (showRecentMessages) headerItem.lazilyAddSubItem(nkbtn_my_recent_messages, R.drawable.menu_recent, getString(R.string.MyRecentMessages));
+                if (showBookmarks) {
+                    bookmarksItem = headerItem.lazilyAddSubItem(nkbtn_bookmarks_manager, R.drawable.msg_fave, getString(R.string.BookmarksManager));
+                    headerItem.setSubItemShown(nkbtn_bookmarks_manager, BookmarksHelper.getBookmarkedMessageIds(currentAccount, dialog_id).length > 0);
+                }
+                hideTitleItem = showHideTitle ? headerItem.lazilyAddSubItem(nkheaderbtn_hide_title, R.drawable.hide_title, getString(R.string.HideTitle)) : null;
+                if (showViewDeleted) headerItem.lazilyAddSubItem(nkbtn_viewDeleted, R.drawable.msg_view_file, getString(R.string.ViewDeleted));
+                if (showClearDeleted) headerItem.lazilyAddSubItem(nkbtn_clearDeleted, R.drawable.msg_clear, getString(R.string.ClearDeleted));
+                if (showAutoReaction) {
+                    headerItem.lazilyAddSubItem(shortcuts_auto_reaction, R.drawable.msg_fave, LocaleController.getString(R.string.AutoReactionMonitor));
+                }
+                if (showLockChat) {
+                    headerItem.lazilyAddSubItem(nkbtn_lock_chat, isChatLocked ? R.drawable.menu_unlock : R.drawable.baseline_lock_24, LocaleController.getString(isChatLocked ? R.string.UnlockChat : R.string.LockChat));
+                }
+                if (showDeleteOwn) {
+                    headerItem.lazilyAddSubItem(nkheaderbtn_zibi, R.drawable.msg_delete, LocaleController.getString(R.string.DeleteAllFromSelf));
                 }
             }
             if (!isTopic) {
-                if (NyaConfig.INSTANCE.getChatMenuItemDeleteOwnMessages().Bool() && (ChatObject.isMegagroup(currentChat) || currentChat != null && !ChatObject.isChannel(currentChat))) {
-                    headerItem.lazilyAddSubItem(nkheaderbtn_zibi, R.drawable.msg_delete, LocaleController.getString(R.string.DeleteAllFromSelf));
-                }
                 if (ChatObject.isChannel(currentChat) && !currentChat.creator) {
                     if (!ChatObject.isNotInChat(currentChat)) {
                         if (currentChat.monoforum) {
@@ -48813,6 +48834,74 @@ public class ChatActivity extends BaseFragment implements
                 clearSelectionMode();
             });
         }
+    }
+
+    private ActionBarPopupWindow.ActionBarPopupWindowLayout buildNiagramOverflowSubMenu(
+            Context context,
+            boolean showToBeginning,
+            boolean showGoToMessage,
+            boolean showRecentMessages,
+            boolean showBookmarks,
+            boolean showHideTitle,
+            boolean showViewDeleted,
+            boolean showClearDeleted,
+            boolean showAutoReaction,
+            boolean showLockChat,
+            boolean showDeleteOwn
+    ) {
+        ActionBarPopupWindow.ActionBarPopupWindowLayout layout = new ActionBarPopupWindow.ActionBarPopupWindowLayout(context, R.drawable.popup_fixed_alert, getResourceProvider(), ActionBarPopupWindow.ActionBarPopupWindowLayout.FLAG_USE_SWIPEBACK);
+        ActionBarMenuSubItem backItem = new ActionBarMenuSubItem(context, true, false, getResourceProvider());
+        backItem.setTextAndIcon(getString(R.string.Back), R.drawable.msg_arrow_back);
+        backItem.setOnClickListener(v -> {
+            if (headerItem != null && headerItem.getPopupLayout() != null && headerItem.getPopupLayout().getSwipeBack() != null) {
+                headerItem.getPopupLayout().getSwipeBack().closeForeground();
+            }
+        });
+        layout.addView(backItem, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48));
+        layout.addView(new ActionBarPopupWindow.GapView(context, getResourceProvider()), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 8));
+
+        if (showToBeginning) addNiagramOverflowSubMenuItem(layout, to_the_beginning, R.drawable.ic_upward, getString(R.string.ToTheBeginning));
+        if (showGoToMessage) addNiagramOverflowSubMenuItem(layout, to_the_message, R.drawable.msg_go_up, getString(R.string.ToTheMessage));
+        if (showRecentMessages) addNiagramOverflowSubMenuItem(layout, nkbtn_my_recent_messages, R.drawable.menu_recent, getString(R.string.MyRecentMessages));
+        if (showBookmarks && BookmarksHelper.getBookmarkedMessageIds(currentAccount, dialog_id).length > 0) {
+            addNiagramOverflowSubMenuItem(layout, nkbtn_bookmarks_manager, R.drawable.msg_fave, getString(R.string.BookmarksManager));
+        }
+        if (showHideTitle) addNiagramOverflowSubMenuItem(layout, nkheaderbtn_hide_title, R.drawable.hide_title, getString(R.string.HideTitle));
+        if (showViewDeleted) addNiagramOverflowSubMenuItem(layout, nkbtn_viewDeleted, R.drawable.msg_view_file, getString(R.string.ViewDeleted));
+        if (showClearDeleted) addNiagramOverflowSubMenuItem(layout, nkbtn_clearDeleted, R.drawable.msg_clear, getString(R.string.ClearDeleted));
+        if (showAutoReaction) addNiagramOverflowSubMenuItem(layout, shortcuts_auto_reaction, R.drawable.msg_fave, LocaleController.getString(R.string.AutoReactionMonitor));
+        if (showLockChat) {
+            boolean isLocked = top.nkbe.niagram.helpers.ChatLockManager.isChatLocked(currentAccount, dialog_id);
+            ActionBarMenuSubItem lockItem = addNiagramOverflowSubMenuItem(layout, nkbtn_lock_chat, isLocked ? R.drawable.menu_unlock : R.drawable.baseline_lock_24, LocaleController.getString(isLocked ? R.string.UnlockChat : R.string.LockChat));
+            lockItem.setOnClickListener(v -> {
+                if (headerItem != null) {
+                    headerItem.closeSubMenu();
+                }
+                if (actionBar != null && actionBar.actionBarMenuOnItemClick != null) {
+                    actionBar.actionBarMenuOnItemClick.onItemClick(nkbtn_lock_chat);
+                }
+                boolean nowLocked = !isLocked;
+                lockItem.setTextAndIcon(LocaleController.getString(nowLocked ? R.string.UnlockChat : R.string.LockChat), nowLocked ? R.drawable.menu_unlock : R.drawable.baseline_lock_24);
+            });
+        }
+        if (showDeleteOwn) addNiagramOverflowSubMenuItem(layout, nkheaderbtn_zibi, R.drawable.msg_delete, LocaleController.getString(R.string.DeleteAllFromSelf));
+        return layout;
+    }
+
+    private ActionBarMenuSubItem addNiagramOverflowSubMenuItem(ActionBarPopupWindow.ActionBarPopupWindowLayout layout, int id, int iconRes, String text) {
+        ActionBarMenuSubItem subItem = new ActionBarMenuSubItem(layout.getContext(), false, false, getResourceProvider());
+        subItem.setTextAndIcon(text, iconRes);
+        subItem.setMinimumWidth(dp(196));
+        subItem.setOnClickListener(v -> {
+            if (headerItem != null) {
+                headerItem.closeSubMenu();
+            }
+            if (actionBar != null && actionBar.actionBarMenuOnItemClick != null) {
+                actionBar.actionBarMenuOnItemClick.onItemClick(id);
+            }
+        });
+        layout.addView(subItem, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48));
+        return subItem;
     }
 
     private void nkbtn_onclick(int id) {

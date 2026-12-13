@@ -2081,17 +2081,53 @@ object NyaConfig {
             ConfigItem.configTypeBool,
             false
         )
-    val liquidGlassAngle =
+    val glassOpacity =
         addConfig(
-            "LiquidGlassAngle",
+            "GlassOpacity",
+            ConfigItem.configTypeInt,
+            75
+        )
+    val glassMainTabsOpacity =
+        addConfig(
+            "GlassMainTabsOpacity",
+            ConfigItem.configTypeInt,
+            75
+        )
+    val glassMenuOpacity =
+        addConfig(
+            "GlassMenuOpacity",
+            ConfigItem.configTypeInt,
+            78
+        )
+    val glassMenuBlur =
+        addConfig(
+            "GlassMenuBlur",
+            ConfigItem.configTypeInt,
+            50
+        )
+    val glassRimStrength =
+        addConfig(
+            "GlassRimStrength",
+            ConfigItem.configTypeInt,
+            100
+        )
+    val glassRefractStrength =
+        addConfig(
+            "GlassRefractStrength",
+            ConfigItem.configTypeInt,
+            100
+        )
+    val glassRefractAngle =
+        addConfig(
+            "GlassRefractAngle",
             ConfigItem.configTypeInt,
             0
         )
-    val liquidGlassIntensity =
+    val collapseChatMenuNiagram =
         addConfig(
-            "LiquidGlassIntensity",
-            ConfigItem.configTypeInt,
-            75
+            "CollapseChatMenuNiagram",
+            ConfigItem.configTypeBool,
+            false
         )
     val hideBottomNavigationBar =
         addConfig(
