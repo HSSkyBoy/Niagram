@@ -98,19 +98,11 @@ public abstract class BaseNekoSettingsActivity extends BaseFragment {
 
     @Override
     public View createView(Context context) {
-        fragmentView = new BlurContentView(context);
+        fragmentView = new SizeNotifierFrameLayout(context);
         fragmentView.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundGray));
         SizeNotifierFrameLayout frameLayout = (SizeNotifierFrameLayout) fragmentView;
 
-        actionBar.setDrawBlurBackground(frameLayout);
-
         listView = new BlurredRecyclerView(context);
-        listView.addOnScrollListener(new RecyclerView.OnScrollListener() {
-            @Override
-            public void onScrolled(@NonNull RecyclerView recyclerView, int dx, int dy) {
-                frameLayout.invalidateBlur();
-            }
-        });
         listView.additionalClipBottom = dp(200);
         listView.setLayoutManager(layoutManager = new LinearLayoutManager(context, LinearLayoutManager.VERTICAL, false));
         listView.setVerticalScrollBarEnabled(false);
@@ -295,41 +287,6 @@ public abstract class BaseNekoSettingsActivity extends BaseFragment {
     public void onInsets(int left, int top, int right, int bottom) {
         listView.setPadding(0, 0, 0, bottom);
         listView.setClipToPadding(false);
-    }
-
-    private class BlurContentView extends SizeNotifierFrameLayout {
-
-        public Paint blurScrimPaint = new Paint();
-        Rect rectTmp = new Rect();
-
-        public BlurContentView(Context context) {
-            super(context);
-            needBlur = hasWhiteActionBar();
-            blurBehindViews.add(this);
-        }
-
-        @Override
-        protected void drawList(Canvas blurCanvas, boolean top, ArrayList<IViewWithInvalidateCallback> views) {
-            for (int j = 0; j < listView.getChildCount(); j++) {
-                View child = listView.getChildAt(j);
-                if (child.getY() < listView.blurTopPadding + dp(100)) {
-                    int restore = blurCanvas.save();
-                    blurCanvas.translate(getX() + child.getX(), getY() + listView.getY() + child.getY());
-                    child.draw(blurCanvas);
-                    blurCanvas.restoreToCount(restore);
-                }
-            }
-        }
-
-        @Override
-        protected void dispatchDraw(Canvas canvas) {
-            super.dispatchDraw(canvas);
-            if (hasWhiteActionBar() && listView.canScrollVertically(-1)) {
-                rectTmp.set(0, 0, getMeasuredWidth(), 1);
-                blurScrimPaint.setColor(getThemedColor(Theme.key_divider));
-                drawBlurRect(canvas, getY(), rectTmp, blurScrimPaint, true);
-            }
-        }
     }
 
     protected abstract class BaseListAdapter extends RecyclerListView.SelectionAdapter {

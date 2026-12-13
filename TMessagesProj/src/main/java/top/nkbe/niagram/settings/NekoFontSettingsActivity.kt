@@ -127,41 +127,10 @@ class NekoFontSettingsActivity : BaseFragment() {
             }
         })
 
-        val blurPaint = Paint()
-        val rectTmp = Rect()
-        val frameLayout = object : SizeNotifierFrameLayout(context) {
-            init {
-                needBlur = true
-                blurBehindViews.add(this)
-            }
-
-            override fun drawList(blurCanvas: Canvas, top: Boolean, views: ArrayList<IViewWithInvalidateCallback>?) {
-                val lv = listView ?: return
-                for (j in 0 until lv.childCount) {
-                    val child = lv.getChildAt(j)
-                    if (child.y < lv.blurTopPadding + dp(100f)) {
-                        val restore = blurCanvas.save()
-                        blurCanvas.translate(x + child.x, y + lv.y + child.y)
-                        child.draw(blurCanvas)
-                        blurCanvas.restoreToCount(restore)
-                    }
-                }
-            }
-
-            override fun dispatchDraw(canvas: Canvas) {
-                super.dispatchDraw(canvas)
-                val lv = listView
-                if (lv != null && lv.canScrollVertically(-1)) {
-                    rectTmp.set(0, 0, measuredWidth, 1)
-                    blurPaint.color = getThemedColor(Theme.key_divider)
-                    drawBlurRect(canvas, y, rectTmp, blurPaint, true)
-                }
-            }
-        }.apply {
+        val frameLayout = SizeNotifierFrameLayout(context).apply {
             setBackgroundColor(getThemedColor(Theme.key_windowBackgroundGray))
         }
         fragmentView = frameLayout
-        actionBar.setDrawBlurBackground(frameLayout)
 
         listView = BlurredRecyclerView(context).apply {
             additionalClipBottom = dp(200f)
@@ -170,11 +139,6 @@ class NekoFontSettingsActivity : BaseFragment() {
             itemAnimator = DefaultItemAnimator()
             setVerticalScrollBarEnabled(false)
             setSections(dp(16f), dp(24f).toFloat(), true)
-            addOnScrollListener(object : RecyclerView.OnScrollListener() {
-                override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
-                    frameLayout.invalidateBlur()
-                }
-            })
         }
         frameLayout.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT.toFloat()))
         actionBar.setAdaptiveBackground(listView)

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Every Rust library of libtmessages (tlottie, tinyasr, tinylid, Wallet Engine through gram-wallet, the MTProto
-# engine) as one static archive per ABI, libtgrust.a: one copy of core / alloc / std under all of them, one
+# engine, the widgets' client share in twidget/client over the twidget and widget-sandbox submodules) as one static
+# archive per ABI, libtgrust.a: one copy of core / alloc / std under all of them, one
 # toolchain (jni/rust-bundle/rust-toolchain.toml), LTO across the libraries.
 #
 #   ./build_rust_bundle.sh        (ABIS="arm64-v8a" for one ABI)
@@ -18,7 +19,8 @@ bundle_dir=$(CDPATH= cd -- "$SCRIPT_DIR/../rust-bundle" && pwd)
 jni_dir=$(CDPATH= cd -- "$SCRIPT_DIR/.." && pwd)
 profile=release
 
-for source in tlottie wallet-engine gram-wallet mtproto-engine/crates/mtproto-ffi; do
+for source in tlottie tinyasr tinylid wallet-engine gram-wallet mtproto-engine/crates/mtproto-ffi twidget/client \
+    twidget/twidget/rust/crates/filters twidget/widget-sandbox/packages/rust/crates/gesture; do
   if [ ! -f "$jni_dir/$source/Cargo.toml" ]; then
     echo "error: $source not found in $jni_dir (git submodule update --init)" >&2
     exit 1
@@ -118,7 +120,7 @@ for abi in $ABIS; do
   # The Rust code keeps its unwind tables (.eh_frame): panics abort, so nothing unwinds through it, but crash reports
   # and profilers walk the stack with them. RUST_UNWIND_TABLES=no drops them (about 340 KB on arm64) at the cost
   # of stacks that stop at the first Rust frame.
-  if [ "${RUST_UNWIND_TABLES:-no}" = no ]; then
+  if [ "${RUST_UNWIND_TABLES:-yes}" = no ]; then
     append_rustflag "-Cforce-unwind-tables=no"
   fi
   if [ "$abi" = arm64-v8a ]; then
@@ -159,7 +161,10 @@ for abi in $ABIS; do
   "$lld" -r --whole-archive "$artifact" -o "$prelinked"
   "$objcopy" --wildcard \
     --keep-global-symbol='tlottie_*' \
+    --keep-global-symbol='tinyasr_*' \
+    --keep-global-symbol='tinylid_*' \
     --keep-global-symbol='mt_*' \
+    --keep-global-symbol='twc_*' \
     --keep-global-symbol='uniffi_*' \
     --keep-global-symbol='UNIFFI_*' \
     --keep-global-symbol='ffi_wallet_*' \
@@ -167,7 +172,7 @@ for abi in $ABIS; do
     "$prelinked"
   # The precompiled standard library brings its unwind tables in its bitcode whatever the flag above says: drop
   # the section itself (nothing in the object refers to it).
-  if [ "${RUST_UNWIND_TABLES:-no}" = no ]; then
+  if [ "${RUST_UNWIND_TABLES:-yes}" = no ]; then
     "$objcopy" --remove-section=.eh_frame --remove-section=.rela.eh_frame "$prelinked"
   fi
 
@@ -200,8 +205,8 @@ source_commit() {
   printf '%s' "$commit"
 }
 sources="rustc=$("$RUSTC" --version | cut -d' ' -f2)"
-for source in tlottie wallet-engine mtproto-engine; do
-  sources="$sources $source=$(source_commit "$source")"
+for source in tlottie tinyasr tinylid wallet-engine mtproto-engine twidget/twidget twidget/widget-sandbox; do
+  sources="$sources ${source#twidget/}=$(source_commit "$source")"
 done
 record="$INCLUDE_DIR/RUST_BUNDLE_COMMITS"
 mkdir -p "$INCLUDE_DIR"
@@ -212,9 +217,10 @@ for abi in $ABIS; do
 done
 echo "Wrote $record"
 
-mkdir -p "$INCLUDE_DIR/mtproto_engine"
+mkdir -p "$INCLUDE_DIR/tinyasr" "$INCLUDE_DIR/mtproto_engine"
+cp "$jni_dir/tinyasr/include/tinyasr.h" "$INCLUDE_DIR/tinyasr/tinyasr.h"
 cp "$jni_dir/mtproto-engine/crates/mtproto-ffi/include/mtproto_engine.h" "$INCLUDE_DIR/mtproto_engine/mtproto_engine.h"
-chmod 0644 "$INCLUDE_DIR/mtproto_engine/mtproto_engine.h"
-echo "Wrote $INCLUDE_DIR/mtproto_engine/mtproto_engine.h"
+chmod 0644 "$INCLUDE_DIR/tinyasr/tinyasr.h" "$INCLUDE_DIR/mtproto_engine/mtproto_engine.h"
+echo "Wrote $INCLUDE_DIR/tinyasr/tinyasr.h, $INCLUDE_DIR/mtproto_engine/mtproto_engine.h"
 
 echo "All Rust bundle Android archives are ready."
