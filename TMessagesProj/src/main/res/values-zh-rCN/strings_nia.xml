@@ -1006,4 +1006,8 @@
     <string name="ChatHeaderResetDone">已重置为默认标题栏设置</string>
     <string name="ChatHeaderPreviewTitle">Niagram Chat</string>
     <string name="ChatHeaderPreviewSubtitle">224 位成员</string>
+    <string name="GlassMenuBlurChatBg">消息菜单模糊聊天背景</string>
+    <string name="GlassMenuBlurChatBgInfo">打开消息菜单时模糊后方聊天背景，强度沿用“菜单背景模糊”滑块。</string>
+    <string name="GlassMenuSlideSelect">菜单长按滑动选动作</string>
+    <string name="GlassMenuSlideSelectInfo">在弹出菜单上滑动即可高亮并松手触发（超长可滚动菜单需短按住约 0.16 秒后进入滑选）。</string>
 </resources>

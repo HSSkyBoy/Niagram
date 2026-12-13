@@ -1,5 +1,6 @@
 package top.nkbe.niagram.helpers;
 
+import org.telegram.messenger.LiteMode;
 import org.telegram.utils.glass.GlassEngine;
 
 import top.nkbe.niagram.config.NyaConfig;
@@ -15,6 +16,8 @@ public final class GlassConfigHelper {
     public static final int DEFAULT_RIM_STRENGTH = 100;
     public static final int DEFAULT_REFRACT_STRENGTH = 100;
     public static final int DEFAULT_REFRACT_ANGLE = 0;
+    public static final boolean DEFAULT_MENU_BLUR_CHAT_BG = false;
+    public static final boolean DEFAULT_MENU_SLIDE_SELECT = true;
 
     private GlassConfigHelper() {
     }
@@ -106,6 +109,26 @@ public final class GlassConfigHelper {
         return (float) Math.toRadians(NyaConfig.INSTANCE.getGlassRefractAngle().Int());
     }
 
+    public static boolean shouldBlurChatBehindMenu(
+            boolean prefEnabled,
+            boolean blurSupported,
+            boolean blurFlagEnabled,
+            int blurDownscale) {
+        return prefEnabled && blurSupported && blurFlagEnabled && blurDownscale > 0;
+    }
+
+    public static boolean isMenuBlurChatBgEnabled() {
+        return shouldBlurChatBehindMenu(
+                NyaConfig.INSTANCE.getGlassMenuBlurChatBg().Bool(),
+                LiteMode.isBlurSupported(),
+                LiteMode.isEnabled(LiteMode.FLAG_CHAT_BLUR),
+                getMenuBlurDownscale());
+    }
+
+    public static boolean isMenuSlideSelectEnabled() {
+        return NyaConfig.INSTANCE.getGlassMenuSlideSelect().Bool();
+    }
+
     public static void resetDefaults() {
         NyaConfig.INSTANCE.getGlassOpacity().setConfigInt(DEFAULT_GLASS_OPACITY);
         NyaConfig.INSTANCE.getGlassMainTabsOpacity().setConfigInt(DEFAULT_MAIN_TABS_OPACITY);
@@ -114,6 +137,8 @@ public final class GlassConfigHelper {
         NyaConfig.INSTANCE.getGlassRimStrength().setConfigInt(DEFAULT_RIM_STRENGTH);
         NyaConfig.INSTANCE.getGlassRefractStrength().setConfigInt(DEFAULT_REFRACT_STRENGTH);
         NyaConfig.INSTANCE.getGlassRefractAngle().setConfigInt(DEFAULT_REFRACT_ANGLE);
+        NyaConfig.INSTANCE.getGlassMenuBlurChatBg().setConfigBool(DEFAULT_MENU_BLUR_CHAT_BG);
+        NyaConfig.INSTANCE.getGlassMenuSlideSelect().setConfigBool(DEFAULT_MENU_SLIDE_SELECT);
         NyaConfig.INSTANCE.getStrokeOnViews().setConfigBool(true);
         NyaConfig.INSTANCE.getMainTabsLiquidGlass().setConfigBool(true);
         GlassEngine.notifyGlassParamsChanged();

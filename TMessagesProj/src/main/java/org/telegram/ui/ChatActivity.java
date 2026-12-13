@@ -414,6 +414,7 @@ import top.nkbe.niagram.filters.ReactionFilter;
 import top.nkbe.niagram.filters.RegexFilterEditActivity;
 import top.nkbe.niagram.helpers.ChatHeaderConfigHelper;
 import top.nkbe.niagram.helpers.ChatsHelper;
+import top.nkbe.niagram.helpers.GlassConfigHelper;
 import top.nkbe.niagram.helpers.MessageHelper;
 import top.nkbe.niagram.helpers.ReactionLatencyHelper;
 import top.nkbe.niagram.helpers.TranscribeHelper;
@@ -5012,7 +5013,10 @@ public class ChatActivity extends BaseFragment implements
             headerItem.setSubMenuDelegate(new ActionBarMenuItem.ActionBarSubMenuItemDelegate() {
                 @Override
                 public void onShowSubMenu() {
-                    updateScrimSourceBitmap();
+                    final boolean blurMenuChatBg = GlassConfigHelper.isMenuBlurChatBgEnabled();
+            if (!blurMenuChatBg) {
+                updateScrimSourceBitmap();
+            }
                 }
 
                 @Override
@@ -13673,7 +13677,10 @@ public class ChatActivity extends BaseFragment implements
 
             blurredView.setTag(1);
 
-            updateScrimSourceBitmap();
+            final boolean blurMenuChatBg = GlassConfigHelper.isMenuBlurChatBgEnabled();
+            if (!blurMenuChatBg) {
+                updateScrimSourceBitmap();
+            }
         } else if (!show && blurredView != null && blurredView.getTag() != null) {
             blurredView.animate().setListener(null).cancel();
             blurredView.animate().setListener(new HideViewAfterAnimation(blurredView)).alpha(0).start();
@@ -34741,7 +34748,10 @@ public class ChatActivity extends BaseFragment implements
             ThemeBind.backgroundColor(popupLayout, Theme.key_actionBarDefaultSubmenuBackground, getResourceProvider());
             MessageSeenView messageSeenView = null;
 
-            updateScrimSourceBitmap();
+            final boolean blurMenuChatBg = GlassConfigHelper.isMenuBlurChatBgEnabled();
+            if (!blurMenuChatBg) {
+                updateScrimSourceBitmap();
+            }
 
             popupLayout.setBackground(scrimBlur3Factory.create(popupLayout, true)
                 .setColorProvider(BlurredBackgroundProviderImpl.messageMenuBackground(resourceProvider))
@@ -36224,7 +36234,7 @@ public class ChatActivity extends BaseFragment implements
             }
             chatListView.stopScroll();
             chatLayoutManager.setCanScrollVertically(false);
-            dimBehindView(v, true);
+            dimBehindView(v, blurMenuChatBg, true);
             hideHints(false);
             if (topUndoView != null) {
                 topUndoView.hide(true, 1);

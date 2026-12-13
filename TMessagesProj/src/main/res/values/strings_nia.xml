@@ -1029,4 +1029,8 @@
     <string name="ChatHeaderResetDone">Header settings reset to defaults</string>
     <string name="ChatHeaderPreviewTitle">Niagram Chat</string>
     <string name="ChatHeaderPreviewSubtitle">224 members</string>
+    <string name="GlassMenuBlurChatBg">Blur Chat Behind Menu</string>
+    <string name="GlassMenuBlurChatBgInfo">Blurs the chat behind the message action menu using the Menu Background Blur strength.</string>
+    <string name="GlassMenuSlideSelect">Slide to Select Menu Actions</string>
+    <string name="GlassMenuSlideSelectInfo">Drag across popup menu items to highlight and release to trigger (hold briefly on scrollable menus).</string>
 </resources>

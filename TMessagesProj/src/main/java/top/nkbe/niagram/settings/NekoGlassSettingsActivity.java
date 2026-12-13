@@ -95,6 +95,8 @@ public class NekoGlassSettingsActivity extends BaseFragment {
     private int liquidGlassRow = -1;
     private int mainTabsLiquidGlassRow = -1;
     private int strokeOnViewsRow = -1;
+    private int menuBlurChatBgRow = -1;
+    private int menuSlideSelectRow = -1;
     private int infoApi31Row = -1;
     private int dividerMasterRow = -1;
 
@@ -166,6 +168,8 @@ public class NekoGlassSettingsActivity extends BaseFragment {
             liquidGlassRow = -1;
             mainTabsLiquidGlassRow = -1;
             strokeOnViewsRow = -1;
+            menuBlurChatBgRow = -1;
+            menuSlideSelectRow = rowCount++;
             infoApi31Row = -1;
             dividerMasterRow = -1;
             headerTuningRow = -1;
@@ -190,6 +194,8 @@ public class NekoGlassSettingsActivity extends BaseFragment {
         liquidGlassRow = rowCount++;
         mainTabsLiquidGlassRow = liquidSupported ? rowCount++ : -1;
         strokeOnViewsRow = rowCount++;
+        menuBlurChatBgRow = rowCount++;
+        menuSlideSelectRow = rowCount++;
         infoApi31Row = !liquidSupported ? rowCount++ : -1;
         dividerMasterRow = rowCount++;
 
@@ -281,6 +287,19 @@ public class NekoGlassSettingsActivity extends BaseFragment {
                 }
                 refreshPreview();
                 NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.reloadInterface);
+            } else if (position == menuBlurChatBgRow) {
+                boolean next = !NyaConfig.INSTANCE.getGlassMenuBlurChatBg().Bool();
+                NyaConfig.INSTANCE.getGlassMenuBlurChatBg().setConfigBool(next);
+                if (view instanceof TextCheckCell cell) {
+                    cell.setChecked(next);
+                }
+                refreshPreview();
+            } else if (position == menuSlideSelectRow) {
+                boolean next = !NyaConfig.INSTANCE.getGlassMenuSlideSelect().Bool();
+                NyaConfig.INSTANCE.getGlassMenuSlideSelect().setConfigBool(next);
+                if (view instanceof TextCheckCell cell) {
+                    cell.setChecked(next);
+                }
             } else if (position == resetRow) {
                 new AlertDialog.Builder(context, getResourceProvider())
                     .setTitle(getString(R.string.GlassResetDefaults))
@@ -338,7 +357,8 @@ public class NekoGlassSettingsActivity extends BaseFragment {
         public int getItemViewType(int position) {
             if (position == previewRow) return VIEW_TYPE_PREVIEW;
             if (position == headerMasterRow || position == headerTuningRow) return VIEW_TYPE_HEADER;
-            if (position == chatBlurRow || position == liquidGlassRow || position == mainTabsLiquidGlassRow || position == strokeOnViewsRow) return VIEW_TYPE_CHECK;
+            if (position == chatBlurRow || position == liquidGlassRow || position == mainTabsLiquidGlassRow
+                    || position == strokeOnViewsRow || position == menuBlurChatBgRow || position == menuSlideSelectRow) return VIEW_TYPE_CHECK;
             if (position == glassOpacityRow || position == mainTabsOpacityRow || position == menuOpacityRow
                     || position == menuBlurRow || position == rimStrengthRow || position == refractStrengthRow || position == refractAngleRow) {
                 return VIEW_TYPE_SLIDER;
@@ -415,7 +435,13 @@ public class NekoGlassSettingsActivity extends BaseFragment {
                         cell.setTextAndCheck(getString(R.string.MainTabsLiquidGlass), NyaConfig.INSTANCE.getMainTabsLiquidGlass().Bool(), strokeOnViewsRow != -1);
                         cell.setEnabled(true, null);
                     } else if (position == strokeOnViewsRow) {
-                        cell.setTextAndCheck(getString(R.string.StrokeOnViews), NyaConfig.INSTANCE.getStrokeOnViews().Bool(), false);
+                        cell.setTextAndCheck(getString(R.string.StrokeOnViews), NyaConfig.INSTANCE.getStrokeOnViews().Bool(), true);
+                        cell.setEnabled(true, null);
+                    } else if (position == menuBlurChatBgRow) {
+                        cell.setTextAndValueAndCheck(getString(R.string.GlassMenuBlurChatBg), getString(R.string.GlassMenuBlurChatBgInfo), NyaConfig.INSTANCE.getGlassMenuBlurChatBg().Bool(), true, true);
+                        cell.setEnabled(true, null);
+                    } else if (position == menuSlideSelectRow) {
+                        cell.setTextAndValueAndCheck(getString(R.string.GlassMenuSlideSelect), getString(R.string.GlassMenuSlideSelectInfo), NyaConfig.INSTANCE.getGlassMenuSlideSelect().Bool(), true, false);
                         cell.setEnabled(true, null);
                     }
                     break;
@@ -810,6 +836,15 @@ public class NekoGlassSettingsActivity extends BaseFragment {
             Drawable wallpaper = Theme.getCachedWallpaperNonBlocking();
             boolean isDark = getResourceProvider() != null ? getResourceProvider().isDark() : Theme.isCurrentThemeDark();
             drawSceneBackground(canvas, w, h, wallpaper, isDark);
+            if (NyaConfig.INSTANCE.getGlassMenuBlurChatBg().Bool()
+                    && LiteMode.isEnabled(LiteMode.FLAG_CHAT_BLUR)
+                    && blurredMenuBitmap != null && !blurredMenuBitmap.isRecycled()
+                    && GlassConfigHelper.getMenuBlurDownscale() > 0) {
+                tmpRect.set(0, 0, w, h);
+                canvas.drawBitmap(blurredMenuBitmap, null, tmpRect, null);
+                bubblePaint.setColor(0x33000000);
+                canvas.drawRect(0, 0, w, h, bubblePaint);
+            }
 
             // 1. Floating top header capsule preview
             int capLeft = dp(18);

@@ -2123,6 +2123,18 @@ object NyaConfig {
             ConfigItem.configTypeInt,
             0
         )
+    val glassMenuBlurChatBg =
+        addConfig(
+            "GlassMenuBlurChatBg",
+            ConfigItem.configTypeBool,
+            false
+        )
+    val glassMenuSlideSelect =
+        addConfig(
+            "GlassMenuSlideSelect",
+            ConfigItem.configTypeBool,
+            true
+        )
     val collapseChatMenuNiagram =
         addConfig(
             "CollapseChatMenuNiagram",

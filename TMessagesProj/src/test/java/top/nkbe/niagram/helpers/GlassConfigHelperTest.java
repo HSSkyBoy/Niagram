@@ -49,4 +49,13 @@ public class GlassConfigHelperTest {
         Assert.assertEquals(0f, GlassConfigHelper.refractIndexOffsetFor(100), 0.0001f);
         Assert.assertEquals(0.15f, GlassConfigHelper.refractIndexOffsetFor(200), 0.0001f);
     }
+
+    @Test
+    public void testShouldBlurChatBehindMenu() {
+        Assert.assertTrue(GlassConfigHelper.shouldBlurChatBehindMenu(true, true, true, 15));
+        Assert.assertFalse(GlassConfigHelper.shouldBlurChatBehindMenu(false, true, true, 15));
+        Assert.assertFalse(GlassConfigHelper.shouldBlurChatBehindMenu(true, false, true, 15));
+        Assert.assertFalse(GlassConfigHelper.shouldBlurChatBehindMenu(true, true, false, 15));
+        Assert.assertFalse(GlassConfigHelper.shouldBlurChatBehindMenu(true, true, true, 0));
+    }
 }
