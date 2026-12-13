@@ -2,6 +2,8 @@ package org.telegram.ui;
 
 import android.text.TextUtils;
 
+import androidx.annotation.NonNull;
+
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.FileLog;
@@ -24,6 +26,10 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+
+import top.nkbe.niagram.config.NyaConfig;
+import top.nkbe.niagram.translate.Translator;
+import top.nkbe.niagram.translate.TranslatorKt;
 
 /**
  * [NEWS-TRANSLATE] For you's translation (FeedSettings.for_you_translate_to_lang; Premium only), on demand: only posts
@@ -85,10 +91,15 @@ public class NewsTranslator {
         Cache.get(account).load(null);
     }
 
-    /** Whether For you is translated now: turned on, and the user has Premium. */
+    /** Whether For you translation is available: Premium or a third-party translation provider. */
+    public static boolean isAvailable(int account) {
+        return UserConfig.getInstance(account).isPremium() || NyaConfig.translationProvider.Int() != Translator.providerTelegram;
+    }
+
+    /** Whether For you is translated now: turned on, and available for this account/provider. */
     public static boolean isActive(int account) {
         // nothing is assumed before the server's settings arrive
-        return NewsSettings.isTranslateEnabled(account) && UserConfig.getInstance(account).isPremium();
+        return NewsSettings.isTranslateEnabled(account) && isAvailable(account);
     }
 
     /** The language posts are translated into: the one picked in News Settings, else the app's. */
@@ -312,6 +323,47 @@ public class NewsTranslator {
 
     private void send(ArrayList<TLRPC.Message> posts, String to) {
         final Batch batch = new Batch(posts, to);
+        if (NyaConfig.translationProvider.Int() != Translator.providerTelegram) {
+            if (posts.isEmpty()) return;
+            sending.add(batch);
+            final int[] remaining = {posts.size()};
+            for (int i = 0; i < posts.size(); i++) {
+                final TLRPC.Message m = posts.get(i);
+                final String ck = batch.keys[i];
+                translating.add(ck);
+                Translator.translate(
+                    TranslatorKt.getCode2Locale(to),
+                    m.message,
+                    m.entities != null ? m.entities : new ArrayList<>(),
+                    new Translator.Companion.TranslateCallBack2() {
+                        @Override
+                        public void onSuccess(@NonNull TLRPC.TL_textWithEntities text) {
+                            if (--remaining[0] <= 0) sending.remove(batch);
+                            if (batch.cancelled || !batch.live.contains(ck)) return;
+                            translating.remove(ck);
+                            if (TextUtils.isEmpty(text.text) || TextUtils.equals(text.text, m.message)) {
+                                untranslatable.add(ck);
+                            } else {
+                                m.translatedText = text;
+                                m.translatedToLanguage = to;
+                                Cache.get(account).put(ck, languages.get(key(m)), text);
+                            }
+                            onChanged.run(m);
+                        }
+
+                        @Override
+                        public void onFailed(boolean unsupported, @NonNull String message) {
+                            if (--remaining[0] <= 0) sending.remove(batch);
+                            if (batch.cancelled || !batch.live.contains(ck)) return;
+                            translating.remove(ck);
+                            untranslatable.add(ck);
+                            onChanged.run(m);
+                        }
+                    }
+                );
+            }
+            return;
+        }
         TL_feed.TL_feed_translatePosts req = new TL_feed.TL_feed_translatePosts();
         for (TLRPC.Message m : posts) {
             translating.add(cacheKey(m, to));
@@ -383,7 +435,9 @@ public class NewsTranslator {
                 // every post of it is gone: the request itself goes
                 batch.cancelled = true;
                 sending.remove(b);
-                ConnectionsManager.getInstance(account).cancelRequest(batch.requestId, true);
+                if (batch.requestId != 0) {
+                    ConnectionsManager.getInstance(account).cancelRequest(batch.requestId, true);
+                }
             }
         }
     }

@@ -270,8 +270,8 @@ public class NewsSettingsActivity extends UniversalFragment implements Notificat
             items.add(UItem.asShadow(getString(R.string.NewsSettingsInterestsInfo)));
         }
 
-        // [NEWS-TRANSLATE] translating For you is Premium's: without it the island isn't shown
-        final boolean premium = getUserConfig().isPremium();
+        // [NEWS-TRANSLATE] translating For you requires Premium or a third-party translation provider
+        final boolean premium = NewsTranslator.isAvailable(currentAccount);
         boolean translate = premium && NewsSettings.isTranslateEnabled(currentAccount);
         if (premium) {
             // the island's header with the translate sheet's language selector

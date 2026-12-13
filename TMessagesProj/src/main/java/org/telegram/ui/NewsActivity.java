@@ -1601,8 +1601,8 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
 
     private FeedPromptCell.Prompt translatePrompt() {
         if (NewsHints.isTranslateAnswered(currentAccount) && !translateFolding) return null;
-        // [NEWS-TRANSLATE] translation is Premium's
-        if (!translateFolding && !getUserConfig().isPremium()) return null;
+        // [NEWS-TRANSLATE] translation requires Premium or a third-party translation provider
+        if (!translateFolding && !NewsTranslator.isAvailable(currentAccount)) return null;
         FeedPromptCell.Prompt prompt = new FeedPromptCell.Prompt("news_translate", translateStep == 0 ? "ask" : "languages");
         if (translateStep == 0) {
             String target = NewsTranslator.target(currentAccount);
