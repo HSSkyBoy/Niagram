@@ -277,6 +277,7 @@ public class ChatActivityEnterView extends FrameLayout implements
     private float attachLayoutPaddingAlpha = 1f;
     private int attachGravity;
     private int fieldLeftDp;
+    private int attachButtonRightDp;
     private int attachLayoutRightDp;
     private int emojiGravity;
     private int fieldRightDp;
@@ -4052,7 +4053,6 @@ public class ChatActivityEnterView extends FrameLayout implements
         this.resourcesProvider = resourcesProvider;
         this.isChat = isChat;
         updateIosLayoutSeeds();
-        int attachButtonRightDp = isIosButtonPlacement() ? 0 : (isIosInputAppearance() ? iosGapDp : 0);
 
         smoothKeyboard = isChat && !AndroidUtilities.isInMultiwindow && (fragment == null || !fragment.isInBubbleMode());
         dotPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -4382,7 +4382,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             ThemeBind.colorFilter(attachButton, Theme.key_glass_defaultIcon, resourcesProvider, PorterDuff.Mode.MULTIPLY);
             attachButton.setImageResource(R.drawable.msg_input_attach2);
             ThemeBind.selectorBackground(attachButton, Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector)), null, ThemeBind.of(Theme.key_listSelector), resourcesProvider);
-            messageEditTextContainer.addView(attachButton, LayoutHelper.createFrame(DEFAULT_HEIGHT, DEFAULT_HEIGHT, attachGravity, 0, 0, 0, 0));
+            messageEditTextContainer.addView(attachButton, LayoutHelper.createFrame(DEFAULT_HEIGHT, DEFAULT_HEIGHT, attachGravity, 0, 0, attachButtonRightDp, 0));
             attachButton.setOnClickListener(v -> {
                 if (adjustPanLayoutHelper != null && adjustPanLayoutHelper.animationInProgress() || attachLayoutPaddingAlpha == 0f) {
                     return;
@@ -5380,7 +5380,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             boolean isBotVisible = botButton != null && botButton.getVisibility() == VISIBLE;
             boolean isGiftVisible = giftButton != null && giftButton.getVisibility() == VISIBLE;
             int slotsDp = (isPaperclipVisible ? DEFAULT_HEIGHT : 0) + (isBotVisible ? DEFAULT_HEIGHT : 0) + (isGiftVisible ? DEFAULT_HEIGHT : 0);
-            newRightMargin = dp(slotsDp);
+            newRightMargin = dp(slotsDp + attachButtonRightDp);
         }
         FrameLayout.LayoutParams layoutParams = (FrameLayout.LayoutParams) scheduledButton.getLayoutParams();
         if (layoutParams.rightMargin != newRightMargin) {
@@ -14135,6 +14135,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         }
         FrameLayout.LayoutParams layoutParams = (FrameLayout.LayoutParams) messageEditText.getLayoutParams();
         int oldRightMargin = layoutParams.rightMargin;
+        final int iosRightInsetDp = (!isIosButtonPlacement() && isIosInputAppearance()) ? attachButtonRightDp : 0;
         if (isStories && isLiveComment) {
             layoutParams.rightMargin = dp(suggestButtonVisible ? 50 : 2) + Math.max(0, sendButton.width() - dp(DEFAULT_HEIGHT));
         } else if ((attachVisible == 1 || attachVisible == 2/* && layoutParams.rightMargin != dp(2)*/) && !dictTypingIntoField()) {
@@ -14149,11 +14150,14 @@ public class ChatActivityEnterView extends FrameLayout implements
             if (suggestButtonVisible) {
                 layoutParams.rightMargin += dp(48);
             }
+            if (iosRightInsetDp > 0) {
+                layoutParams.rightMargin += dp(iosRightInsetDp);
+            }
         } else {
             if (scheduledButton != null && scheduledButton.getTag() != null) {
-                layoutParams.rightMargin = dp(50);
+                layoutParams.rightMargin = dp(50 + iosRightInsetDp);
             } else {
-                layoutParams.rightMargin = dp(2);
+                layoutParams.rightMargin = dp(iosRightInsetDp > 0 ? (iosRightInsetDp + CAPSULE_INSET_DP) : 2);
             }
         }
         if (isIosButtonPlacement() && emojiButton != null && emojiButton.getVisibility() == VISIBLE) {
@@ -22360,28 +22364,57 @@ public class ChatActivityEnterView extends FrameLayout implements
     }
 
     private void updateIosLayoutSeeds() {
+        final int prevAttachButtonRightDp = attachButtonRightDp;
         iosGapDp = isCompactInputSize() ? 2 : 8;
         attachGravity = isIosButtonPlacement() ? (Gravity.BOTTOM | Gravity.LEFT) : (Gravity.BOTTOM | Gravity.RIGHT);
+        attachButtonRightDp = isIosButtonPlacement() ? 0 : (isIosInputAppearance() ? iosGapDp : 0);
         fieldLeftDp = isIosButtonPlacement() ? (IOS_LEFT_EDGE_MARGIN_DP + DEFAULT_HEIGHT + iosGapDp) : 52;
-        attachLayoutRightDp = isIosButtonPlacement() ? 0 : DEFAULT_HEIGHT;
+        attachLayoutRightDp = isIosButtonPlacement() ? 0 : (DEFAULT_HEIGHT + attachButtonRightDp);
         emojiGravity = isIosButtonPlacement() ? (Gravity.BOTTOM | Gravity.RIGHT) : (Gravity.BOTTOM | Gravity.LEFT);
-        fieldRightDp = isIosButtonPlacement() ? (DEFAULT_HEIGHT + iosGapDp * 2) : (isChat ? 50 : 2);
+        fieldRightDp = isIosButtonPlacement() ? (DEFAULT_HEIGHT + iosGapDp * 2) : (isChat ? (50 + attachButtonRightDp) : (2 + attachButtonRightDp));
         emojiLeftDp = isIosButtonPlacement() ? 0 : 2;
         emojiRightDp = isIosButtonPlacement() ? iosGapDp : 0;
 
         if (attachButton != null) {
             FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) attachButton.getLayoutParams();
-            if (lp != null && lp.gravity != attachGravity) {
-                lp.gravity = attachGravity;
-                attachButton.setLayoutParams(lp);
+            if (lp != null) {
+                int targetRightMargin = dp(attachButtonRightDp);
+                int targetLeftMargin = isIosButtonPlacement() ? lp.leftMargin : 0;
+                if (lp.gravity != attachGravity || lp.rightMargin != targetRightMargin || lp.leftMargin != targetLeftMargin) {
+                    lp.gravity = attachGravity;
+                    lp.rightMargin = targetRightMargin;
+                    lp.leftMargin = targetLeftMargin;
+                    attachButton.setLayoutParams(lp);
+                }
+            }
+        }
+        if (attachLayout != null) {
+            FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) attachLayout.getLayoutParams();
+            if (lp != null) {
+                int targetRightMargin = dp(attachLayoutRightDp);
+                int targetLeftMargin = isIosButtonPlacement() ? lp.leftMargin : 0;
+                if (lp.gravity != attachGravity || lp.rightMargin != targetRightMargin || lp.leftMargin != targetLeftMargin) {
+                    lp.gravity = attachGravity;
+                    lp.rightMargin = targetRightMargin;
+                    lp.leftMargin = targetLeftMargin;
+                    attachLayout.setLayoutParams(lp);
+                }
             }
         }
         if (emojiButton != null) {
             FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) emojiButton.getLayoutParams();
-            if (lp != null && lp.gravity != emojiGravity) {
-                lp.gravity = emojiGravity;
-                emojiButton.setLayoutParams(lp);
+            if (lp != null) {
+                int targetRightMargin = dp(emojiRightDp);
+                if (lp.gravity != emojiGravity || lp.rightMargin != targetRightMargin) {
+                    lp.gravity = emojiGravity;
+                    lp.rightMargin = targetRightMargin;
+                    emojiButton.setLayoutParams(lp);
+                }
             }
+        }
+        if (attachButtonRightDp != prevAttachButtonRightDp) {
+            updateScheduledButtonLayoutParams();
+            updateFieldRight(lastAttachVisible);
         }
     }
 
