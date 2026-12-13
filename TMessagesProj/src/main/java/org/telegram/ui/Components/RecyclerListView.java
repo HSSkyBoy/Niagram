@@ -30,6 +30,8 @@ import android.graphics.PorterDuffColorFilter;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.InsetDrawable;
 import android.graphics.drawable.TransitionDrawable;
 import android.os.Build;
 import android.os.SystemClock;
@@ -129,6 +131,7 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
     private FrameLayout overlayContainer;
     private Runnable selectChildRunnable;
     private FastScroll fastScroll;
+    private GradientDrawable verticalScrollbarThumb;
     private SectionsAdapter sectionsAdapter;
     public boolean useLayoutPositionOnClick;
 
@@ -1554,6 +1557,7 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
         } catch (Throwable e) {
             FileLog.e(e);
         }
+        updateVerticalScrollbarThumb();
         super.setOnScrollListener(new OnScrollListener() {
 
             @Override
@@ -1700,7 +1704,31 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
     public void setVerticalScrollBarEnabled(boolean verticalScrollBarEnabled) {
         if (attributes != null) {
             super.setVerticalScrollBarEnabled(verticalScrollBarEnabled);
+            if (verticalScrollBarEnabled) {
+                updateVerticalScrollbarThumb();
+            }
         }
+    }
+
+    @Override
+    public void setGlowColor(int color) {
+        super.setGlowColor(color);
+        updateVerticalScrollbarThumb();
+    }
+
+    public void updateVerticalScrollbarThumb() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            return;
+        }
+        int color = Theme.getColor(Theme.key_fastScrollInactive, resourcesProvider);
+        if (verticalScrollbarThumb == null) {
+            verticalScrollbarThumb = new GradientDrawable();
+            verticalScrollbarThumb.setShape(GradientDrawable.RECTANGLE);
+            verticalScrollbarThumb.setSize(dp(3), dp(3));
+            verticalScrollbarThumb.setCornerRadius(dp(1.5f));
+            setVerticalScrollbarThumbDrawable(new InsetDrawable(verticalScrollbarThumb, 0, dp(4), dp(2), dp(4)));
+        }
+        verticalScrollbarThumb.setColor(color);
     }
 
     @Override
@@ -2135,6 +2163,7 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
         if (fastScroll != null) {
             fastScroll.updateColors();
         }
+        updateVerticalScrollbarThumb();
     }
 
     public void setPinnedHeaderShadowDrawable(Drawable drawable) {
