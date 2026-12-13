@@ -412,6 +412,7 @@ import top.nkbe.niagram.BackButtonMenuRecent;
 import top.nkbe.niagram.filters.AyuFilter;
 import top.nkbe.niagram.filters.ReactionFilter;
 import top.nkbe.niagram.filters.RegexFilterEditActivity;
+import top.nkbe.niagram.helpers.ChatHeaderConfigHelper;
 import top.nkbe.niagram.helpers.ChatsHelper;
 import top.nkbe.niagram.helpers.MessageHelper;
 import top.nkbe.niagram.helpers.ReactionLatencyHelper;
@@ -4823,7 +4824,16 @@ public class ChatActivity extends BaseFragment implements
 
             @Override
             protected boolean onAvatarClick() {
-                if (isTitleCentered()) {
+                if (isCustomChatHeaderEnabled() && avatarContainer != null) {
+            avatarContainer.setActionBar(actionBar);
+            avatarContainer.setCustomHeaderMode(true);
+            if (ChatHeaderConfigHelper.isCompactCapsule()) {
+                actionBar.setChatAvatarContainer(avatarContainer);
+            } else {
+                avatarContainer.setCompactContentWidth(-1);
+            }
+            actionBar.setHideCenterGlassInNormalMode(ChatHeaderConfigHelper.isHideCapsuleBg());
+        } else if (isTitleCentered()) {
                     if (editTextItem != null && editTextItem.getTag() != null) {
                         checkEditTextItemMenu();
                         editTextItem.createView().performClick();
@@ -5384,7 +5394,16 @@ public class ChatActivity extends BaseFragment implements
 
         contentView.setOccupyStatusBar(!inBubbleMode && !isInsideContainer && !inPreviewMode);
 
-        if (isTitleCentered()) {
+        if (isCustomChatHeaderEnabled() && avatarContainer != null) {
+            avatarContainer.setActionBar(actionBar);
+            avatarContainer.setCustomHeaderMode(true);
+            if (ChatHeaderConfigHelper.isCompactCapsule()) {
+                actionBar.setChatAvatarContainer(avatarContainer);
+            } else {
+                avatarContainer.setCompactContentWidth(-1);
+            }
+            actionBar.setHideCenterGlassInNormalMode(ChatHeaderConfigHelper.isHideCapsuleBg());
+        } else if (isTitleCentered()) {
             avatarContainer.setActionBar(actionBar);
             actionBar.setChatAvatarContainer2(avatarContainer);
         } else {
@@ -30556,6 +30575,7 @@ public class ChatActivity extends BaseFragment implements
         fixedKeyboardHeight = -1;
         if (isOpen) {
             checkShowBlur(false);
+        syncCustomChatHeader();
             openAnimationEnded = true;
             getNotificationCenter().onAnimationFinish(transitionAnimationIndex);
             NotificationCenter.getGlobalInstance().onAnimationFinish(transitionAnimationGlobalIndex);
@@ -33278,6 +33298,7 @@ public class ChatActivity extends BaseFragment implements
             floatingDateView.setVisibility(View.GONE);
         }
         checkShowBlur(false);
+        syncCustomChatHeader();
         activityResumeTime = System.currentTimeMillis();
         if (wasPaused && currentUser != null && currentUser.bot && chatMode == MODE_DEFAULT) {
             // the chat was kept open (back stack, app in background): the bot's description is not pushed by the server
@@ -48783,6 +48804,7 @@ public class ChatActivity extends BaseFragment implements
         } else if (id == nkheaderbtn_hide_title) {
             if (avatarContainer != null) {
                 avatarContainer.setTitle("");
+                avatarContainer.setAvatarHiddenByHeaderAction(true);
                 BackupImageView avatarImageView = avatarContainer.getAvatarImageView();
                 if (avatarImageView != null) {
                     avatarImageView.setVisibility(android.view.View.GONE);
@@ -51848,24 +51870,38 @@ public class ChatActivity extends BaseFragment implements
         filledEditTextItemMenu = true;
     }
 
+    private boolean isCustomChatHeaderEnabled() {
+        return !isReport()
+                && startLoadFromDate == 0
+                && !inPreviewMode
+                && chatMode != MODE_SEARCH
+                && chatMode != MODE_PINNED
+                && chatMode != MODE_WELCOME_MESSAGES
+                && !isComments;
+    }
+
+    private void syncCustomChatHeader() {
+        if (avatarContainer == null || actionBar == null || !isCustomChatHeaderEnabled()) {
+            return;
+        }
+        avatarContainer.applyCustomHeaderConfig();
+        if (ChatHeaderConfigHelper.isCompactCapsule()) {
+            actionBar.setChatAvatarContainer(avatarContainer);
+        } else {
+            actionBar.setChatAvatarContainer(null);
+            avatarContainer.setCompactContentWidth(-1);
+            avatarContainer.setTranslationX(0f);
+            avatarContainer.setPivotX(avatarContainer.getMeasuredWidth() / 2f);
+        }
+        actionBar.setHideCenterGlassInNormalMode(ChatHeaderConfigHelper.isHideCapsuleBg());
+    }
+
     private boolean isTitleCentered() {
         return canShowCenteredTitle(this);
     }
 
     private boolean canShowCenteredTitle(ChatActivity parentFragment) {
-        if (!NyaConfig.INSTANCE.getCenterActionBarTitle().Bool()) {
-            return false;
-        }
-        if (NyaConfig.INSTANCE.getCenterActionBarTitleType().Int() == 2) {
-            return false;
-        }
-        if (parentFragment == null) {
-            return false;
-        }
-        if (parentFragment.isThreadChat() && !parentFragment.isTopic || parentFragment.isReport()) {
-            return false;
-        }
-        return parentFragment.getChatMode() != ChatActivity.MODE_SEARCH && parentFragment.getChatMode() != ChatActivity.MODE_SAVED;
+        return false;
     }
 
     public MessageObject getMessageForTranslate() {

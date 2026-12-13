@@ -87,6 +87,7 @@ import me.vkryl.android.animator.ReplaceAnimator;
 import java.util.HashSet;
 
 import top.nkbe.niagram.config.NyaConfig;
+import top.nkbe.niagram.helpers.ChatHeaderConfigHelper;
 
 public class ActionBar extends FrameLayout implements FactorAnimator.Target, Theme.Colorable, MenuOverlayHost {
 
@@ -221,6 +222,14 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
 
     private ChatAvatarContainer chatAvatarContainer;
     public boolean doNotDrawCenterGlass;
+    private boolean hideCenterGlassInNormalMode;
+
+    public void setHideCenterGlassInNormalMode(boolean hide) {
+        if (hideCenterGlassInNormalMode != hide) {
+            hideCenterGlassInNormalMode = hide;
+            invalidate();
+        }
+    }
 
     public void setGlassOnlyBack() {
         glassOnlyBack = true;
@@ -2458,11 +2467,16 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
 
         final boolean hasAvatar = chatAvatarContainer.hasVisibleAvatar();
         int visualWidth = chatAvatarContainer.getVisualWidth();
-        if (hasAvatar) {
-            visualWidth = Math.max(visualWidth, dp(192));
+        final int maxAvailable = Math.max(0, getMeasuredWidth() - dp(6 + GLASS_PILL_SIZE_DP + 6 + 6 + GLASS_PILL_SIZE_DP + 6));
+        final int width;
+        if (chatAvatarContainer.isCustomHeaderMode()) {
+            width = ChatHeaderConfigHelper.computeCompactBoxWidth(visualWidth, hasAvatar, dp(148), dp(96), maxAvailable);
+        } else {
+            if (hasAvatar) {
+                visualWidth = Math.max(visualWidth, dp(192));
+            }
+            width = Math.min(maxAvailable, visualWidth);
         }
-
-        final int width = Math.min(getMeasuredWidth() - dp(6 + GLASS_PILL_SIZE_DP + 6 + 6 + GLASS_PILL_SIZE_DP + 6), visualWidth);
         if (animated) {
             if (animatorAvatarContainerWidth.getToFactor() != width) {
                 animatorAvatarContainerWidth.animateTo(width);
@@ -2611,6 +2625,10 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                     left = (rightDefault + leftDefault - width) / 2;
                     right = left + width;
 
+                    if (chatAvatarContainer.isCustomHeaderMode()) {
+                        chatAvatarContainer.setCompactContentWidth(Math.max(0, width - p * 2 - dp(6)));
+                    }
+
                     final float translationX = left
                             - ((MarginLayoutParams)(chatAvatarContainer.getLayoutParams())).leftMargin
                             - chatAvatarContainer.getLeftPadding()
@@ -2624,7 +2642,16 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
 
                 glassDrawable.setBounds(left, t, right, b);
                 if (!doNotDrawCenterGlass) {
-                    glassDrawable.draw(canvas);
+                    if (hideCenterGlassInNormalMode) {
+                        final float reveal = Math.max(searchFactor, actionModeFactor);
+                        if (reveal > 0.01f) {
+                            glassDrawable.setAlpha(Math.round(customHeaderAlpha * reveal));
+                            glassDrawable.draw(canvas);
+                            glassDrawable.setAlpha(customHeaderAlpha);
+                        }
+                    } else {
+                        glassDrawable.draw(canvas);
+                    }
                 }
             }
         }

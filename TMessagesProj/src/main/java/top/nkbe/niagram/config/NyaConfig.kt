@@ -2129,6 +2129,30 @@ object NyaConfig {
             ConfigItem.configTypeBool,
             false
         )
+    val chatHeaderCompactCapsule =
+        addConfig(
+            "ChatHeaderCompactCapsule",
+            ConfigItem.configTypeBool,
+            false
+        )
+    val chatHeaderAvatarPosition =
+        addConfig(
+            "ChatHeaderAvatarPosition",
+            ConfigItem.configTypeInt,
+            0
+        )
+    val chatHeaderCenterTitle =
+        addConfig(
+            "ChatHeaderCenterTitle",
+            ConfigItem.configTypeBool,
+            false
+        )
+    val chatHeaderHideCapsuleBg =
+        addConfig(
+            "ChatHeaderHideCapsuleBg",
+            ConfigItem.configTypeBool,
+            false
+        )
     val hideBottomNavigationBar =
         addConfig(
             "HideBottomNavigationBar",

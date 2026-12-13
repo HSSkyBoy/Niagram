@@ -1013,4 +1013,20 @@
     <string name="HideBotInfoMedia">Hide Media in Bot Introduction</string>
     <string name="HideBotInfoMediaNotice">Only hide photos and videos in the bot introduction card while keeping the text description.</string>
     <string name="NekoAboutTagline">Minimal · Open Source · Privacy First</string>
+    <string name="ChatHeaderSettings">Chat Header Capsule</string>
+    <string name="ChatHeaderCapsuleSection">Capsule Layout</string>
+    <string name="ChatHeaderCompactCapsule">Compact Capsule</string>
+    <string name="ChatHeaderCompactCapsuleInfo">Shrinks the floating chat header capsule to fit the title and centers it between buttons.</string>
+    <string name="ChatHeaderAvatarPosition">Avatar Position</string>
+    <string name="ChatHeaderAvatarLeft">Left</string>
+    <string name="ChatHeaderAvatarRight">Right</string>
+    <string name="ChatHeaderAvatarHidden">Hidden</string>
+    <string name="ChatHeaderCenterTitle">Center Title</string>
+    <string name="ChatHeaderHideCapsuleBg">Hide Capsule Background</string>
+    <string name="ChatHeaderSettingsInfo">Customizes the floating header capsule in chats independently from the general centered-title option.</string>
+    <string name="ChatHeaderResetDefaults">Reset Header Settings</string>
+    <string name="ChatHeaderResetConfirm">Restore all chat header capsule options to their default values?</string>
+    <string name="ChatHeaderResetDone">Header settings reset to defaults</string>
+    <string name="ChatHeaderPreviewTitle">Niagram Chat</string>
+    <string name="ChatHeaderPreviewSubtitle">224 members</string>
 </resources>

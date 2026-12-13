@@ -988,4 +988,20 @@
     <string name="HideBotInfoMedia">隱藏機器人介紹中的媒體</string>
     <string name="HideBotInfoMediaNotice">僅隱藏機器人介紹卡片中的圖片或影片，保留文字描述。</string>
     <string name="NekoAboutTagline">簡約 · 開源 · 注重隱私</string>
+    <string name="ChatHeaderSettings">聊天標題欄膠囊</string>
+    <string name="ChatHeaderCapsuleSection">膠囊佈局</string>
+    <string name="ChatHeaderCompactCapsule">緊湊膠囊寬度</string>
+    <string name="ChatHeaderCompactCapsuleInfo">依標題內容收縮懸浮標題膠囊，並於左右按鈕之間居中顯示。</string>
+    <string name="ChatHeaderAvatarPosition">頭像位置</string>
+    <string name="ChatHeaderAvatarLeft">左側</string>
+    <string name="ChatHeaderAvatarRight">右側</string>
+    <string name="ChatHeaderAvatarHidden">隱藏</string>
+    <string name="ChatHeaderCenterTitle">標題居中</string>
+    <string name="ChatHeaderHideCapsuleBg">隱藏膠囊背景</string>
+    <string name="ChatHeaderSettingsInfo">獨立控制聊天室懸浮標題膠囊的樣式，不會影響設定頁面的標題居中選項。</string>
+    <string name="ChatHeaderResetDefaults">重置標題欄設定</string>
+    <string name="ChatHeaderResetConfirm">確定要將所有聊天標題欄膠囊設定恢復為預設值嗎？</string>
+    <string name="ChatHeaderResetDone">已重置為預設標題欄設定</string>
+    <string name="ChatHeaderPreviewTitle">Niagram Chat</string>
+    <string name="ChatHeaderPreviewSubtitle">224 位成員</string>
 </resources>

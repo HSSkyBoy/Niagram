@@ -17,6 +17,7 @@ import android.view.ViewGroup;
 import android.widget.FrameLayout;
 
 import androidx.annotation.NonNull;
+import androidx.core.graphics.ColorUtils;
 import androidx.recyclerview.widget.ItemTouchHelper;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
@@ -52,6 +53,7 @@ import org.telegram.ui.Components.UndoView;
 import org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory;
 import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
 import org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundColorProviderThemed;
+import org.telegram.utils.glass.GlassEngine;
 import org.telegram.utils.glass.source.GlassSource;
 import org.telegram.utils.glass.source.GlassSourceColor;
 import org.telegram.utils.glass.source.GlassSourceWrapped;
@@ -76,6 +78,7 @@ import top.nkbe.niagram.config.cell.ConfigCellTextCheckIcon;
 import top.nkbe.niagram.config.cell.ConfigCellTextInput;
 import top.nkbe.niagram.config.cell.InputAnimationStrengthSeekBar;
 import top.nkbe.niagram.helpers.ChatsHelper;
+import top.nkbe.niagram.helpers.GlassConfigHelper;
 import top.nkbe.niagram.helpers.TranscribeHelper;
 import top.nkbe.niagram.helpers.remote.EmojiHelper;
 import top.nkbe.niagram.ui.PopupBuilder;
@@ -926,6 +929,7 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
         private Drawable lastWallpaper;
         private boolean lastIsBlurEnabled;
         private boolean lastIsLiquidGlassEnabled;
+        private int lastGlassSettingsGen = -1;
         private Drawable lastDrawnWallpaper;
 
         public InputBarPreviewCell(Context context, Theme.ResourcesProvider provider) {
@@ -958,12 +962,14 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
             Drawable wallpaper = Theme.getCachedWallpaperNonBlocking();
             boolean isBlurEnabled = SharedConfig.chatBlurEnabled() && LiteMode.isEnabled(LiteMode.FLAG_CHAT_BLUR);
             boolean isLiquidGlassEnabled = LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS);
-            if (glassFactory != null && wallpaper == lastWallpaper && isBlurEnabled == lastIsBlurEnabled && isLiquidGlassEnabled == lastIsLiquidGlassEnabled) {
+            int glassGen = GlassEngine.getGlassSettingsGenerationId();
+            if (glassFactory != null && wallpaper == lastWallpaper && isBlurEnabled == lastIsBlurEnabled && isLiquidGlassEnabled == lastIsLiquidGlassEnabled && glassGen == lastGlassSettingsGen) {
                 return;
             }
             lastWallpaper = wallpaper;
             lastIsBlurEnabled = isBlurEnabled;
             lastIsLiquidGlassEnabled = isLiquidGlassEnabled;
+            lastGlassSettingsGen = glassGen;
 
             GlassSource source;
             if (isBlurEnabled && wallpaper != null) {
@@ -981,17 +987,18 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
             leftBubbleDrawable = createBubble(colorProvider);
             rightBubbleDrawable = createBubble(colorProvider);
             final boolean previewBlurEnabled = isBlurEnabled;
-            final boolean previewLiquidGlass = isLiquidGlassEnabled;
             whiteColorProvider = new BlurredBackgroundColorProviderThemed(resourcesProvider, Theme.key_windowBackgroundWhite) {
                 @Override
                 public int getBackgroundColor() {
                     if (!previewBlurEnabled) return 0xFFFFFFFF;
-                    return previewLiquidGlass ? 0xD9FFFFFF : 0xC2FFFFFF;
+                    return ColorUtils.setAlphaComponent(0xFFFFFFFF, Math.round(255f * GlassConfigHelper.getGlassAlpha()));
                 }
             };
             accentColorProvider = new BlurredBackgroundColorProviderThemed(resourcesProvider, Theme.key_chat_messagePanelSend);
             if (!isBlurEnabled) {
                 colorProvider.setAlpha(1.0f);
+            } else {
+                colorProvider.setAlpha(GlassConfigHelper.getGlassAlpha());
             }
         }
 
@@ -1018,7 +1025,11 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
 
             if (rightBubbleDrawable != null) {
                 rightBubbleDrawable.setColorProvider(ActionButtonStyle.resolveBubbleColorProvider(whiteColorProvider, colorProvider, accentColorProvider));
+                rightBubbleDrawable.updateColors();
             }
+            if (oneBlockDrawable != null) oneBlockDrawable.updateColors();
+            if (capsuleDrawable != null) capsuleDrawable.updateColors();
+            if (leftBubbleDrawable != null) leftBubbleDrawable.updateColors();
             sendIconView.setColorFilter(new PorterDuffColorFilter(
                     ActionButtonStyle.resolveIconColor(resourcesProvider),
                     PorterDuff.Mode.SRC_IN));
@@ -1071,6 +1082,8 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
         protected void onAttachedToWindow() {
             super.onAttachedToWindow();
             NotificationCenter.getGlobalInstance().addObserver(this, NotificationCenter.didSetNewWallpapper);
+            buildGlassFactory();
+            updateInputBarState();
         }
 
         @Override

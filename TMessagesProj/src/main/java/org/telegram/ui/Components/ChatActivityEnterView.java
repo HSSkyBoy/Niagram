@@ -5735,7 +5735,7 @@ public class ChatActivityEnterView extends FrameLayout implements
 
             @Override
             protected boolean drawChild(Canvas canvas, View child, long drawingTime) {
-                if (!isStories && isIosInputAppearance() && child == recordDeleteImageView) {
+                if (!isStories && isIosInputAppearance() && child == recordDeleteImageView && !(newVoiceActive && newVoiceIslandsT > 0.01f)) {
                     if (recordDeleteBubbleDrawable == null) {
                         initRecordDeleteBubble();
                     }
@@ -5804,15 +5804,19 @@ public class ChatActivityEnterView extends FrameLayout implements
                 delegate.needChangeVideoPreviewState(0, 0);
             }
         });
-        recordedAudioPanel.addView(videoTimelineView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.CENTER_VERTICAL | Gravity.LEFT, 56, 0, 8, 0));
+        float timelineLeftInsetDp = (isIosInputAppearance() && !isStories) ? iosGapDp + 12 : 0;
+        float timelineRightInsetDp = (isIosInputAppearance() && !isStories) ? iosGapDp + 8 : 0;
+        if (isIosInputAppearance() && !isStories) {
+            recordedAudioPanel.addView(videoTimelineView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.CENTER_VERTICAL | Gravity.LEFT, DEFAULT_HEIGHT + timelineLeftInsetDp, 0, 4 + timelineRightInsetDp, 0));
+        } else {
+            recordedAudioPanel.addView(videoTimelineView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.CENTER_VERTICAL | Gravity.LEFT, 56, 0, 8, 0));
+        }
 
         VideoTimelineView.TimeHintView videoTimeHintView = new VideoTimelineView.TimeHintView(getContext());
         videoTimelineView.setTimeHintView(videoTimeHintView);
         sizeNotifierLayout.addView(videoTimeHintView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM, 0, 0, 0, 52));
 
         audioTimelineView = new RecordedAudioPlayerView(getContext(), resourcesProvider);
-        float timelineLeftInsetDp = (isIosInputAppearance() && !isStories) ? iosGapDp + 12 : 0;
-        float timelineRightInsetDp = (isIosInputAppearance() && !isStories) ? iosGapDp + 8 : 0;
         recordedAudioPanel.addView(audioTimelineView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 32, Gravity.CENTER_VERTICAL | Gravity.LEFT, DEFAULT_HEIGHT + timelineLeftInsetDp, 0, 4 + timelineRightInsetDp, 0));
 
         updateFieldRight(lastAttachVisible);
@@ -6019,7 +6023,9 @@ public class ChatActivityEnterView extends FrameLayout implements
         final float t2 = Utilities.clamp((t - 0.18f) * 1.25f, 1f, 0f);
         final float h = panel.getHeight();
         final float top = Math.min(h - dp(DEFAULT_HEIGHT), newVoiceVisibleTop(panel));
-        float right = panel.getWidth() - dp(2.5f);
+        final boolean iosLayout = isIosInputAppearance() && !isStories;
+        final float gapOffset = iosLayout ? dp(iosGapDp) : dp(4);
+        float right = panel.getWidth() - (iosLayout ? dp(iosGapDp) : dp(2.5f));
         if (sendButton != null && sendButton.getVisibility() == VISIBLE) {
             sendButton.getBounds(AndroidUtilities.rectTmp);
             sendButton.getLocationInWindow(newVoiceLoc1);
@@ -6045,7 +6051,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             if (k == 0) {
                 AndroidUtilities.rectTmp.set(0, h - dp(DEFAULT_HEIGHT), dp(DEFAULT_HEIGHT), h);
             } else {
-                AndroidUtilities.rectTmp.set(dp(DEFAULT_HEIGHT + 4), top, right, h);
+                AndroidUtilities.rectTmp.set(dp(DEFAULT_HEIGHT) + gapOffset, top, right, h);
             }
             final float sc = lerp(0.92f, 1f, tt);
             canvas.save();
@@ -7705,6 +7711,9 @@ public class ChatActivityEnterView extends FrameLayout implements
 
     private void drawIosFieldPill(Canvas canvas) {
         if (fieldPillDrawable == null || !isIosInputAppearance() || messageEditTextContainer == null || messageEditTextContainer.getWidth() == 0) {
+            return;
+        }
+        if (newVoiceActive && newVoiceIslandsT > 0.01f) {
             return;
         }
         View outsideLeftButton = (!isStories && isIosButtonPlacement() && attachButton != null) ? attachButton
@@ -15209,7 +15218,8 @@ public class ChatActivityEnterView extends FrameLayout implements
         };
         recordPanel.setClipChildren(false);
         recordPanel.setVisibility(GONE);
-        messageEditTextContainer.addView(recordPanel, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, DEFAULT_HEIGHT));
+        int recordRightMarginDp = (isIosInputAppearance() && !isStories) ? iosGapDp : 0;
+        messageEditTextContainer.addView(recordPanel, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, DEFAULT_HEIGHT, Gravity.NO_GRAVITY, 0, 0, recordRightMarginDp, 0));
         recordPanel.setOnTouchListener((v, event) -> true);
         recordPanel.addView(slideText = new SlideTextView(getContext()), LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.NO_GRAVITY, 45, 0, 0, 0));
 
@@ -22415,6 +22425,35 @@ public class ChatActivityEnterView extends FrameLayout implements
         if (attachButtonRightDp != prevAttachButtonRightDp) {
             updateScheduledButtonLayoutParams();
             updateFieldRight(lastAttachVisible);
+        }
+        if (recordPanel != null && !isStories && recordPanel.getLayoutParams() instanceof MarginLayoutParams lp) {
+            int targetRight = isIosInputAppearance() ? dp(iosGapDp) : 0;
+            if (lp.rightMargin != targetRight) {
+                lp.rightMargin = targetRight;
+                recordPanel.setLayoutParams(lp);
+            }
+        }
+        if (recordedAudioPanel != null && !isStories) {
+            float timelineLeftInsetDp = isIosInputAppearance() ? iosGapDp + 12 : 0;
+            float timelineRightInsetDp = isIosInputAppearance() ? iosGapDp + 8 : 0;
+            if (audioTimelineView != null && audioTimelineView.getLayoutParams() instanceof MarginLayoutParams lp) {
+                int targetLeft = dp(DEFAULT_HEIGHT + timelineLeftInsetDp);
+                int targetRight = dp(4 + timelineRightInsetDp);
+                if (lp.leftMargin != targetLeft || lp.rightMargin != targetRight) {
+                    lp.leftMargin = targetLeft;
+                    lp.rightMargin = targetRight;
+                    audioTimelineView.setLayoutParams(lp);
+                }
+            }
+            if (videoTimelineView != null && videoTimelineView.getLayoutParams() instanceof MarginLayoutParams lp) {
+                int targetLeft = isIosInputAppearance() ? dp(DEFAULT_HEIGHT + timelineLeftInsetDp) : dp(56);
+                int targetRight = isIosInputAppearance() ? dp(4 + timelineRightInsetDp) : dp(8);
+                if (lp.leftMargin != targetLeft || lp.rightMargin != targetRight) {
+                    lp.leftMargin = targetLeft;
+                    lp.rightMargin = targetRight;
+                    videoTimelineView.setLayoutParams(lp);
+                }
+            }
         }
     }
 
