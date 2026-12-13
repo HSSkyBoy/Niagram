@@ -3,6 +3,7 @@ package org.telegram.ui.iv;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -168,5 +169,62 @@ public class RichMarkdownTableSendTest {
 
         final Pair<String, ArrayList<TLRPC.MessageEntity>> spaced = StringUtils.spacingText("Terminal-Bench 4.1得分57%", null);
         assertEquals("Terminal-Bench 4.1\u2009得分\u200957%", spaced.getFirst());
+    }
+
+    @Test
+    public void cloneRichMessageDeepCopiesWithoutMutatingOriginal() {
+        assertNull(RichMessageConvert.cloneRichMessage(null));
+
+        final TL_iv.RichMessage original = MarkdownParser.parseRichMessage(USER_MD_TABLE);
+        assertNotNull(original);
+
+        final TL_iv.pageBlockParagraph para = new TL_iv.pageBlockParagraph();
+        final TL_iv.textPlain plain = new TL_iv.textPlain();
+        plain.text = "original paragraph";
+        para.text = plain;
+        original.blocks.add(0, para);
+
+        final TL_iv.RichMessage cloned = RichMessageConvert.cloneRichMessage(original);
+        assertNotNull(cloned);
+        assertNotSame(original, cloned);
+        assertEquals(original.blocks.size(), cloned.blocks.size());
+        assertTrue(cloned.blocks.get(0) instanceof TL_iv.pageBlockParagraph);
+        assertTrue(cloned.blocks.get(1) instanceof TL_iv.pageBlockTable);
+
+        final TL_iv.pageBlockParagraph clonedPara = (TL_iv.pageBlockParagraph) cloned.blocks.get(0);
+        final TL_iv.textPlain mutatedPlain = new TL_iv.textPlain();
+        mutatedPlain.text = "edited paragraph";
+        clonedPara.text = mutatedPlain;
+
+        final TL_iv.pageBlockTable clonedTable = (TL_iv.pageBlockTable) cloned.blocks.get(1);
+        final TL_iv.textPlain mutatedCell = new TL_iv.textPlain();
+        mutatedCell.text = "edited cell";
+        clonedTable.rows.get(1).cells.get(0).text = mutatedCell;
+
+        assertEquals("original paragraph", RichTextStyle.plainOf(original.blocks.get(0).text));
+        assertEquals(EXPECTED_CELLS[1][0], TableModel.readPlainText(((TL_iv.pageBlockTable) original.blocks.get(1)).rows.get(1).cells.get(0)));
+    }
+
+    @Test
+    public void editMessageSerializesInputRichMessageWithFlag23() {
+        final TL_iv.RichMessage rich = MarkdownParser.parseRichMessage(USER_MD_TABLE);
+        assertNotNull(rich);
+
+        final TL_iv.TL_inputRichMessage input = new TL_iv.TL_inputRichMessage();
+        input.rtl = false;
+        input.blocks = rich.blocks;
+
+        final TLRPC.TL_messages_editMessage req = new TLRPC.TL_messages_editMessage();
+        req.peer = new TLRPC.TL_inputPeerSelf();
+        req.id = 42;
+        req.rich_message = input;
+
+        final SerializedData reqData = new SerializedData();
+        req.serializeToStream(reqData);
+        final byte[] reqBytes = reqData.toByteArray();
+        reqData.cleanup();
+
+        assertTrue((req.flags & TLObject.FLAG_23) != 0);
+        assertTrue(reqBytes.length > 0);
     }
 }

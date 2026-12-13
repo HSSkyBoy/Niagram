@@ -27,6 +27,7 @@ import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.text.SpannableString;
+import android.text.SpannableStringBuilder;
 import android.text.Spanned;
 import android.text.TextUtils;
 import android.util.TypedValue;
@@ -152,6 +153,12 @@ public class RichEditor extends BaseFragment implements NotificationCenter.Notif
         return this;
     }
 
+    public RichEditor setForcePersistDraft(boolean force) {
+        forcePersistDraft = force;
+        return this;
+    }
+
+    private boolean forcePersistDraft;
     private MessageObject editingMessageObject;
     private ChatInputViewsContainer animateInputView;
     private ChatActivityEnterView animateEnterView;
@@ -537,7 +544,8 @@ public class RichEditor extends BaseFragment implements NotificationCenter.Notif
         container.addView(listView.getOverlayView(), LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
 
         if (initialRichMessage != null) {
-            listView.loadRichMessage(initialRichMessage);
+            final TL_iv.RichMessage cloned = RichMessageConvert.cloneRichMessage(initialRichMessage);
+            listView.loadRichMessage(cloned != null ? cloned : initialRichMessage);
         } else if (initialHtml != null) {
             listView.loadHtml(initialHtmlBefore, initialHtml, initialHtmlAfter);
         } else if (initialText != null) {
@@ -2003,6 +2011,24 @@ public class RichEditor extends BaseFragment implements NotificationCenter.Notif
         if (listView.hasPendingUploads()) return;
         if (!listView.isWithinLimits()) { updateSendButtonEnabled(); return; }
         if (!MessagesController.getInstance(currentAccount).richEditorAllowed()) {
+            if (editingMessageObject != null) {
+                final CharSequence simple = AndroidUtilities.getTrimmedString(listView.toSimpleMessage());
+                if (TextUtils.isEmpty(simple)) {
+                    return;
+                }
+                final CharSequence[] msg = new CharSequence[]{ new SpannableStringBuilder(simple) };
+                final ArrayList<TLRPC.MessageEntity> entities = MediaDataController.getInstance(currentAccount).getEntities(msg, true, false);
+                editingMessageObject.editingMessage = msg[0];
+                editingMessageObject.editingMessageEntities = entities;
+                editingMessageObject.editingMessageSearchWebPage = false;
+                sent = true;
+                if (onSentCallback != null) {
+                    onSentCallback.run();
+                }
+                SendMessagesHelper.getInstance(currentAccount).editMessage(editingMessageObject, null, null, null, null, null, null, false, editingMessageObject.hasMediaSpoilers(), null);
+                finishFragment();
+                return;
+            }
             final ChatActivityEnterView enterView = chatActivity.getChatActivityEnterView();
             if (enterView == null) return;
             sent = true;
@@ -2029,6 +2055,7 @@ public class RichEditor extends BaseFragment implements NotificationCenter.Notif
         final ArrayList<TL_iv.PageBlock> blocks = sendBlocks;
         final Runnable doSend = () -> {
             if (editing != null) {
+                final boolean rtl = editing.messageOwner != null && editing.messageOwner.rich_message != null && editing.messageOwner.rich_message.rtl;
                 SendMessagesHelper.prepareEditingArticle(
                     AccountInstance.getInstance(currentAccount),
                     editing,
@@ -2036,7 +2063,7 @@ public class RichEditor extends BaseFragment implements NotificationCenter.Notif
                     sendPhotos,
                     sendDocs,
                     sendUsers,
-                    false,
+                    rtl,
                     chatActivity
                 );
             } else {
@@ -2207,7 +2234,7 @@ public class RichEditor extends BaseFragment implements NotificationCenter.Notif
     private boolean persistDraft() {
         if (chatActivity == null) return false;
         if (editingMessageObject != null) return false;
-        if (!listView.canUndo()) return false;
+        if (!listView.canUndo() && !forcePersistDraft) return false;
         TL_iv.RichMessage rich = sent ? null : listView.buildDraftRichMessage();
         if (rich == null && onClearedCallback != null) {
             onClearedCallback.run();

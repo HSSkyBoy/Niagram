@@ -700,7 +700,9 @@ public class RichEditorListView extends UniversalRecyclerView {
     static void flattenBlocks(ArrayList<BlockRow> out, ArrayList<TL_iv.PageBlock> blocks, Map<Long, TL_iv.RichText> authors) {
         if (blocks == null) return;
         for (TL_iv.PageBlock block : blocks) {
-            if (block instanceof TL_iv.pageBlockList || block instanceof TL_iv.pageBlockOrderedList) {
+            if (block instanceof TL_iv.pageBlockGroup) {
+                flattenBlocks(out, ((TL_iv.pageBlockGroup) block).blocks, authors);
+            } else if (block instanceof TL_iv.pageBlockList || block instanceof TL_iv.pageBlockOrderedList) {
                 expandListBlock(out, block, 1);
             } else if (block instanceof TL_iv.pageBlockDetails) {
                 flattenDetails(out, (TL_iv.pageBlockDetails) block, authors);

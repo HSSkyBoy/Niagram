@@ -16247,7 +16247,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                 mdRich = MarkdownParser.parseRichMessage(fieldText.toString());
             }
             if (mdRich != null) {
-                editor = new RichEditor(mdRich);
+                editor = new RichEditor(mdRich).setForcePersistDraft(true);
             } else {
                 final CharSequence initialText = parseFieldMarkdown(fieldText);
                 editor = new RichEditor(initialText);
@@ -16280,7 +16280,7 @@ public class ChatActivityEnterView extends FrameLayout implements
     public void openRichEditorWithHtml(CharSequence before, String html, CharSequence after) {
         if (messageEditText == null || parentFragment == null) return;
         if (!MessagesController.getInstance(currentAccount).richEditorAvailable()) return;
-        final RichEditor editor = new RichEditor(html, true).setHtmlSurrounding(before, after);
+        final RichEditor editor = new RichEditor(html, true).setHtmlSurrounding(before, after).setForcePersistDraft(true);
         editor.setResourceProvider(resourcesProvider);
         editor.setChatActivity(parentFragment);
         editor.animateFrom(parentFragment);
@@ -16301,7 +16301,7 @@ public class ChatActivityEnterView extends FrameLayout implements
     public void openRichEditorWithRichMessage(TL_iv.RichMessage rich) {
         if (messageEditText == null || parentFragment == null || rich == null) return;
         if (!MessagesController.getInstance(currentAccount).richEditorAvailable()) return;
-        final RichEditor editor = new RichEditor(rich);
+        final RichEditor editor = new RichEditor(rich).setForcePersistDraft(true);
         editor.setResourceProvider(resourcesProvider);
         editor.setChatActivity(parentFragment);
         editor.animateFrom(parentFragment);

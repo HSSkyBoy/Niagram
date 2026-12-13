@@ -36797,11 +36797,73 @@ public class ChatActivity extends BaseFragment implements
         }
 
         if (messageObject != null && messageObject.messageOwner != null && messageObject.messageOwner.rich_message != null) {
-            presentFragment(
-                new RichEditor(messageObject.messageOwner.rich_message)
+            if (!messageObject.messageOwner.rich_message.part) {
+                final RichEditor editor = new RichEditor(messageObject.messageOwner.rich_message)
                     .setChatActivity(this)
-                    .setEditing(messageObject)
-            );
+                    .setEditing(messageObject);
+                editor.setResourceProvider(themeDelegate);
+                presentFragment(editor);
+                return;
+            }
+            final TLRPC.InputPeer peer = getMessagesController().getInputPeer(messageObject.getDialogId());
+            if (peer == null) {
+                return;
+            }
+            final TL_iv.getRichMessage req = new TL_iv.getRichMessage();
+            req.peer = peer;
+            req.id = messageObject.getId();
+
+            final AlertDialog progress = new AlertDialog(getParentActivity(), AlertDialog.ALERT_TYPE_SPINNER, themeDelegate);
+            progress.setCanceledOnTouchOutside(true);
+            final boolean[] cancelled = { false };
+            final int[] reqId = { 0 };
+            progress.setOnCancelListener(d -> {
+                cancelled[0] = true;
+                if (reqId[0] != 0) {
+                    getConnectionsManager().cancelRequest(reqId[0], true);
+                    reqId[0] = 0;
+                }
+            });
+            progress.showDelayed(150);
+
+            reqId[0] = getConnectionsManager().sendRequestTyped(req, AndroidUtilities::runOnUIThread, (response, error) -> {
+                reqId[0] = 0;
+                try { progress.dismiss(); } catch (Throwable ignore) {}
+                if (cancelled[0] || getParentActivity() == null) {
+                    return;
+                }
+                TL_iv.RichMessage full = null;
+                if (response instanceof TLRPC.messages_Messages) {
+                    final TLRPC.messages_Messages res = (TLRPC.messages_Messages) response;
+                    getMessagesController().putUsers(res.users, false);
+                    getMessagesController().putChats(res.chats, false);
+                    for (int i = 0; i < res.messages.size(); ++i) {
+                        final TLRPC.Message m = res.messages.get(i);
+                        if (m != null && m.rich_message != null) {
+                            full = m.rich_message;
+                            break;
+                        }
+                    }
+                }
+                if (full != null) {
+                    messageObject.messageOwner.rich_message = full;
+                    messageObject.richLayout = null;
+                    messageObject.forceUpdate = true;
+                    final RichEditor editor = new RichEditor(full)
+                        .setChatActivity(this)
+                        .setEditing(messageObject);
+                    editor.setResourceProvider(themeDelegate);
+                    presentFragment(editor);
+                } else if (error != null) {
+                    AlertsCreator.processError(currentAccount, error, ChatActivity.this, req);
+                } else {
+                    AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity(), themeDelegate);
+                    builder.setTitle(LocaleController.getString(R.string.NiagramX));
+                    builder.setMessage(LocaleController.getString(R.string.EditMessageError));
+                    builder.setPositiveButton(LocaleController.getString(R.string.OK), null);
+                    showDialog(builder.create());
+                }
+            });
             return;
         }
 

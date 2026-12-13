@@ -346,6 +346,7 @@ public class MessageObject {
     public TLRPC.Document documentToPollAddOption;
     public ArrayList<TLRPC.MessageEntity> previousMessageEntities;
     public String previousAttachPath;
+    public TL_iv.RichMessage previousRichMessage;
 
     public SvgHelper.SvgDrawable pathThumb;
     public BitmapDrawable strippedThumb;

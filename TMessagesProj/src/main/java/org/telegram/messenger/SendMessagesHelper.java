@@ -1522,6 +1522,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         object.messageOwner.message = object.previousMessage;
         object.messageOwner.entities = object.previousMessageEntities;
         object.messageOwner.attachPath = object.previousAttachPath;
+        object.messageOwner.rich_message = object.previousRichMessage;
         object.messageOwner.send_state = MessageObject.MESSAGE_SEND_STATE_SENT;
 
         if (object.messageOwner.entities != null) {
@@ -1534,7 +1535,11 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         object.previousMessage = null;
         object.previousMessageEntities = null;
         object.previousAttachPath = null;
+        object.previousRichMessage = null;
         object.videoEditedInfo = null;
+        if (object.messageOwner.rich_message != null) {
+            applyRichMessageVisualUpdate(object, object.messageOwner.rich_message);
+        }
         object.type = -1;
         object.setType();
         object.caption = null;
@@ -3132,6 +3137,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                 messageObject.previousMessage = newMsg.message;
                 messageObject.previousMessageEntities = newMsg.entities;
                 messageObject.previousAttachPath = newMsg.attachPath;
+                messageObject.previousRichMessage = newMsg.rich_message;
 
                 TLRPC.MessageMedia media = newMsg.media;
                 if (media == null) {
@@ -3285,6 +3291,14 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                     }
                     String oldMessge = newMsg.message;
                     newMsg.message = messageObject.editingMessage.toString();
+                    if (newMsg.rich_message != null) {
+                        newMsg.rich_message = null;
+                        if (messageObject.richLayout != null && messageObject.richLayout.view != null) {
+                            messageObject.richLayout.detach(messageObject.richLayout.view);
+                        }
+                        messageObject.richLayout = null;
+                        messageObject.forceUpdate = true;
+                    }
                     messageObject.caption = null;
                     if (type == 1) {
                         if (messageObject.editingMessageEntities != null) {
@@ -3710,11 +3724,34 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
             req.quick_reply_shortcut_id = messageObject.messageOwner.quick_reply_shortcut_id;
             req.flags |= 131072;
         }
+        if (!onlyCheckbox) {
+            if (messageObject.previousRichMessage == null) {
+                messageObject.previousRichMessage = messageObject.messageOwner.rich_message;
+            }
+            messageObject.richCheckboxEcho = false;
+        }
         messageObject.messageOwner.rich_message = rich;
         messageObject.messageOwner.send_state = MessageObject.MESSAGE_SEND_STATE_EDITING;
+        if (!onlyCheckbox) {
+            applyRichMessageVisualUpdate(messageObject, rich);
+        }
         final int reqId = sendEditRichMessageRequest(req, messageObject, fragment, onlyCheckbox);
         notifyRichMessageEditing(messageObject);
         return reqId;
+    }
+
+    private static void applyRichMessageVisualUpdate(MessageObject messageObject, TL_iv.RichMessage rich) {
+        if (messageObject == null) {
+            return;
+        }
+        if (messageObject.richLayout != null && messageObject.richLayout.view != null) {
+            messageObject.richLayout.detach(messageObject.richLayout.view);
+        }
+        messageObject.richLayout = null;
+        messageObject.messageText = rich != null ? MessageObject.formatRichMessage(rich, messageObject.isOutOwner()) : "";
+        messageObject.resetLayout();
+        messageObject.checkLayout();
+        messageObject.forceUpdate = true;
     }
 
     private void notifyRichMessageEditing(MessageObject messageObject) {
@@ -3723,34 +3760,53 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         getNotificationCenter().postNotificationName(NotificationCenter.replaceMessagesObjects, messageObject.getDialogId(), arr);
     }
 
-    private void onRichEditFinished(MessageObject messageObject, boolean failed) {
+    private void onRichEditFinished(MessageObject messageObject, boolean onlyCheckbox, int reqId, boolean failed) {
         if (messageObject == null || messageObject.messageOwner == null) {
             return;
         }
+        if (messageObject.messageOwner.reqId != 0 && reqId != 0 && messageObject.messageOwner.reqId != reqId) {
+            return;
+        }
         messageObject.messageOwner.reqId = 0;
-        if (failed && messageObject.messageOwner.send_state == MessageObject.MESSAGE_SEND_STATE_EDITING) {
-            messageObject.messageOwner.send_state = MessageObject.MESSAGE_SEND_STATE_SENT;
+        if (failed) {
+            if (messageObject.messageOwner.send_state == MessageObject.MESSAGE_SEND_STATE_EDITING) {
+                messageObject.messageOwner.send_state = MessageObject.MESSAGE_SEND_STATE_SENT;
+            }
+            if (!onlyCheckbox && messageObject.previousRichMessage != null) {
+                messageObject.messageOwner.rich_message = messageObject.previousRichMessage;
+                messageObject.previousRichMessage = null;
+                applyRichMessageVisualUpdate(messageObject, messageObject.messageOwner.rich_message);
+            }
             notifyRichMessageEditing(messageObject);
+        } else {
+            messageObject.previousRichMessage = null;
+            if (messageObject.messageOwner.send_state == MessageObject.MESSAGE_SEND_STATE_EDITING) {
+                messageObject.messageOwner.send_state = MessageObject.MESSAGE_SEND_STATE_SENT;
+                messageObject.forceUpdate = true;
+                notifyRichMessageEditing(messageObject);
+            }
         }
     }
 
     private int sendEditRichMessageRequest(final TLRPC.TL_messages_editMessage req, final MessageObject messageObject, final BaseFragment fragment, final boolean onlyCheckbox) {
+        final int[] reqIdHolder = new int[1];
         final int reqId = getConnectionsManager().sendRequest(req, (response, error) -> {
             if (error == null) {
                 if (onlyCheckbox && messageObject != null) {
                     messageObject.richCheckboxEcho = true;
                 }
                 getMessagesController().processUpdates((TLRPC.Updates) response, false);
-                AndroidUtilities.runOnUIThread(() -> onRichEditFinished(messageObject, false));
+                AndroidUtilities.runOnUIThread(() -> onRichEditFinished(messageObject, onlyCheckbox, reqIdHolder[0], false));
             } else if (FileRefController.isFileRefError(error.text) && requestRichMessageFileReference(messageObject, req, error.text, () -> sendEditRichMessageRequest(req, messageObject, fragment, onlyCheckbox))) {
 
             } else {
-                AndroidUtilities.runOnUIThread(() -> onRichEditFinished(messageObject, true));
+                AndroidUtilities.runOnUIThread(() -> onRichEditFinished(messageObject, onlyCheckbox, reqIdHolder[0], true));
                 if (fragment != null) {
                     AndroidUtilities.runOnUIThread(() -> AlertsCreator.processError(currentAccount, error, fragment, req));
                 }
             }
         });
+        reqIdHolder[0] = reqId;
         if (messageObject != null && messageObject.messageOwner != null) {
             messageObject.messageOwner.reqId = reqId;
         }

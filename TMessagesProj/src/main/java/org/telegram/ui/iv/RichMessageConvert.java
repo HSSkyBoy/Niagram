@@ -3,6 +3,8 @@ package org.telegram.ui.iv;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
 
+import org.telegram.messenger.FileLog;
+import org.telegram.tgnet.SerializedData;
 import org.telegram.utils.code.highlight.CodeHighlighting;
 import org.telegram.tgnet.tl.TL_iv;
 import org.telegram.tgnet.tl.TL_keyboard;
@@ -659,6 +661,27 @@ public class RichMessageConvert {
             return nullToEmpty(ops.richText(block.text, block, simple));
         }
         return nullToEmpty(ops.captionText(block));
+    }
+
+    public static TL_iv.RichMessage cloneRichMessage(TL_iv.RichMessage src) {
+        if (src == null) return null;
+        SerializedData write = null;
+        SerializedData read = null;
+        try {
+            write = new SerializedData(src.getObjectSize());
+            src.serializeToStream(write);
+            final byte[] bytes = write.toByteArray();
+            read = new SerializedData(bytes);
+            final int constructor = read.readInt32(true);
+            final TL_iv.RichMessage copy = TL_iv.RichMessage.TLdeserialize(read, constructor, true);
+            return copy != null ? copy : src;
+        } catch (Throwable e) {
+            FileLog.e(e);
+            return src;
+        } finally {
+            if (write != null) write.cleanup();
+            if (read != null) read.cleanup();
+        }
     }
 
     private static boolean isHeading(TL_iv.PageBlock b) {

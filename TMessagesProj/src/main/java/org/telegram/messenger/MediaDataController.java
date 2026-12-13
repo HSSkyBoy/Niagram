@@ -7535,7 +7535,7 @@ public class MediaDataController extends BaseController {
             entities.add(entity);
         }
 
-        if (NyaConfig.INSTANCE.getMarkdownParser().Int() == NyaConfig.MARKDOWN_PARSER_NEKO)  {
+        if (parseMarkdown && NyaConfig.INSTANCE.getMarkdownParser().Int() == NyaConfig.MARKDOWN_PARSER_NEKO)  {
             EntitiesHelper.parseMarkdown(message, allowStrike);
         }
 

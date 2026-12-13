@@ -7327,8 +7327,12 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 giveawayResultsMessageCell.setMessageContent(messageObject, getParentWidth(), forwardedNameWidth);
 
                 if (messageObject.type == MessageObject.TYPE_ARTICLE) {
-                    if (messageObject.richLayout == null) {
-                        messageObject.richLayout = new RichMessageLayout(messageObject, maxWidth, null);
+                    if (messageObject.richLayout == null || messageObject.richLayout.needsUpdate(messageObject.getDisplayRichMessage(), maxWidth)) {
+                        final RichMessageLayout oldLayout = messageObject.richLayout;
+                        messageObject.richLayout = new RichMessageLayout(messageObject, maxWidth, oldLayout);
+                        if (oldLayout != null && oldLayout.view != null) {
+                            oldLayout.detach(oldLayout.view);
+                        }
                     }
                     if (isCellAttachedToWindow()) {
                         messageObject.richLayout.attach(this);
