@@ -376,13 +376,16 @@ public abstract class BaseFragment {
     }
 
     public boolean isActionBarCrossfadeEnabled() {
+        if (actionBar == null || actionBar.isGlassMode()) {
+            return false;
+        }
         if (NyaConfig.INSTANCE.getBackAnimationStyle().Int() == ActionBarLayout.BACK_ANIMATION_SPRING) {
             if (getLastStoryViewer() != null && getLastStoryViewer().attachedToParent()) {
                 return false;
             }
-            return actionBar != null && !actionBar.isActionModeShowed();
+            return !actionBar.isActionModeShowed();
         }
-        return actionBar != null;
+        return true;
     }
 
     public INavigationLayout.BackButtonState getBackButtonState() {

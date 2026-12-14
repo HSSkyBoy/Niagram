@@ -81,6 +81,8 @@ public class NekoChatHeaderSettingsActivity extends BaseFragment {
     private int avatarPositionRow = -1;
     private int centerTitleRow = -1;
     private int hideCapsuleBgRow = -1;
+    private int hideTopicIconRow = -1;
+    private int hideAvatarArrowBadgeRow = -1;
     private int infoRow = -1;
     private int resetRow = -1;
     private int dividerResetRow = -1;
@@ -135,6 +137,8 @@ public class NekoChatHeaderSettingsActivity extends BaseFragment {
         avatarPositionRow = rowCount++;
         centerTitleRow = rowCount++;
         hideCapsuleBgRow = rowCount++;
+        hideTopicIconRow = rowCount++;
+        hideAvatarArrowBadgeRow = rowCount++;
         infoRow = rowCount++;
 
         resetRow = rowCount++;
@@ -196,6 +200,19 @@ public class NekoChatHeaderSettingsActivity extends BaseFragment {
                     cell.setChecked(next);
                 }
                 refreshPreview();
+            } else if (position == hideTopicIconRow) {
+                boolean next = !NyaConfig.INSTANCE.getChatHeaderHideTopicIcon().Bool();
+                NyaConfig.INSTANCE.getChatHeaderHideTopicIcon().setConfigBool(next);
+                if (view instanceof TextCheckCell cell) {
+                    cell.setChecked(next);
+                }
+            } else if (position == hideAvatarArrowBadgeRow) {
+                boolean next = !NyaConfig.INSTANCE.getHideAvatarArrowBadge().Bool();
+                NyaConfig.INSTANCE.getHideAvatarArrowBadge().setConfigBool(next);
+                if (view instanceof TextCheckCell cell) {
+                    cell.setChecked(next);
+                }
+                NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.mainUserInfoChanged);
             } else if (position == resetRow) {
                 showResetConfirmation();
             }
@@ -290,7 +307,7 @@ public class NekoChatHeaderSettingsActivity extends BaseFragment {
                 return VIEW_TYPE_PREVIEW;
             } else if (position == headerCapsuleRow) {
                 return VIEW_TYPE_HEADER;
-            } else if (position == compactCapsuleRow || position == centerTitleRow || position == hideCapsuleBgRow) {
+            } else if (position == compactCapsuleRow || position == centerTitleRow || position == hideCapsuleBgRow || position == hideTopicIconRow || position == hideAvatarArrowBadgeRow) {
                 return VIEW_TYPE_CHECK;
             } else if (position == avatarPositionRow || position == resetRow) {
                 return VIEW_TYPE_SETTINGS;
@@ -343,7 +360,21 @@ public class NekoChatHeaderSettingsActivity extends BaseFragment {
                 } else if (position == centerTitleRow) {
                     cell.setTextAndCheck(getString(R.string.ChatHeaderCenterTitle), NyaConfig.INSTANCE.getChatHeaderCenterTitle().Bool(), true);
                 } else if (position == hideCapsuleBgRow) {
-                    cell.setTextAndCheck(getString(R.string.ChatHeaderHideCapsuleBg), NyaConfig.INSTANCE.getChatHeaderHideCapsuleBg().Bool(), false);
+                    cell.setTextAndCheck(getString(R.string.ChatHeaderHideCapsuleBg), NyaConfig.INSTANCE.getChatHeaderHideCapsuleBg().Bool(), true);
+                } else if (position == hideTopicIconRow) {
+                    cell.setTextAndValueAndCheck(
+                            getString(R.string.ChatHeaderHideTopicIcon),
+                            getString(R.string.ChatHeaderHideTopicIconInfo),
+                            NyaConfig.INSTANCE.getChatHeaderHideTopicIcon().Bool(),
+                            true,
+                            true);
+                } else if (position == hideAvatarArrowBadgeRow) {
+                    cell.setTextAndValueAndCheck(
+                            getString(R.string.HideAvatarArrowBadge),
+                            getString(R.string.HideAvatarArrowBadgeInfo),
+                            NyaConfig.INSTANCE.getHideAvatarArrowBadge().Bool(),
+                            true,
+                            false);
                 }
             } else if (type == VIEW_TYPE_SETTINGS) {
                 TextSettingsCell cell = (TextSettingsCell) holder.itemView;

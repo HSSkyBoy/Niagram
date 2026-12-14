@@ -93,6 +93,8 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
     private ActionBarMenuItem avatarOptionsMenuItem;
     private boolean avatarImageIsHidden;
     private boolean avatarHiddenByHeaderAction;
+    private boolean wantCommunityItem;
+    private boolean topicOrBotForumAvatar;
     private boolean customHeaderMode;
     private int compactContentWidth = -1;
     private int customAvatarPosition = ChatHeaderConfigHelper.AVATAR_LEFT;
@@ -624,6 +626,15 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         }
     }
 
+    public void setTopicOrBotForumAvatar(boolean enabled) {
+        if (topicOrBotForumAvatar != enabled) {
+            topicOrBotForumAvatar = enabled;
+            if (customHeaderMode) {
+                applyCustomHeaderConfig();
+            }
+        }
+    }
+
     public void setCompactContentWidth(int width) {
         if (!customHeaderMode || compactContentWidth == width) {
             return;
@@ -642,11 +653,33 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         }
         customAvatarPosition = ChatHeaderConfigHelper.getAvatarPosition();
         customCenterTitle = ChatHeaderConfigHelper.isCenterTitle();
-        boolean hideAvatar = avatarImageIsHidden
-                || avatarHiddenByHeaderAction
-                || customAvatarPosition == ChatHeaderConfigHelper.AVATAR_HIDDEN;
+        boolean hideAvatar;
+        if (topicOrBotForumAvatar) {
+            hideAvatar = !ChatHeaderConfigHelper.shouldShowTopicIcon(
+                    true,
+                    true,
+                    customAvatarPosition,
+                    avatarHiddenByHeaderAction,
+                    ChatHeaderConfigHelper.isHideTopicIcon());
+        } else {
+            hideAvatar = avatarImageIsHidden
+                    || avatarHiddenByHeaderAction
+                    || customAvatarPosition == ChatHeaderConfigHelper.AVATAR_HIDDEN;
+        }
         if (avatarImageView != null) {
             avatarImageView.setVisibility(hideAvatar ? GONE : VISIBLE);
+        }
+        if (hideAvatar) {
+            hideTimeItem(false);
+        }
+        if (starBgItem != null && starFgItem != null) {
+            boolean showStars = stars && !hideAvatar;
+            starBgItem.setVisibility(showStars ? VISIBLE : GONE);
+            starFgItem.setVisibility(showStars ? VISIBLE : GONE);
+        }
+        syncCommunityItemVisibility();
+        if (actionBar != null) {
+            actionBar.setCustomHeaderState(true, !hideAvatar);
         }
         if (titleTextView != null) {
             titleTextView.setGravity(customCenterTitle ? Gravity.CENTER_HORIZONTAL : Gravity.LEFT);
@@ -1196,8 +1229,19 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
     }
 
     public void setCommunityItemVisible(boolean visible) {
+        wantCommunityItem = visible;
+        syncCommunityItemVisibility();
+    }
+
+    private void syncCommunityItemVisibility() {
         if (communityItem != null) {
-            communityItem.setVisibility(visible && !avatarImageIsHidden && !isCentered() ? VISIBLE : GONE);
+            boolean show = ChatHeaderConfigHelper.shouldShowCommunityBadge(
+                    wantCommunityItem,
+                    avatarImageIsHidden,
+                    isCentered(),
+                    hasVisibleAvatar(),
+                    ChatHeaderConfigHelper.isHideAvatarArrowBadge());
+            communityItem.setVisibility(show ? VISIBLE : GONE);
         }
     }
 
@@ -1247,27 +1291,28 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
     public void setStars(boolean stars, boolean animated) {
         if (starBgItem == null || starFgItem == null) return;
         this.stars = stars;
+        final boolean showStars = stars && (!customHeaderMode || hasVisibleAvatar());
         if (!animated) {
-            starBgItem.setVisibility(stars ? VISIBLE : INVISIBLE);
-            starBgItem.setAlpha(stars ? 1f : 0f);
-            starBgItem.setScaleX(stars ? 1.1f : 0f);
-            starBgItem.setScaleY(stars ? 1.1f : 0f);
-            starFgItem.setVisibility(stars ? VISIBLE : INVISIBLE);
-            starFgItem.setAlpha(stars ? 1f : 0f);
-            starFgItem.setScaleX(stars ? 1f : 0f);
-            starFgItem.setScaleY(stars ? 1f : 0f);
+            starBgItem.setVisibility(showStars ? VISIBLE : INVISIBLE);
+            starBgItem.setAlpha(showStars ? 1f : 0f);
+            starBgItem.setScaleX(showStars ? 1.1f : 0f);
+            starBgItem.setScaleY(showStars ? 1.1f : 0f);
+            starFgItem.setVisibility(showStars ? VISIBLE : INVISIBLE);
+            starFgItem.setAlpha(showStars ? 1f : 0f);
+            starFgItem.setScaleX(showStars ? 1f : 0f);
+            starFgItem.setScaleY(showStars ? 1f : 0f);
         } else {
-            if (stars) {
+            if (showStars) {
                 starBgItem.setVisibility(VISIBLE);
                 starFgItem.setVisibility(VISIBLE);
             }
-            starBgItem.animate().alpha(stars ? 1f : 0f).scaleX(stars ? 1.1f : 0f).scaleY(stars ? 1.1f : 0f).withEndAction(() -> {
-                if (!stars) {
+            starBgItem.animate().alpha(showStars ? 1f : 0f).scaleX(showStars ? 1.1f : 0f).scaleY(showStars ? 1.1f : 0f).withEndAction(() -> {
+                if (!showStars) {
                     starBgItem.setVisibility(INVISIBLE);
                 }
             }).start();
-            starFgItem.animate().alpha(stars ? 1f : 0f).scaleX(stars ? 1f : 0f).scaleY(stars ? 1f : 0f).withEndAction(() -> {
-                if (!stars) {
+            starFgItem.animate().alpha(showStars ? 1f : 0f).scaleX(showStars ? 1f : 0f).scaleY(showStars ? 1f : 0f).withEndAction(() -> {
+                if (!showStars) {
                     starFgItem.setVisibility(INVISIBLE);
                 }
             }).start();

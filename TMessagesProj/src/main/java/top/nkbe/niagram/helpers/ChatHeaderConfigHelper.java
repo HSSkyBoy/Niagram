@@ -14,6 +14,19 @@ public final class ChatHeaderConfigHelper {
     public static final int DEFAULT_AVATAR_POSITION = AVATAR_LEFT;
     public static final boolean DEFAULT_CENTER_TITLE = false;
     public static final boolean DEFAULT_HIDE_CAPSULE_BG = false;
+    public static final boolean DEFAULT_HIDE_TOPIC_ICON = false;
+
+    public static final class CenteredTitleMigration {
+        public final boolean centerActionBarTitle;
+        public final int centerActionBarTitleType;
+        public final boolean chatHeaderCenterTitle;
+
+        public CenteredTitleMigration(boolean centerActionBarTitle, int centerActionBarTitleType, boolean chatHeaderCenterTitle) {
+            this.centerActionBarTitle = centerActionBarTitle;
+            this.centerActionBarTitleType = centerActionBarTitleType;
+            this.chatHeaderCenterTitle = chatHeaderCenterTitle;
+        }
+    }
 
     public static final class HeaderLayout {
         public final int avatarLeft;
@@ -54,11 +67,87 @@ public final class ChatHeaderConfigHelper {
         return NyaConfig.INSTANCE.getChatHeaderHideCapsuleBg().Bool();
     }
 
+    public static boolean isHideTopicIcon() {
+        return NyaConfig.INSTANCE.getChatHeaderHideTopicIcon().Bool();
+    }
+
+    public static boolean isHideAvatarArrowBadge() {
+        return NyaConfig.INSTANCE.getHideAvatarArrowBadge().Bool();
+    }
+
     public static void resetDefaults() {
         NyaConfig.INSTANCE.getChatHeaderCompactCapsule().setConfigBool(DEFAULT_COMPACT_CAPSULE);
         NyaConfig.INSTANCE.getChatHeaderAvatarPosition().setConfigInt(DEFAULT_AVATAR_POSITION);
         NyaConfig.INSTANCE.getChatHeaderCenterTitle().setConfigBool(DEFAULT_CENTER_TITLE);
         NyaConfig.INSTANCE.getChatHeaderHideCapsuleBg().setConfigBool(DEFAULT_HIDE_CAPSULE_BG);
+        NyaConfig.INSTANCE.getChatHeaderHideTopicIcon().setConfigBool(DEFAULT_HIDE_TOPIC_ICON);
+    }
+
+    public static boolean shouldUseForumGlassRadius(
+            boolean isForum,
+            boolean actionBarCentered,
+            boolean customHeaderMode,
+            boolean compactCapsule,
+            boolean centerTitle,
+            int avatarPosition,
+            boolean hasVisibleAvatar) {
+        if (!isForum || actionBarCentered) {
+            return false;
+        }
+        if (!customHeaderMode) {
+            return true;
+        }
+        return !compactCapsule
+                && !centerTitle
+                && clampAvatarPosition(avatarPosition) == AVATAR_LEFT
+                && hasVisibleAvatar;
+    }
+
+    public static boolean shouldShowCommunityBadge(
+            boolean hasLinkedCommunity,
+            boolean avatarImageIsHidden,
+            boolean isCentered,
+            boolean hasVisibleAvatar,
+            boolean hideAvatarArrowBadge) {
+        return hasLinkedCommunity
+                && !avatarImageIsHidden
+                && !isCentered
+                && hasVisibleAvatar
+                && !hideAvatarArrowBadge;
+    }
+
+    public static boolean shouldShowTopicIcon(
+            boolean isTopicOrBotForum,
+            boolean customHeaderMode,
+            int avatarPosition,
+            boolean avatarHiddenByAction,
+            boolean hideTopicIcon) {
+        if (!isTopicOrBotForum || hideTopicIcon) {
+            return false;
+        }
+        if (!customHeaderMode) {
+            return true;
+        }
+        return clampAvatarPosition(avatarPosition) != AVATAR_HIDDEN && !avatarHiddenByAction;
+    }
+
+    /**
+     * Migrates legacy CenterActionBarTitleType == 3 (ChatsOnly) once into ChatHeaderCenterTitle
+     * while clamping general centered-title mode to non-chat options (0..2).
+     */
+    public static CenteredTitleMigration resolveLegacyCenteredTitleMigration(
+            boolean legacyCenterEnabled,
+            int legacyCenterType,
+            boolean hasSavedChatHeaderCenterTitle,
+            boolean currentChatHeaderCenterTitle) {
+        if (legacyCenterType == 3) {
+            boolean nextHeaderCenter = (!hasSavedChatHeaderCenterTitle && legacyCenterEnabled)
+                    || currentChatHeaderCenterTitle;
+            return new CenteredTitleMigration(false, 0, nextHeaderCenter);
+        }
+        int clampedType = (legacyCenterType >= 0 && legacyCenterType <= 2) ? legacyCenterType : (legacyCenterEnabled ? 1 : 0);
+        boolean nextEnabled = legacyCenterEnabled && clampedType != 0;
+        return new CenteredTitleMigration(nextEnabled, nextEnabled ? clampedType : 0, currentChatHeaderCenterTitle);
     }
 
     public static int computeCompactBoxWidth(int visualWidthPx, boolean hasAvatar, int minWithAvatarPx, int minNoAvatarPx, int maxAvailablePx) {

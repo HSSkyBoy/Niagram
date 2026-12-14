@@ -10759,7 +10759,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         }
 
         boolean visible = false;
-        if (previousTransitionFragment instanceof ChatActivity) {
+        if (!NyaConfig.INSTANCE.getHideAvatarArrowBadge().Bool() && previousTransitionFragment instanceof ChatActivity) {
             final TLRPC.Chat chat = ((ChatActivity) previousTransitionFragment).getCurrentChat();
             visible = chat != null && chat.linked_community_id != 0;
         }

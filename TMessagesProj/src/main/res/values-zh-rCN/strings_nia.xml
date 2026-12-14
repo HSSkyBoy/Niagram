@@ -95,7 +95,8 @@
     <string name="AlwaysSendVideosInHD">始终以高清质量发送视频</string>
     <string name="DisableClickCommandToSend">发送机器人指令前确认</string>
     <string name="DisableDialogsFloatingButton">隐藏浮动按钮</string>
-    <string name="CenterActionBarTitleType">标题居中</string>
+    <string name="CenterActionBarTitleType">标题居中（非聊天）</string>
+    <string name="CenterActionBarTitleExcludeViewer">仅设置与列表</string>
     <string name="ShowQuickReplyInBotCommands">在机器人指令中显示快速回复</string>
     <string name="PushServiceType">推送服务类型</string>
     <string name="PushServiceTypeInApp">应用内</string>
@@ -979,6 +980,8 @@
     <string name="HideMessageSentCheck">隐藏消息已发送图标</string>
     <string name="HideMessageSendStatus">隐藏消息发送状态图标</string>
     <string name="HideAvatarTtlBadge">隐藏头像上的自动删除计时标志</string>
+    <string name="HideAvatarArrowBadge">隐藏头像右下角箭头图标</string>
+    <string name="HideAvatarArrowBadgeInfo">隐藏聊天列表、聊天标题栏与个人资料头像右下角的社群向下箭头标记。</string>
     <string name="HideFeaturedStickersAndEmoji">隐藏推荐贴纸与表情</string>
     <string name="HideFeaturedStickersAndEmojiNotice">在选择器中不展示热门推荐的贴纸包与表情包。</string>
     <string name="EnableSplashScreen">启动动画</string>
@@ -1000,7 +1003,9 @@
     <string name="ChatHeaderAvatarHidden">隐藏</string>
     <string name="ChatHeaderCenterTitle">标题居中</string>
     <string name="ChatHeaderHideCapsuleBg">隐藏胶囊背景</string>
-    <string name="ChatHeaderSettingsInfo">独立控制聊天室悬浮标题胶囊的样式，不会影响设置页面的标题居中选项。</string>
+    <string name="ChatHeaderHideTopicIcon">隐藏话题图标</string>
+    <string name="ChatHeaderHideTopicIconInfo">在论坛话题聊天标题栏中隐藏话题图标，仅显示话题名称。</string>
+    <string name="ChatHeaderSettingsInfo">独立控制聊天室悬浮标题胶囊的样式；“通用设置”中的标题居中仅应用于非聊天页面。</string>
     <string name="ChatHeaderResetDefaults">重置标题栏设置</string>
     <string name="ChatHeaderResetConfirm">确定要将所有聊天标题栏胶囊设置恢复为默认值吗？</string>
     <string name="ChatHeaderResetDone">已重置为默认标题栏设置</string>

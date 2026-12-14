@@ -12928,6 +12928,11 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     }
 
     @Override
+    public boolean isActionBarCrossfadeEnabled() {
+        return !isArchive() && super.isActionBarCrossfadeEnabled();
+    }
+
+    @Override
     public INavigationLayout.BackButtonState getBackButtonState() {
         return isArchive() || onlySelect || rightSlidingDialogContainer.isOpenned ? INavigationLayout.BackButtonState.BACK : INavigationLayout.BackButtonState.MENU;
     }

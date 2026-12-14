@@ -3,6 +3,8 @@ package top.nkbe.niagram.helpers;
 import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 public class ChatHeaderConfigHelperTest {
 
@@ -78,5 +80,60 @@ public class ChatHeaderConfigHelperTest {
         assertEquals(64, overflow.textRegionWidth);
         assertEquals(58, overflow.titleLeft);
         assertEquals(58, overflow.subtitleLeft);
+    }
+
+    @Test
+    public void shouldUseForumGlassRadius_onlyTrueForFullWidthLeftAvatarForumWithVisibleAvatar() {
+        assertFalse(ChatHeaderConfigHelper.shouldUseForumGlassRadius(
+                false, false, true, false, false, ChatHeaderConfigHelper.AVATAR_LEFT, true));
+        assertFalse(ChatHeaderConfigHelper.shouldUseForumGlassRadius(
+                true, true, true, false, false, ChatHeaderConfigHelper.AVATAR_LEFT, true));
+        assertFalse(ChatHeaderConfigHelper.shouldUseForumGlassRadius(
+                true, false, true, true, false, ChatHeaderConfigHelper.AVATAR_LEFT, true));
+        assertFalse(ChatHeaderConfigHelper.shouldUseForumGlassRadius(
+                true, false, true, false, true, ChatHeaderConfigHelper.AVATAR_LEFT, true));
+        assertFalse(ChatHeaderConfigHelper.shouldUseForumGlassRadius(
+                true, false, true, false, false, ChatHeaderConfigHelper.AVATAR_RIGHT, true));
+        assertFalse(ChatHeaderConfigHelper.shouldUseForumGlassRadius(
+                true, false, true, false, false, ChatHeaderConfigHelper.AVATAR_HIDDEN, true));
+        assertFalse(ChatHeaderConfigHelper.shouldUseForumGlassRadius(
+                true, false, true, false, false, ChatHeaderConfigHelper.AVATAR_LEFT, false));
+        assertTrue(ChatHeaderConfigHelper.shouldUseForumGlassRadius(
+                true, false, true, false, false, ChatHeaderConfigHelper.AVATAR_LEFT, true));
+    }
+
+    @Test
+    public void shouldShowCommunityBadge_andTopicIcon_respectVisibilityFlags() {
+        assertFalse(ChatHeaderConfigHelper.shouldShowCommunityBadge(true, false, false, false, false));
+        assertFalse(ChatHeaderConfigHelper.shouldShowCommunityBadge(true, false, false, true, true));
+        assertFalse(ChatHeaderConfigHelper.shouldShowCommunityBadge(false, false, false, true, false));
+        assertTrue(ChatHeaderConfigHelper.shouldShowCommunityBadge(true, false, false, true, false));
+
+        assertFalse(ChatHeaderConfigHelper.shouldShowTopicIcon(true, true, ChatHeaderConfigHelper.AVATAR_HIDDEN, false, false));
+        assertFalse(ChatHeaderConfigHelper.shouldShowTopicIcon(true, true, ChatHeaderConfigHelper.AVATAR_LEFT, true, false));
+        assertFalse(ChatHeaderConfigHelper.shouldShowTopicIcon(true, true, ChatHeaderConfigHelper.AVATAR_LEFT, false, true));
+        assertTrue(ChatHeaderConfigHelper.shouldShowTopicIcon(true, true, ChatHeaderConfigHelper.AVATAR_LEFT, false, false));
+        assertTrue(ChatHeaderConfigHelper.shouldShowTopicIcon(true, true, ChatHeaderConfigHelper.AVATAR_RIGHT, false, false));
+    }
+
+    @Test
+    public void resolveLegacyCenteredTitleMigration_handlesChatsOnlyAndOutOfRange() {
+        ChatHeaderConfigHelper.CenteredTitleMigration migratedChatsOnly =
+                ChatHeaderConfigHelper.resolveLegacyCenteredTitleMigration(true, 3, false, false);
+        assertFalse(migratedChatsOnly.centerActionBarTitle);
+        assertEquals(0, migratedChatsOnly.centerActionBarTitleType);
+        assertTrue(migratedChatsOnly.chatHeaderCenterTitle);
+
+        ChatHeaderConfigHelper.CenteredTitleMigration respectsExistingHeaderPref =
+                ChatHeaderConfigHelper.resolveLegacyCenteredTitleMigration(true, 3, true, false);
+        assertFalse(respectsExistingHeaderPref.centerActionBarTitle);
+        assertEquals(0, respectsExistingHeaderPref.centerActionBarTitleType);
+        assertFalse(respectsExistingHeaderPref.chatHeaderCenterTitle);
+
+        ChatHeaderConfigHelper.CenteredTitleMigration keepsSettingsOnly =
+                ChatHeaderConfigHelper.resolveLegacyCenteredTitleMigration(true, 2, false, false);
+        assertTrue(keepsSettingsOnly.centerActionBarTitle);
+        assertEquals(2, keepsSettingsOnly.centerActionBarTitleType);
+        assertFalse(keepsSettingsOnly.chatHeaderCenterTitle);
     }
 }

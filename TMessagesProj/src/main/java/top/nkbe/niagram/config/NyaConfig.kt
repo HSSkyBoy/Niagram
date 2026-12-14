@@ -14,6 +14,7 @@ import org.telegram.messenger.SharedConfig
 import top.nkbe.niagram.NekoXConfig
 import top.nkbe.niagram.config.ConfigItem
 import top.nkbe.niagram.config.ConfigItemKeyLinked
+import top.nkbe.niagram.helpers.ChatHeaderConfigHelper
 import top.nkbe.niagram.helpers.CloudSettingsHelper
 import top.nkbe.niagram.helpers.remote.UpdateCheckPolicy
 import top.nkbe.niagram.llm.utils.UrlNormalizer
@@ -1243,7 +1244,7 @@ object NyaConfig {
         addConfig(
             "CenterActionBarTitleType",
             ConfigItem.configTypeInt,
-            1 // 0: off; 1: always on; 2: settings only; 3: chats only
+            1 // 0: off; 1: non-chat screens (all); 2: settings & lists only; 3: legacy chats-only (migrated)
         )
     val hideArchive =
         addConfig(
@@ -1851,6 +1852,12 @@ object NyaConfig {
             ConfigItem.configTypeBool,
             false
         )
+    val hideAvatarArrowBadge =
+        addConfig(
+            "HideAvatarArrowBadge",
+            ConfigItem.configTypeBool,
+            false
+        )
     val hideBotSubtitle =
         addConfig(
             "HideBotSubtitle",
@@ -2165,6 +2172,12 @@ object NyaConfig {
             ConfigItem.configTypeBool,
             false
         )
+    val chatHeaderHideTopicIcon =
+        addConfig(
+            "ChatHeaderHideTopicIcon",
+            ConfigItem.configTypeBool,
+            false
+        )
     val hideBottomNavigationBar =
         addConfig(
             "HideBottomNavigationBar",
@@ -2345,6 +2358,25 @@ object NyaConfig {
         val normalizedChannel = UpdateCheckPolicy.normalizeChannel(rawChannel)
         if (rawChannel != normalizedChannel) {
             autoUpdateChannel.setConfigInt(normalizedChannel)
+        }
+
+        if (!prefs.contains("CenterActionBarTitleMigratedV2")) {
+            val resolved = ChatHeaderConfigHelper.resolveLegacyCenteredTitleMigration(
+                centerActionBarTitle.Bool(),
+                centerActionBarTitleType.Int(),
+                prefs.contains(chatHeaderCenterTitle.key),
+                chatHeaderCenterTitle.Bool()
+            )
+            if (resolved.centerActionBarTitle != centerActionBarTitle.Bool()) {
+                centerActionBarTitle.setConfigBool(resolved.centerActionBarTitle)
+            }
+            if (resolved.centerActionBarTitleType != centerActionBarTitleType.Int()) {
+                centerActionBarTitleType.setConfigInt(resolved.centerActionBarTitleType)
+            }
+            if (resolved.chatHeaderCenterTitle != chatHeaderCenterTitle.Bool()) {
+                chatHeaderCenterTitle.setConfigBool(resolved.chatHeaderCenterTitle)
+            }
+            prefs.edit { putBoolean("CenterActionBarTitleMigratedV2", true) }
         }
     }
 

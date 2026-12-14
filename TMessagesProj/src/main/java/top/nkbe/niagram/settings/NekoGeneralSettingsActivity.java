@@ -236,6 +236,7 @@ public class NekoGeneralSettingsActivity extends BaseNekoXSettingsActivity {
             }}))
     ));
     private final AbstractConfigCell hideAvatarTtlBadgeRow = cellGroup.appendCell(new ConfigCellTextCheck(NyaConfig.INSTANCE.getHideAvatarTtlBadge()));
+    private final AbstractConfigCell hideAvatarArrowBadgeRow = cellGroup.appendCell(new ConfigCellTextCheck(NyaConfig.INSTANCE.getHideAvatarArrowBadge(), getString(R.string.HideAvatarArrowBadgeInfo)));
     private final AbstractConfigCell dividerDialogs = cellGroup.appendCell(new ConfigCellDivider());
 
     // Appearance
@@ -286,9 +287,8 @@ public class NekoGeneralSettingsActivity extends BaseNekoXSettingsActivity {
     private final AbstractConfigCell centerActionBarTitleRow = cellGroup.appendCell(new ConfigCellSelectBox(null, NyaConfig.INSTANCE.getCenterActionBarTitleType(), new String[]{
             getString(R.string.CenterActionBarTitleOff),
             getString(R.string.CenterActionBarTitleOn),
-            getString(R.string.SettingsOnly),
-            getString(R.string.ChatsOnly)
-    }, null));
+            getString(R.string.CenterActionBarTitleExcludeViewer)
+    }, new int[]{0, 1, 2}, null));
     private final AbstractConfigCell chatHeaderSettingsRow = cellGroup.appendCell(new ConfigCellText("ChatHeaderSettings", () -> presentFragment(new NekoChatHeaderSettingsActivity())));
     private final AbstractConfigCell dividerAppearance = cellGroup.appendCell(new ConfigCellDivider());
 
@@ -369,8 +369,9 @@ public class NekoGeneralSettingsActivity extends BaseNekoXSettingsActivity {
         if (currentUpdateChannel != UpdateHelper.UPDATE_CHANNEL_RELEASE && currentUpdateChannel != UpdateHelper.UPDATE_CHANNEL_BETA) {
             NyaConfig.INSTANCE.getAutoUpdateChannel().setConfigInt(UpdateHelper.UPDATE_CHANNEL_RELEASE);
         }
-        if (!NyaConfig.INSTANCE.getCenterActionBarTitle().Bool()) {
+        if (!NyaConfig.INSTANCE.getCenterActionBarTitle().Bool() || NyaConfig.INSTANCE.getCenterActionBarTitleType().Int() == 3) {
             NyaConfig.INSTANCE.getCenterActionBarTitleType().setConfigInt(0);
+            NyaConfig.INSTANCE.getCenterActionBarTitle().setConfigBool(false);
         }
         if (!NyaConfig.getPreferences().contains("MainTabsShowTitles") && NyaConfig.INSTANCE.getMainTabsHideTitles().Bool()) {
             NyaConfig.INSTANCE.getMainTabsShowTitles().setConfigBool(false);

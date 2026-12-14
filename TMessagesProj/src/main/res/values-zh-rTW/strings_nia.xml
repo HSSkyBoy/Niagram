@@ -95,7 +95,8 @@
     <string name="AlwaysSendVideosInHD">一律以高畫質發送影片</string>
     <string name="DisableClickCommandToSend">傳送機器人指令前確認</string>
     <string name="DisableDialogsFloatingButton">隱藏浮動按鈕</string>
-    <string name="CenterActionBarTitleType">標題置中</string>
+    <string name="CenterActionBarTitleType">標題置中（非聊天）</string>
+    <string name="CenterActionBarTitleExcludeViewer">僅設定與列表</string>
     <string name="ShowQuickReplyInBotCommands">在機器人指令中顯示快速回覆</string>
     <string name="PushServiceType">推播服務類型</string>
     <string name="PushServiceTypeInApp">應用程式內</string>
@@ -977,6 +978,8 @@
     <string name="HideMessageSentCheck">隱藏消息已發送圖標</string>
     <string name="HideMessageSendStatus">隱藏消息發送狀態圖標</string>
     <string name="HideAvatarTtlBadge">隱藏頭像上的自動刪除計時標誌</string>
+    <string name="HideAvatarArrowBadge">隱藏頭像右下角箭頭圖標</string>
+    <string name="HideAvatarArrowBadgeInfo">隱藏聊天列表、聊天標題欄與個人資料頭像右下角的社群向下箭頭標記。</string>
     <string name="HideFeaturedStickersAndEmoji">隱藏推薦貼圖與表情</string>
     <string name="HideFeaturedStickersAndEmojiNotice">在選取器中不顯示熱門推薦的貼圖包與表情包。</string>
     <string name="EnableSplashScreen">啟動動畫</string>
@@ -998,7 +1001,9 @@
     <string name="ChatHeaderAvatarHidden">隱藏</string>
     <string name="ChatHeaderCenterTitle">標題居中</string>
     <string name="ChatHeaderHideCapsuleBg">隱藏膠囊背景</string>
-    <string name="ChatHeaderSettingsInfo">獨立控制聊天室懸浮標題膠囊的樣式，不會影響設定頁面的標題居中選項。</string>
+    <string name="ChatHeaderHideTopicIcon">隱藏話題圖標</string>
+    <string name="ChatHeaderHideTopicIconInfo">在論壇話題聊天標題欄中隱藏話題圖標，僅顯示話題名稱。</string>
+    <string name="ChatHeaderSettingsInfo">獨立控制聊天室懸浮標題膠囊的樣式；「通用設定」中的標題置中僅套用於非聊天頁面。</string>
     <string name="ChatHeaderResetDefaults">重置標題欄設定</string>
     <string name="ChatHeaderResetConfirm">確定要將所有聊天標題欄膠囊設定恢復為預設值嗎？</string>
     <string name="ChatHeaderResetDone">已重置為預設標題欄設定</string>

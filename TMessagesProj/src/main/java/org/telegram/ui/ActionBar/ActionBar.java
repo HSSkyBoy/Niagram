@@ -219,6 +219,8 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
     private boolean glassOnlyBack;
     private boolean glassModeIsForum;
     private boolean isForum;
+    private boolean customHeaderModeActive;
+    private boolean customHeaderHasAvatar = true;
 
     private ChatAvatarContainer chatAvatarContainer;
     public boolean doNotDrawCenterGlass;
@@ -235,16 +237,38 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         glassOnlyBack = true;
     }
 
+    public boolean isGlassMode() {
+        return glassMode;
+    }
+
+    public void setCustomHeaderState(boolean enabled, boolean hasVisibleAvatar) {
+        if (customHeaderModeActive != enabled || customHeaderHasAvatar != hasVisibleAvatar) {
+            customHeaderModeActive = enabled;
+            customHeaderHasAvatar = hasVisibleAvatar;
+            updateGlassRadius();
+            invalidate();
+        }
+    }
+
     public void setChatAvatarContainer(ChatAvatarContainer chatAvatarContainer) {
         this.chatAvatarContainer = chatAvatarContainer;
         updateGlassRadius();
     }
 
-    private void updateGlassRadius() {
+    public void updateGlassRadius() {
         if (glassDrawable == null) {
             return;
         }
-        glassModeIsForum = isForum && !isCentered();
+        final boolean isCustom = customHeaderModeActive || (chatAvatarContainer != null && chatAvatarContainer.isCustomHeaderMode());
+        final boolean hasAvatar = chatAvatarContainer != null ? chatAvatarContainer.hasVisibleAvatar() : customHeaderHasAvatar;
+        glassModeIsForum = ChatHeaderConfigHelper.shouldUseForumGlassRadius(
+                isForum,
+                isCentered(),
+                isCustom,
+                ChatHeaderConfigHelper.isCompactCapsule(),
+                ChatHeaderConfigHelper.isCenterTitle(),
+                ChatHeaderConfigHelper.getAvatarPosition(),
+                hasAvatar);
         if (glassModeIsForum) {
             glassDrawable.setRadius(dp(GLASS_FORUM_RADIUS_DP), dp(GLASS_PILL_RADIUS_DP), dp(GLASS_PILL_RADIUS_DP), dp(GLASS_FORUM_RADIUS_DP));
         } else {
@@ -263,7 +287,6 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         setClipChildren(false);
         this.isForum = isForum;
         glassMode = true;
-        glassModeIsForum = isForum;
         glassFactory = factory;
         glassColorProvider = colorProvider;
 

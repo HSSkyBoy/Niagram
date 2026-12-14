@@ -92,7 +92,8 @@
     <string name="AlwaysSendVideosInHD">Always send videos in HD</string>
     <string name="DisableClickCommandToSend">Ask Before Sending Bot Command</string>
     <string name="DisableDialogsFloatingButton">Hide Floating Button</string>
-    <string name="CenterActionBarTitleType">Use Centered Title</string>
+    <string name="CenterActionBarTitleType">Centered Title (Non-Chat)</string>
+    <string name="CenterActionBarTitleExcludeViewer">Except Photo &amp; Profile</string>
     <string name="ShowQuickReplyInBotCommands">Show Quick Reply in Bot Commands</string>
     <string name="PushServiceType">Push Service Type</string>
     <string name="PushServiceTypeInApp">In-App</string>
@@ -1002,6 +1003,8 @@
     <string name="HideMessageSentCheck">Hide message sent icon</string>
     <string name="HideMessageSendStatus">Hide message sending status icon</string>
     <string name="HideAvatarTtlBadge">Hide auto-delete timer on avatars</string>
+    <string name="HideAvatarArrowBadge">Hide arrow badge on avatars</string>
+    <string name="HideAvatarArrowBadgeInfo">Hides the bottom-right community arrow badge on chat list, header, and profile avatars.</string>
     <string name="HideFeaturedStickersAndEmoji">Hide Featured Stickers and Emoji</string>
     <string name="HideFeaturedStickersAndEmojiNotice">Do not display featured or trending sticker packs and emoji sets in the picker.</string>
     <string name="EnableSplashScreen">Splash Screen Animation</string>
@@ -1023,7 +1026,9 @@
     <string name="ChatHeaderAvatarHidden">Hidden</string>
     <string name="ChatHeaderCenterTitle">Center Title</string>
     <string name="ChatHeaderHideCapsuleBg">Hide Capsule Background</string>
-    <string name="ChatHeaderSettingsInfo">Customizes the floating header capsule in chats independently from the general centered-title option.</string>
+    <string name="ChatHeaderHideTopicIcon">Hide Topic Icon</string>
+    <string name="ChatHeaderHideTopicIconInfo">Hides the topic icon in forum topic headers so only the topic name is shown.</string>
+    <string name="ChatHeaderSettingsInfo">Customizes the floating header capsule in chats independently. Centered Title in General Settings only applies to non-chat screens.</string>
     <string name="ChatHeaderResetDefaults">Reset Header Settings</string>
     <string name="ChatHeaderResetConfirm">Restore all chat header capsule options to their default values?</string>
     <string name="ChatHeaderResetDone">Header settings reset to defaults</string>

@@ -4825,16 +4825,7 @@ public class ChatActivity extends BaseFragment implements
 
             @Override
             protected boolean onAvatarClick() {
-                if (isCustomChatHeaderEnabled() && avatarContainer != null) {
-            avatarContainer.setActionBar(actionBar);
-            avatarContainer.setCustomHeaderMode(true);
-            if (ChatHeaderConfigHelper.isCompactCapsule()) {
-                actionBar.setChatAvatarContainer(avatarContainer);
-            } else {
-                avatarContainer.setCompactContentWidth(-1);
-            }
-            actionBar.setHideCenterGlassInNormalMode(ChatHeaderConfigHelper.isHideCapsuleBg());
-        } else if (isTitleCentered()) {
+                if (isTitleCentered()) {
                     if (editTextItem != null && editTextItem.getTag() != null) {
                         checkEditTextItemMenu();
                         editTextItem.createView().performClick();
@@ -5406,6 +5397,7 @@ public class ChatActivity extends BaseFragment implements
             } else {
                 avatarContainer.setCompactContentWidth(-1);
             }
+            actionBar.setCustomHeaderState(true, avatarContainer.hasVisibleAvatar());
             actionBar.setHideCenterGlassInNormalMode(ChatHeaderConfigHelper.isHideCapsuleBg());
         } else if (isTitleCentered()) {
             avatarContainer.setActionBar(actionBar);
@@ -22331,14 +22323,26 @@ public class ChatActivity extends BaseFragment implements
 
     public void updateTopicTitleIcon() {
         if (UserObject.isBotForum(currentUser) && avatarContainer != null) {
-            avatarContainer.getAvatarImageView().setVisibility(View.VISIBLE);
+            avatarContainer.setTopicOrBotForumAvatar(true);
             avatarContainer.checkAndUpdateAvatar();
+            if (isCustomChatHeaderEnabled()) {
+                syncCustomChatHeader();
+            } else {
+                avatarContainer.getAvatarImageView().setVisibility(
+                        ChatHeaderConfigHelper.isHideTopicIcon() ? View.GONE : View.VISIBLE);
+            }
             return;
         }
 
         if (forumTopic != null && avatarContainer != null) {
-            avatarContainer.getAvatarImageView().setVisibility(View.VISIBLE);
+            avatarContainer.setTopicOrBotForumAvatar(true);
             ForumUtilities.setTopicIcon(avatarContainer.getAvatarImageView(), forumTopic, true, true, themeDelegate);
+            if (isCustomChatHeaderEnabled()) {
+                syncCustomChatHeader();
+            } else {
+                avatarContainer.getAvatarImageView().setVisibility(
+                        ChatHeaderConfigHelper.isHideTopicIcon() ? View.GONE : View.VISIBLE);
+            }
         }
     }
 
@@ -51903,6 +51907,8 @@ public class ChatActivity extends BaseFragment implements
             avatarContainer.setTranslationX(0f);
             avatarContainer.setPivotX(avatarContainer.getMeasuredWidth() / 2f);
         }
+        actionBar.setCustomHeaderState(true, avatarContainer.hasVisibleAvatar());
+        actionBar.updateGlassRadius();
         actionBar.setHideCenterGlassInNormalMode(ChatHeaderConfigHelper.isHideCapsuleBg());
     }
 
