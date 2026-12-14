@@ -1530,10 +1530,12 @@ public class PushListenerController {
                     }
 
                     ConnectionsManager.onInternalPushReceived(currentAccount);
+                    ConnectionsManager.getInstance(currentAccount).checkConnection();
                     ConnectionsManager.getInstance(currentAccount).resumeNetworkMaybe();
                 } catch (Throwable e) {
                     if (currentAccount != -1) {
                         ConnectionsManager.onInternalPushReceived(currentAccount);
+                        ConnectionsManager.getInstance(currentAccount).checkConnection();
                         ConnectionsManager.getInstance(currentAccount).resumeNetworkMaybe();
                         countDownLatch.countDown();
                     } else {
@@ -1776,6 +1778,7 @@ public class PushListenerController {
         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
             if (UserConfig.getInstance(a).isClientActivated()) {
                 ConnectionsManager.onInternalPushReceived(a);
+                ConnectionsManager.getInstance(a).checkConnection();
                 ConnectionsManager.getInstance(a).resumeNetworkMaybe();
             }
         }

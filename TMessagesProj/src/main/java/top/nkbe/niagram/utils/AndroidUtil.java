@@ -116,10 +116,13 @@ public class AndroidUtil {
     }
 
     public static void disablePushService() {
-        SharedPreferences.Editor editor = MessagesController.getGlobalNotificationsSettings().edit();
-        editor.putBoolean("pushService", false);
-        editor.putBoolean("pushConnection", false);
-        editor.commit();
+        for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
+            if (a == 0 || UserConfig.getInstance(a).isClientActivated()) {
+                MessagesController.getNotificationsSettings(a).edit()
+                        .putBoolean("pushService", false)
+                        .apply();
+            }
+        }
         try {
             ApplicationLoader.applicationContext.stopService(new Intent(ApplicationLoader.applicationContext, NotificationsService.class));
         } catch (Exception ignore) {}
@@ -131,12 +134,18 @@ public class AndroidUtil {
             NyaConfig.INSTANCE.getPushServiceType().setConfigInt(1);
             NyaConfig.INSTANCE.getPushServiceTypeInAppDialog().setConfigBool(false);
         } else {
-            SharedPreferences.Editor editor = MessagesController.getGlobalNotificationsSettings().edit();
-            editor.putBoolean("pushService", true).apply();
-            editor.putBoolean("pushConnection", true).apply();
+            for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
+                if (a == 0 || UserConfig.getInstance(a).isClientActivated()) {
+                    MessagesController.getNotificationsSettings(a).edit()
+                            .putBoolean("pushService", true)
+                            .putBoolean("pushConnection", true)
+                            .apply();
+                }
+            }
             NyaConfig.INSTANCE.getPushServiceType().setConfigInt(0);
             NyaConfig.INSTANCE.getPushServiceTypeInAppDialog().setConfigBool(true);
         }
+        ApplicationLoader.startPushService();
     }
 
     public static void disableHapticFeedback(View view) {

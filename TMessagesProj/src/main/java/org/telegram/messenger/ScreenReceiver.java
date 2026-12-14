@@ -18,18 +18,33 @@ public class ScreenReceiver extends BroadcastReceiver {
 
     @Override
     public void onReceive(Context context, Intent intent) {
-        if (intent.getAction().equals(Intent.ACTION_SCREEN_OFF)) {
+        if (intent == null || intent.getAction() == null) {
+            return;
+        }
+        String action = intent.getAction();
+        boolean screenOff;
+        if (Intent.ACTION_SCREEN_OFF.equals(action)) {
             if (BuildVars.LOGS_ENABLED) {
                 FileLog.d("screen off");
             }
-            ConnectionsManager.getInstance(UserConfig.selectedAccount).setAppPaused(true, true);
+            screenOff = true;
             ApplicationLoader.isScreenOn = false;
-        } else if (intent.getAction().equals(Intent.ACTION_SCREEN_ON)) {
+        } else if (Intent.ACTION_SCREEN_ON.equals(action)) {
             if (BuildVars.LOGS_ENABLED) {
                 FileLog.d("screen on");
             }
-            ConnectionsManager.getInstance(UserConfig.selectedAccount).setAppPaused(false, true);
+            screenOff = false;
             ApplicationLoader.isScreenOn = true;
+        } else {
+            return;
+        }
+        for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
+            if (a == UserConfig.selectedAccount || UserConfig.getInstance(a).isClientActivated()) {
+                ConnectionsManager.getInstance(a).setAppPaused(screenOff, true);
+            }
+        }
+        if (!screenOff) {
+            Utilities.stageQueue.postRunnable(ApplicationLoader::wakeUpPushConnections);
         }
         NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.screenStateChanged);
     }

@@ -510,8 +510,11 @@ public class NekoGeneralSettingsActivity extends BaseNekoXSettingsActivity {
                     NyaConfig.INSTANCE.getPushServiceTypeInAppDialog().setConfigBool(false);
                 }
                 checkPushServiceTypeRows();
+                ApplicationLoader.startPushService();
                 tooltip.showWithAction(0, UndoView.ACTION_NEED_RESTART, null, null);
             } else if (key.equals(NyaConfig.INSTANCE.getPushServiceTypeInAppDialog().getKey())) {
+                ApplicationLoader.startPushService();
+                NotificationsService.updateNotification(getParentActivity() != null ? getParentActivity() : ApplicationLoader.applicationContext);
                 tooltip.showWithAction(0, UndoView.ACTION_NEED_RESTART, null, null);
             } else if (key.equals(NyaConfig.INSTANCE.getPushServiceTypeUnifiedGateway().getKey())) {
                 tooltip.showWithAction(0, UndoView.ACTION_NEED_RESTART, null, null);

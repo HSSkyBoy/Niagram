@@ -189,7 +189,7 @@ int ConnectionsManager::callEvents(int64_t now) {
     if (!networkPaused) {
         return 1000;
     }
-    auto timeToPushPing = (int32_t) ((sendingPushPing ? 30000 : nextPingTimeOffset) - llabs(now - lastPushPingTime));
+    auto timeToPushPing = (int32_t) ((sendingPushPing ? 15000 : nextPingTimeOffset) - llabs(now - (sendingPushPing ? sendingPushPingTime : lastPushPingTime)));
     if (timeToPushPing <= 0) {
         return 1000;
     }
@@ -238,7 +238,7 @@ void ConnectionsManager::select() {
 
     Datacenter *datacenter = getDatacenterWithId(currentDatacenterId);
     if (pushConnectionEnabled && !engineMode) {
-        if ((sendingPushPing && llabs(now - lastPushPingTime) >= 30000) || llabs(now - lastPushPingTime) >= nextPingTimeOffset + 10000) {
+        if ((sendingPushPing && llabs(now - sendingPushPingTime) >= 15000) || (!sendingPushPing && lastPushPingTime != 0 && llabs(now - lastPushPingTime) >= 60000 * 7)) {
             lastPushPingTime = 0;
             sendingPushPing = false;
             if (datacenter != nullptr) {
@@ -249,7 +249,7 @@ void ConnectionsManager::select() {
             }
             if (LOGS_ENABLED) DEBUG_D("push ping timeout");
         }
-        if (llabs(now - lastPushPingTime) >= nextPingTimeOffset) {
+        if (!sendingPushPing && llabs(now - lastPushPingTime) >= nextPingTimeOffset) {
             if (LOGS_ENABLED) DEBUG_D("time for push ping");
             lastPushPingTime = now;
             uint8_t offset;
@@ -1837,17 +1837,22 @@ void ConnectionsManager::processServerResponse(TLObject *message, int64_t messag
         data->reuse();
     } else if (typeInfo == typeid(TL_updatesTooLong)) {
         if (connection->connectionType == ConnectionTypePush) {
+            int64_t now = getCurrentTimeMonotonicMillis();
             if (networkPaused) {
-                lastPauseTime = getCurrentTimeMonotonicMillis();
+                lastPauseTime = now;
                 if (LOGS_ENABLED) DEBUG_D("received internal push: wakeup network in background");
             } else if (lastPauseTime != 0) {
-                lastPauseTime = getCurrentTimeMonotonicMillis();
+                lastPauseTime = now;
                 if (LOGS_ENABLED) DEBUG_D("received internal push: reset sleep timeout");
             } else {
                 if (LOGS_ENABLED) DEBUG_D("received internal push");
             }
+            lastPingTime = 0;
             if (delegate != nullptr) {
                 delegate->onInternalPushReceived(instanceNum);
+                if (currentUserId != 0) {
+                    delegate->onSessionCreated(instanceNum);
+                }
             }
         } else {
             if (delegate != nullptr) {
@@ -4064,6 +4069,17 @@ void ConnectionsManager::resumeNetwork(bool partial) {
                     datacenter.second->createGenericConnection()->connect();
                 } else if (datacenter.second->isHandshaking(true)) {
                     datacenter.second->createGenericMediaConnection()->connect();
+                }
+            }
+            if (partial && pushConnectionEnabled && !engineMode && currentUserId != 0 && !sendingPushPing) {
+                int64_t now = getCurrentTimeMonotonicMillis();
+                if (lastPushPingTime == 0 || llabs(now - lastPushPingTime) >= 30000) {
+                    Datacenter *datacenter = getDatacenterWithId(currentDatacenterId);
+                    if (datacenter != nullptr && datacenter->hasAuthKey(ConnectionTypePush, 0)) {
+                        datacenter->createPushConnection()->setSessionId(pushSessionId);
+                        lastPushPingTime = now;
+                        sendPing(datacenter, true);
+                    }
                 }
             }
         }

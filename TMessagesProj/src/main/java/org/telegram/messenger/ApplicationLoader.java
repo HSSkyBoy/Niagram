@@ -64,6 +64,7 @@ import java.util.concurrent.CountDownLatch;
 
 import top.nkbe.niagram.utils.AndroidUtil;
 import top.nkbe.niagram.config.NyaConfig;
+import top.nkbe.niagram.helpers.PushKeepAliveHelper;
 import top.nkbe.niagram.helpers.remote.ApkDownloader;
 import top.nkbe.niagram.helpers.remote.SilentApkInstaller;
 import top.nkbe.niagram.utils.ProxyUtil;
@@ -77,6 +78,9 @@ public class ApplicationLoader extends Application {
     public static ApplicationLoader applicationLoaderInstance;
 
     private static PendingIntent pendingIntent;
+    private static volatile long lastNetworkCallbackElapsed = -1L;
+    private static volatile boolean lastNetworkCallbackOnline = false;
+    private static volatile int lastNetworkCallbackType = -1;
 
     @SuppressLint("StaticFieldLeak")
     public static volatile Context applicationContext;
@@ -434,65 +438,189 @@ public class ApplicationLoader extends Application {
         NotificationCenter.sanitize();
     });
 
-    // Local Push Service, TFoss implementation
-    public static void startPushService() {
-        Utilities.stageQueue.postRunnable(ApplicationLoader::startPushServiceInternal);
+    public static boolean isKeepAliveServiceEnabledForAccount(int account) {
+        SharedPreferences prefs = MessagesController.getNotificationsSettings(account);
+        Boolean accountValue = prefs.contains("pushService") ? prefs.getBoolean("pushService", true) : null;
+        Boolean globalValue = null;
+        if (account != 0) {
+            SharedPreferences globalPrefs = MessagesController.getGlobalNotificationsSettings();
+            if (globalPrefs.contains("pushService")) {
+                globalValue = globalPrefs.getBoolean("pushService", true);
+            }
+        }
+        boolean serverDefault = MessagesController.getMainSettings(account).getBoolean("keepAliveService", false);
+        return PushKeepAliveHelper.resolveBooleanSetting(accountValue, globalValue, serverDefault);
     }
 
-    private static void startPushServiceInternal() {
-        if (PushListenerController.getProvider().hasServices()) {
-            AndroidUtilities.runOnUIThread(() -> {
-                try {
-                    applicationContext.stopService(new Intent(applicationContext, NotificationsService.class));
-                } catch (Throwable ignore) {}
-            });
+    public static boolean isPushConnectionEnabledForAccount(int account) {
+        SharedPreferences prefs = MessagesController.getNotificationsSettings(account);
+        Boolean accountValue = prefs.contains("pushConnection") ? prefs.getBoolean("pushConnection", true) : null;
+        Boolean globalValue = null;
+        if (account != 0) {
+            SharedPreferences globalPrefs = MessagesController.getGlobalNotificationsSettings();
+            if (globalPrefs.contains("pushConnection")) {
+                globalValue = globalPrefs.getBoolean("pushConnection", true);
+            }
+        }
+        boolean serverDefault = MessagesController.getMainSettings(account).getBoolean("backgroundConnection", false);
+        return PushKeepAliveHelper.resolveBooleanSetting(accountValue, globalValue, serverDefault);
+    }
+
+    public static boolean shouldRunKeepAliveService() {
+        boolean anyEnabled = false;
+        boolean anyExplicit = false;
+        SharedPreferences globalPrefs = MessagesController.getGlobalNotificationsSettings();
+        for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
+            if (a != UserConfig.selectedAccount && !UserConfig.getInstance(a).isClientActivated()) {
+                continue;
+            }
+            SharedPreferences prefs = MessagesController.getNotificationsSettings(a);
+            if (prefs.contains("pushService") || (a != 0 && globalPrefs.contains("pushService"))) {
+                anyExplicit = true;
+            }
+            if (isKeepAliveServiceEnabledForAccount(a)) {
+                anyEnabled = true;
+            }
+        }
+        return PushKeepAliveHelper.shouldRunKeepAliveService(
+            NyaConfig.INSTANCE.getPushServiceType().Int(),
+            anyEnabled,
+            anyExplicit
+        );
+    }
+
+    public static boolean isAnyPushConnectionEnabled() {
+        for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
+            if (a != UserConfig.selectedAccount && !UserConfig.getInstance(a).isClientActivated()) {
+                continue;
+            }
+            if (isPushConnectionEnabledForAccount(a)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public static void wakeUpPushConnections() {
+        if (applicationContext == null) {
             return;
         }
-        SharedPreferences preferences = MessagesController.getNotificationsSettings(UserConfig.selectedAccount);
-        boolean enabled;
-        if (preferences.contains("pushService")) {
-            enabled = preferences.getBoolean("pushService", true);
-        } else {
-            enabled = MessagesController.getMainSettings(UserConfig.selectedAccount).getBoolean("keepAliveService", false);
-            SharedPreferences.Editor editor = preferences.edit();
-            editor.putBoolean("pushService", enabled);
-            editor.putBoolean("pushConnection", enabled);
-            editor.apply();
-            ConnectionsManager.getInstance(UserConfig.selectedAccount).setPushConnectionEnabled(enabled);
-        }
-        if (enabled) {
-            AndroidUtilities.runOnUIThread(() -> {
-                try {
-                    Log.d("TFOSS", "Starting push service...");
-                    if (NyaConfig.INSTANCE.getPushServiceTypeInAppDialog().Bool()) {
-                        applicationContext.startForegroundService(new Intent(applicationContext, NotificationsService.class));
-                    } else {
-                        applicationContext.startService(new Intent(applicationContext, NotificationsService.class));
-                    }
-
-                    Log.d("TFOSS", "Trying to start push service every 10 minutes");
-                    // Telegram-FOSS: unconditionally enable push service
-                    AlarmManager am = (AlarmManager) applicationContext.getSystemService(Context.ALARM_SERVICE);
-                    Intent i = new Intent(applicationContext, NotificationsService.class);
-                    pendingIntent = PendingIntent.getBroadcast(applicationContext, 0, i, PendingIntent.FLAG_IMMUTABLE);
-
-                    am.cancel(pendingIntent);
-                    am.setInexactRepeating(AlarmManager.RTC_WAKEUP, System.currentTimeMillis(), 10 * 60 * 1000, pendingIntent);
-                } catch (Throwable e) {
-                    Log.e("TFOSS", "Failed to start push service");
+        for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
+            if (a == UserConfig.selectedAccount || UserConfig.getInstance(a).isClientActivated()) {
+                ConnectionsManager manager = ConnectionsManager.getInstance(a);
+                if (manager.isPushConnectionEnabled()) {
+                    manager.checkConnection();
+                    manager.resumeNetworkMaybe();
                 }
-            });
+            }
+        }
+    }
 
-        } else AndroidUtilities.runOnUIThread(() -> {
-            applicationContext.stopService(new Intent(applicationContext, NotificationsService.class));
+    // Local Push Service, TFoss implementation
+    public static void startPushService() {
+        Utilities.stageQueue.postRunnable(() -> syncKeepAliveState(false));
+    }
 
-            PendingIntent pintent = PendingIntent.getService(applicationContext, 0, new Intent(applicationContext, NotificationsService.class), PendingIntent.FLAG_MUTABLE);
-            AlarmManager alarm = (AlarmManager)applicationContext.getSystemService(Context.ALARM_SERVICE);
-            alarm.cancel(pintent);
-            if (pendingIntent != null) {
-                alarm.cancel(pendingIntent);
+    public static void syncKeepAliveState(boolean deferImmediateServiceStart) {
+        if (applicationContext == null) {
+            return;
+        }
+        for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
+            if (a == UserConfig.selectedAccount || UserConfig.getInstance(a).isClientActivated()) {
+                ConnectionsManager.getInstance(a).setPushConnectionEnabled(isPushConnectionEnabledForAccount(a));
+            }
+        }
+
+        final boolean keepAliveEnabled = shouldRunKeepAliveService();
+        final boolean scheduleAlarm = PushKeepAliveHelper.shouldScheduleKeepAliveAlarm(keepAliveEnabled, isAnyPushConnectionEnabled());
+        final long delayMs = deferImmediateServiceStart ? PushKeepAliveHelper.RESTART_BACKOFF_MS : PushKeepAliveHelper.KEEP_ALIVE_INTERVAL_MS;
+
+        AndroidUtilities.runOnUIThread(() -> {
+            updateKeepAliveAlarmLocked(scheduleAlarm, delayMs);
+            if (keepAliveEnabled && !deferImmediateServiceStart) {
+                boolean useForeground = PushKeepAliveHelper.shouldUseForegroundService(
+                    SDK_INT,
+                    NyaConfig.INSTANCE.getPushServiceType().Int(),
+                    NyaConfig.INSTANCE.getPushServiceTypeInAppDialog().Bool(),
+                    false
+                );
+                boolean inForeground = ForegroundDetector.getInstance() != null && ForegroundDetector.getInstance().isForeground();
+                if (PushKeepAliveHelper.canStartKeepAliveServiceNow(SDK_INT, useForeground, inForeground)) {
+                    try {
+                        Intent serviceIntent = new Intent(applicationContext, NotificationsService.class);
+                        if (useForeground && SDK_INT >= Build.VERSION_CODES.O) {
+                            serviceIntent.putExtra(NotificationsService.EXTRA_FOREGROUND, true);
+                            applicationContext.startForegroundService(serviceIntent);
+                        } else {
+                            applicationContext.startService(serviceIntent);
+                        }
+                    } catch (Throwable e) {
+                        Log.e("TFOSS", "Failed to start push service", e);
+                        Utilities.stageQueue.postRunnable(ApplicationLoader::wakeUpPushConnections);
+                    }
+                }
+            } else if (!keepAliveEnabled) {
+                try {
+                    applicationContext.stopService(new Intent(applicationContext, NotificationsService.class));
+                } catch (Throwable ignore) {
+                }
             }
         });
+    }
+
+    private static void updateKeepAliveAlarmLocked(boolean schedule, long delayMs) {
+        try {
+            AlarmManager am = (AlarmManager) applicationContext.getSystemService(Context.ALARM_SERVICE);
+            if (am == null) {
+                return;
+            }
+            Intent keepAliveBroadcast = new Intent(applicationContext, AppStartReceiver.class);
+            keepAliveBroadcast.setAction(PushKeepAliveHelper.ACTION_KEEPALIVE);
+            keepAliveBroadcast.setPackage(applicationContext.getPackageName());
+
+            if (schedule) {
+                pendingIntent = PendingIntent.getBroadcast(
+                    applicationContext,
+                    0,
+                    keepAliveBroadcast,
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+                );
+                am.cancel(pendingIntent);
+                long triggerAt = System.currentTimeMillis() + Math.max(1_000L, delayMs);
+                if (SDK_INT >= Build.VERSION_CODES.M) {
+                    am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pendingIntent);
+                } else {
+                    am.set(AlarmManager.RTC_WAKEUP, triggerAt, pendingIntent);
+                }
+            } else {
+                PendingIntent existing = PendingIntent.getBroadcast(
+                    applicationContext,
+                    0,
+                    keepAliveBroadcast,
+                    PendingIntent.FLAG_NO_CREATE | PendingIntent.FLAG_IMMUTABLE
+                );
+                if (existing != null) {
+                    am.cancel(existing);
+                    existing.cancel();
+                }
+                if (pendingIntent != null) {
+                    am.cancel(pendingIntent);
+                    pendingIntent = null;
+                }
+                PendingIntent legacyServicePi = PendingIntent.getService(
+                    applicationContext,
+                    0,
+                    new Intent(applicationContext, NotificationsService.class),
+                    PendingIntent.FLAG_NO_CREATE | PendingIntent.FLAG_IMMUTABLE
+                );
+                if (legacyServicePi != null) {
+                    am.cancel(legacyServicePi);
+                    legacyServicePi.cancel();
+                }
+            }
+        } catch (Throwable e) {
+            FileLog.e(e);
+        }
     }
 
     @Override
@@ -522,8 +650,8 @@ public class ApplicationLoader extends Application {
                 }
                 SharedConfig.pushStringStatus = "__NO_GOOGLE_PLAY_SERVICES__";
                 PushListenerController.sendRegistrationToServer(getPushProvider().getPushType(), null);
-                startPushService();
             }
+            startPushService();
         }, 1000);
     }
 
@@ -556,12 +684,17 @@ public class ApplicationLoader extends Application {
                         networkCallback = new ConnectivityManager.NetworkCallback() {
                             @Override
                             public void onAvailable(@NonNull Network network) {
-                                lastKnownNetworkType = -1;
+                                onSystemNetworkChanged(true);
+                            }
+
+                            @Override
+                            public void onLost(@NonNull Network network) {
+                                onSystemNetworkChanged(false);
                             }
 
                             @Override
                             public void onCapabilitiesChanged(@NonNull Network network, @NonNull NetworkCapabilities networkCapabilities) {
-                                lastKnownNetworkType = -1;
+                                onSystemNetworkChanged(true);
                             }
                         };
                         connectivityManager.registerDefaultNetworkCallback(networkCallback);
@@ -571,6 +704,45 @@ public class ApplicationLoader extends Application {
 
             }
         }
+    }
+
+    private static void onSystemNetworkChanged(boolean isAvailableEvent) {
+        try {
+            if (connectivityManager != null) {
+                currentNetworkInfo = connectivityManager.getActiveNetworkInfo();
+            }
+        } catch (Throwable ignore) {
+        }
+        lastKnownNetworkType = -1;
+        boolean isOnline = isNetworkOnline();
+        int networkType = getCurrentNetworkType();
+        long nowElapsed = SystemClock.elapsedRealtime();
+        if (!PushKeepAliveHelper.shouldNotifyNetworkChange(
+            nowElapsed,
+            lastNetworkCallbackElapsed,
+            lastNetworkCallbackOnline,
+            isOnline,
+            lastNetworkCallbackType,
+            networkType
+        )) {
+            return;
+        }
+        lastNetworkCallbackElapsed = nowElapsed;
+        lastNetworkCallbackOnline = isOnline;
+        lastNetworkCallbackType = networkType;
+        Utilities.stageQueue.postRunnable(() -> {
+            boolean isSlow = isConnectionSlow();
+            for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
+                if (a == UserConfig.selectedAccount || UserConfig.getInstance(a).isClientActivated()) {
+                    ConnectionsManager manager = ConnectionsManager.getInstance(a);
+                    manager.checkConnection();
+                    if (isAvailableEvent && isOnline && manager.isPushConnectionEnabled()) {
+                        manager.resumeNetworkMaybe();
+                    }
+                    FileLoader.getInstance(a).onNetworkChanged(isSlow);
+                }
+            }
+        });
     }
 
     public static boolean isRoaming() {
