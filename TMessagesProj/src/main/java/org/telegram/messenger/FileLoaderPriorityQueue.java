@@ -5,6 +5,7 @@ package org.telegram.messenger;
 import java.util.ArrayList;
 
 import top.nkbe.niagram.config.NyaConfig;
+import top.nkbe.niagram.helpers.DownloadQueuePolicyHelper;
 
 public class FileLoaderPriorityQueue {
 
@@ -134,26 +135,22 @@ public class FileLoaderPriorityQueue {
             return;
         }
 
-        for (int i = 0; i < allOperations.size() && tmpListOperations.size() < max; i++) {
-            FileLoadOperation operation = allOperations.get(i);
-            if (!operation.preFinished && operation.getPriority() == Integer.MAX_VALUE) {
-                tmpListOperations.add(operation);
-            }
-        }
-        for (int i = 0; i < allOperations.size() && tmpListOperations.size() < max; i++) {
-            FileLoadOperation operation = allOperations.get(i);
-            if (!operation.preFinished && operation.wasStarted() && !tmpListOperations.contains(operation)) {
-                tmpListOperations.add(operation);
-            }
-        }
+        DownloadQueuePolicyHelper.QueueItem[] items = new DownloadQueuePolicyHelper.QueueItem[allOperations.size()];
         for (int i = 0; i < allOperations.size(); i++) {
             FileLoadOperation operation = allOperations.get(i);
-            if (operation.preFinished || tmpListOperations.contains(operation)) {
-                continue;
-            }
-            if (tmpListOperations.size() < max) {
+            items[i] = new DownloadQueuePolicyHelper.QueueItem(
+                    operation.getPriority(),
+                    operation.wasStarted(),
+                    operation.preFinished,
+                    operation.totalBytesCount
+            );
+        }
+        boolean[] selected = DownloadQueuePolicyHelper.selectActiveOperations(items, max, type == TYPE_SMALL);
+        for (int i = 0; i < allOperations.size(); i++) {
+            FileLoadOperation operation = allOperations.get(i);
+            if (selected[i]) {
                 tmpListOperations.add(operation);
-            } else if (operation.wasStarted()) {
+            } else if (!operation.preFinished && operation.wasStarted()) {
                 operation.pause();
             }
         }

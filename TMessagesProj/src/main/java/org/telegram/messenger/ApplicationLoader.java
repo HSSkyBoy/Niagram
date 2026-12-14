@@ -64,9 +64,11 @@ import java.util.concurrent.CountDownLatch;
 
 import top.nkbe.niagram.utils.AndroidUtil;
 import top.nkbe.niagram.config.NyaConfig;
+import top.nkbe.niagram.helpers.NetworkConnectivityHelper;
 import top.nkbe.niagram.helpers.PushKeepAliveHelper;
 import top.nkbe.niagram.helpers.remote.ApkDownloader;
 import top.nkbe.niagram.helpers.remote.SilentApkInstaller;
+import top.nkbe.niagram.utils.DnsFactory;
 import top.nkbe.niagram.utils.ProxyUtil;
 import com.google.firebase.analytics.FirebaseAnalytics;
 import com.google.firebase.crashlytics.FirebaseCrashlytics;
@@ -81,6 +83,7 @@ public class ApplicationLoader extends Application {
     private static volatile long lastNetworkCallbackElapsed = -1L;
     private static volatile boolean lastNetworkCallbackOnline = false;
     private static volatile int lastNetworkCallbackType = -1;
+    private static volatile long lastNetworkCallbackHandle = 0L;
 
     @SuppressLint("StaticFieldLeak")
     public static volatile Context applicationContext;
@@ -248,6 +251,7 @@ public class ApplicationLoader extends Application {
                     }
 
                     boolean isSlow = isConnectionSlow();
+                    DnsFactory.invalidateIpStrategy();
                     for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
                         ConnectionsManager.getInstance(a).checkConnection();
                         FileLoader.getInstance(a).onNetworkChanged(isSlow);
@@ -256,6 +260,7 @@ public class ApplicationLoader extends Application {
             };
             IntentFilter filter = new IntentFilter(ConnectivityManager.CONNECTIVITY_ACTION);
             ApplicationLoader.applicationContext.registerReceiver(networkStateReceiver, filter);
+            ensureCurrentNetworkGet(true);
         } catch (Exception e) {
             e.printStackTrace();
         }
@@ -665,6 +670,73 @@ public class ApplicationLoader extends Application {
         return true;
     }*/
 
+    private static NetworkCapabilities getActiveNetworkCapabilitiesLocked() {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                ConnectivityManager cm = connectivityManager;
+                if (cm == null && applicationContext != null) {
+                    cm = connectivityManager = (ConnectivityManager) applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE);
+                }
+                if (cm != null) {
+                    Network activeNetwork = cm.getActiveNetwork();
+                    if (activeNetwork != null) {
+                        return cm.getNetworkCapabilities(activeNetwork);
+                    }
+                }
+            }
+        } catch (Throwable ignore) {
+        }
+        return null;
+    }
+
+    private static long getActiveNetworkHandleLocked() {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                ConnectivityManager cm = connectivityManager;
+                if (cm == null && applicationContext != null) {
+                    cm = connectivityManager = (ConnectivityManager) applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE);
+                }
+                if (cm != null) {
+                    Network activeNetwork = cm.getActiveNetwork();
+                    if (activeNetwork != null) {
+                        return activeNetwork.getNetworkHandle();
+                    }
+                }
+            }
+        } catch (Throwable ignore) {
+        }
+        return 0L;
+    }
+
+    private static boolean areCapabilitiesOnline(NetworkCapabilities caps) {
+        if (caps == null) {
+            return false;
+        }
+        boolean hasInternet = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET);
+        boolean notSuspended = Build.VERSION.SDK_INT < Build.VERSION_CODES.P
+                || caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_SUSPENDED);
+        boolean hasUsableTransport = caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+                || caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)
+                || caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+                || caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET);
+        return NetworkConnectivityHelper.isCapabilitiesOnline(true, hasInternet, notSuspended, hasUsableTransport);
+    }
+
+    private static boolean isLegacyNetworkInfoOnline(ConnectivityManager cm, NetworkInfo activeInfo) {
+        if (activeInfo != null && (activeInfo.isConnectedOrConnecting() || activeInfo.isAvailable())) {
+            return true;
+        }
+        if (cm == null) {
+            return false;
+        }
+        NetworkInfo netInfo = cm.getNetworkInfo(ConnectivityManager.TYPE_MOBILE);
+        if (netInfo != null && netInfo.isConnectedOrConnecting()) {
+            return true;
+        }
+        netInfo = cm.getNetworkInfo(ConnectivityManager.TYPE_WIFI);
+        return netInfo != null && netInfo.isConnectedOrConnecting();
+    }
+
     private static long lastNetworkCheck = -1;
     private static void ensureCurrentNetworkGet() {
         final long now = System.currentTimeMillis();
@@ -675,29 +747,35 @@ public class ApplicationLoader extends Application {
     private static void ensureCurrentNetworkGet(boolean force) {
         if (force || currentNetworkInfo == null) {
             try {
-                if (connectivityManager == null) {
+                if (connectivityManager == null && ApplicationLoader.applicationContext != null) {
                     connectivityManager = (ConnectivityManager) ApplicationLoader.applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE);
                 }
-                currentNetworkInfo = connectivityManager.getActiveNetworkInfo();
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                    if (networkCallback == null) {
-                        networkCallback = new ConnectivityManager.NetworkCallback() {
-                            @Override
-                            public void onAvailable(@NonNull Network network) {
-                                onSystemNetworkChanged(true);
-                            }
+                if (connectivityManager != null) {
+                    currentNetworkInfo = connectivityManager.getActiveNetworkInfo();
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && networkCallback == null) {
+                        synchronized (ApplicationLoader.class) {
+                            if (networkCallback == null) {
+                                networkCallback = new ConnectivityManager.NetworkCallback() {
+                                    @Override
+                                    public void onAvailable(@NonNull Network network) {
+                                        long handle = Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? network.getNetworkHandle() : 0L;
+                                        onSystemNetworkChanged(true, handle);
+                                    }
 
-                            @Override
-                            public void onLost(@NonNull Network network) {
-                                onSystemNetworkChanged(false);
-                            }
+                                    @Override
+                                    public void onLost(@NonNull Network network) {
+                                        onSystemNetworkChanged(false, getActiveNetworkHandleLocked());
+                                    }
 
-                            @Override
-                            public void onCapabilitiesChanged(@NonNull Network network, @NonNull NetworkCapabilities networkCapabilities) {
-                                onSystemNetworkChanged(true);
+                                    @Override
+                                    public void onCapabilitiesChanged(@NonNull Network network, @NonNull NetworkCapabilities networkCapabilities) {
+                                        long handle = Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? network.getNetworkHandle() : 0L;
+                                        onSystemNetworkChanged(true, handle);
+                                    }
+                                };
+                                connectivityManager.registerDefaultNetworkCallback(networkCallback);
                             }
-                        };
-                        connectivityManager.registerDefaultNetworkCallback(networkCallback);
+                        }
                     }
                 }
             } catch (Throwable ignore) {
@@ -706,7 +784,7 @@ public class ApplicationLoader extends Application {
         }
     }
 
-    private static void onSystemNetworkChanged(boolean isAvailableEvent) {
+    private static void onSystemNetworkChanged(boolean isAvailableEvent, long eventNetworkHandle) {
         try {
             if (connectivityManager != null) {
                 currentNetworkInfo = connectivityManager.getActiveNetworkInfo();
@@ -716,8 +794,18 @@ public class ApplicationLoader extends Application {
         lastKnownNetworkType = -1;
         boolean isOnline = isNetworkOnline();
         int networkType = getCurrentNetworkType();
+        long activeHandle = eventNetworkHandle != 0L ? eventNetworkHandle : getActiveNetworkHandleLocked();
         long nowElapsed = SystemClock.elapsedRealtime();
-        if (!PushKeepAliveHelper.shouldNotifyNetworkChange(
+        boolean significant = NetworkConnectivityHelper.isSignificantNetworkTransition(
+            lastNetworkCallbackElapsed,
+            lastNetworkCallbackOnline,
+            isOnline,
+            lastNetworkCallbackType,
+            networkType,
+            lastNetworkCallbackHandle,
+            activeHandle
+        );
+        if (!significant && !PushKeepAliveHelper.shouldNotifyNetworkChange(
             nowElapsed,
             lastNetworkCallbackElapsed,
             lastNetworkCallbackOnline,
@@ -730,6 +818,8 @@ public class ApplicationLoader extends Application {
         lastNetworkCallbackElapsed = nowElapsed;
         lastNetworkCallbackOnline = isOnline;
         lastNetworkCallbackType = networkType;
+        lastNetworkCallbackHandle = activeHandle;
+        DnsFactory.invalidateIpStrategy();
         Utilities.stageQueue.postRunnable(() -> {
             boolean isSlow = isConnectionSlow();
             for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
@@ -748,6 +838,12 @@ public class ApplicationLoader extends Application {
     public static boolean isRoaming() {
         try {
             ensureCurrentNetworkGet(false);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                NetworkCapabilities caps = getActiveNetworkCapabilitiesLocked();
+                if (caps != null) {
+                    return !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_ROAMING);
+                }
+            }
             return currentNetworkInfo != null && currentNetworkInfo.isRoaming();
         } catch (Exception e) {
             FileLog.e(e);
@@ -758,12 +854,15 @@ public class ApplicationLoader extends Application {
     public static boolean isConnectedOrConnectingToWiFi() {
         try {
             ensureCurrentNetworkGet(false);
+            NetworkCapabilities caps = getActiveNetworkCapabilitiesLocked();
+            boolean hasWifiOrEthCap = caps != null && (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET));
+            boolean notSuspended = caps == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.P || caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_SUSPENDED);
+            boolean legacyWifiOrEth = false;
             if (currentNetworkInfo != null && (currentNetworkInfo.getType() == ConnectivityManager.TYPE_WIFI || currentNetworkInfo.getType() == ConnectivityManager.TYPE_ETHERNET)) {
                 NetworkInfo.State state = currentNetworkInfo.getState();
-                if (state == NetworkInfo.State.CONNECTED || state == NetworkInfo.State.CONNECTING || state == NetworkInfo.State.SUSPENDED) {
-                    return true;
-                }
+                legacyWifiOrEth = state == NetworkInfo.State.CONNECTED || state == NetworkInfo.State.CONNECTING || state == NetworkInfo.State.SUSPENDED;
             }
+            return NetworkConnectivityHelper.isWifiOrEthernet(caps != null, hasWifiOrEthCap, notSuspended, legacyWifiOrEth);
         } catch (Exception e) {
             FileLog.e(e);
         }
@@ -773,9 +872,13 @@ public class ApplicationLoader extends Application {
     public static boolean isConnectedToWiFi() {
         try {
             ensureCurrentNetworkGet(false);
-            if (currentNetworkInfo != null && (currentNetworkInfo.getType() == ConnectivityManager.TYPE_WIFI || currentNetworkInfo.getType() == ConnectivityManager.TYPE_ETHERNET) && currentNetworkInfo.getState() == NetworkInfo.State.CONNECTED) {
-                return true;
-            }
+            NetworkCapabilities caps = getActiveNetworkCapabilitiesLocked();
+            boolean hasWifiOrEthCap = caps != null && (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET));
+            boolean notSuspended = caps == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.P || caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_SUSPENDED);
+            boolean legacyWifiOrEth = currentNetworkInfo != null
+                    && (currentNetworkInfo.getType() == ConnectivityManager.TYPE_WIFI || currentNetworkInfo.getType() == ConnectivityManager.TYPE_ETHERNET)
+                    && currentNetworkInfo.getState() == NetworkInfo.State.CONNECTED;
+            return NetworkConnectivityHelper.isWifiOrEthernet(caps != null, hasWifiOrEthCap, notSuspended, legacyWifiOrEth);
         } catch (Exception e) {
             FileLog.e(e);
         }
@@ -804,14 +907,12 @@ public class ApplicationLoader extends Application {
     public static int getAutodownloadNetworkType() {
         try {
             ensureCurrentNetworkGet(false);
-            if (currentNetworkInfo == null) {
-                return StatsController.TYPE_MOBILE;
-            }
-            if (currentNetworkInfo.getType() == ConnectivityManager.TYPE_WIFI || currentNetworkInfo.getType() == ConnectivityManager.TYPE_ETHERNET) {
+            boolean wifiOrEth = isConnectedOrConnectingToWiFi();
+            if (wifiOrEth) {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && (lastKnownNetworkType == StatsController.TYPE_MOBILE || lastKnownNetworkType == StatsController.TYPE_WIFI) && System.currentTimeMillis() - lastNetworkCheckTypeTime < 5000) {
                     return lastKnownNetworkType;
                 }
-                if (connectivityManager.isActiveNetworkMetered()) {
+                if (connectivityManager != null && connectivityManager.isActiveNetworkMetered()) {
                     lastKnownNetworkType = StatsController.TYPE_MOBILE;
                 } else {
                     lastKnownNetworkType = StatsController.TYPE_WIFI;
@@ -819,7 +920,7 @@ public class ApplicationLoader extends Application {
                 lastNetworkCheckTypeTime = System.currentTimeMillis();
                 return lastKnownNetworkType;
             }
-            if (currentNetworkInfo.isRoaming()) {
+            if (isRoaming()) {
                 return StatsController.TYPE_ROAMING;
             }
         } catch (Exception e) {
@@ -841,52 +942,37 @@ public class ApplicationLoader extends Application {
     public static boolean isNetworkOnlineFast() {
         try {
             ensureCurrentNetworkGet(false);
-            if (currentNetworkInfo == null) {
-                return true;
+            NetworkCapabilities caps = getActiveNetworkCapabilitiesLocked();
+            boolean capsOnline = areCapabilitiesOnline(caps);
+            boolean legacyOnline = isLegacyNetworkInfoOnline(connectivityManager, currentNetworkInfo);
+            if (caps != null || currentNetworkInfo != null) {
+                return NetworkConnectivityHelper.isNetworkOnlineWithFallback(caps != null, capsOnline, legacyOnline);
             }
-            if (currentNetworkInfo.isConnectedOrConnecting() || currentNetworkInfo.isAvailable()) {
-                return true;
-            }
-
-            NetworkInfo netInfo = connectivityManager.getNetworkInfo(ConnectivityManager.TYPE_MOBILE);
-            if (netInfo != null && netInfo.isConnectedOrConnecting()) {
-                return true;
-            } else {
-                netInfo = connectivityManager.getNetworkInfo(ConnectivityManager.TYPE_WIFI);
-                if (netInfo != null && netInfo.isConnectedOrConnecting()) {
-                    return true;
-                }
-            }
+            return isNetworkOnlineRealtime();
         } catch (Exception e) {
             FileLog.e(e);
             return true;
         }
-        return false;
     }
 
     public static boolean isNetworkOnlineRealtime() {
         try {
-            ConnectivityManager connectivityManager = (ConnectivityManager) ApplicationLoader.applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE);
-            NetworkInfo netInfo = connectivityManager.getActiveNetworkInfo();
-            if (netInfo != null && (netInfo.isConnectedOrConnecting() || netInfo.isAvailable())) {
+            ensureCurrentNetworkGet(false);
+            ConnectivityManager cm = connectivityManager != null
+                    ? connectivityManager
+                    : (ConnectivityManager) ApplicationLoader.applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (cm == null) {
                 return true;
             }
-
-            netInfo = connectivityManager.getNetworkInfo(ConnectivityManager.TYPE_MOBILE);
-
-            if (netInfo != null && netInfo.isConnectedOrConnecting()) {
-                return true;
-            } else {
-                netInfo = connectivityManager.getNetworkInfo(ConnectivityManager.TYPE_WIFI);
-                if (netInfo != null && netInfo.isConnectedOrConnecting()) {
-                    return true;
-                }
-            }
+            NetworkCapabilities caps = getActiveNetworkCapabilitiesLocked();
+            boolean capsOnline = areCapabilitiesOnline(caps);
+            NetworkInfo activeInfo = cm.getActiveNetworkInfo();
+            boolean legacyOnline = isLegacyNetworkInfoOnline(cm, activeInfo);
+            return NetworkConnectivityHelper.isNetworkOnlineWithFallback(caps != null, capsOnline, legacyOnline);
         } catch (Exception e) {
             FileLog.e(e);
             return true;
         }
-        return false;
     }
 
     public static boolean isNetworkOnline() {

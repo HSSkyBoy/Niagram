@@ -1286,7 +1286,6 @@ public class ConnectionsManager extends BaseController {
             }
             ByteArrayOutputStream outbuf = null;
             InputStream httpConnectionStream = null;
-            boolean done = false;
             try {
                 URL downloadUrl = new URL("https://www.google.com/resolve?name=" + currentHostName + "&type=A");
                 URLConnection httpConnection = downloadUrl.openConnection();
@@ -1323,7 +1322,6 @@ public class ConnectionsManager extends BaseController {
                         return new ResolvedDomain(addresses, SystemClock.elapsedRealtime());
                     }
                 }
-                done = true;
             } catch (Throwable e) {
                 FileLog.e(e, false);
             } finally {
@@ -1342,15 +1340,13 @@ public class ConnectionsManager extends BaseController {
 
                 }
             }
-            if (!done) {
-                try {
-                    InetAddress address = InetAddress.getByName(currentHostName);
-                    ArrayList<String> addresses = new ArrayList<>(1);
-                    addresses.add(address.getHostAddress());
-                    return new ResolvedDomain(addresses, SystemClock.elapsedRealtime());
-                } catch (Exception e) {
-                    FileLog.e(e, false);
-                }
+            try {
+                InetAddress address = InetAddress.getByName(currentHostName);
+                ArrayList<String> addresses = new ArrayList<>(1);
+                addresses.add(address.getHostAddress());
+                return new ResolvedDomain(addresses, SystemClock.elapsedRealtime());
+            } catch (Exception e) {
+                FileLog.e(e, false);
             }
             return null;
         }
@@ -1472,10 +1468,21 @@ public class ConnectionsManager extends BaseController {
         }
 
         @Override
+        protected void onCancelled() {
+            Utilities.stageQueue.postRunnable(() -> {
+                if (currentTask == this) {
+                    currentTask = null;
+                }
+            });
+        }
+
+        @Override
         protected void onPostExecute(final NativeByteBuffer result) {
             Utilities.stageQueue.postRunnable(() -> {
                 FileLog.d("3. currentTask = null, result = " + result);
-                currentTask = null;
+                if (currentTask == this) {
+                    currentTask = null;
+                }
                 if (result != null) {
                     native_applyDnsConfig(currentAccount, result.address, AccountInstance.getInstance(currentAccount).getUserConfig().getClientPhone(), responseDate);
                 } else {
@@ -1593,10 +1600,21 @@ public class ConnectionsManager extends BaseController {
         }
 
         @Override
+        protected void onCancelled() {
+            Utilities.stageQueue.postRunnable(() -> {
+                if (currentTask == this) {
+                    currentTask = null;
+                }
+            });
+        }
+
+        @Override
         protected void onPostExecute(final NativeByteBuffer result) {
             Utilities.stageQueue.postRunnable(() -> {
                 FileLog.d("5. currentTask = null");
-                currentTask = null;
+                if (currentTask == this) {
+                    currentTask = null;
+                }
                 if (result != null) {
                     native_applyDnsConfig(currentAccount, result.address, AccountInstance.getInstance(currentAccount).getUserConfig().getClientPhone(), responseDate);
                 } else {
@@ -1647,9 +1665,20 @@ public class ConnectionsManager extends BaseController {
         }
 
         @Override
+        protected void onCancelled() {
+            Utilities.stageQueue.postRunnable(() -> {
+                if (currentTask == this) {
+                    currentTask = null;
+                }
+            });
+        }
+
+        @Override
         protected void onPostExecute(final NativeByteBuffer result) {
             Utilities.stageQueue.postRunnable(() -> {
-                currentTask = null;
+                if (currentTask == this) {
+                    currentTask = null;
+                }
                 if (result != null) {
                     native_applyDnsConfig(currentAccount, result.address, AccountInstance.getInstance(currentAccount).getUserConfig().getClientPhone(), responseDate);
                 } else {

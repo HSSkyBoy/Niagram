@@ -379,6 +379,11 @@ object DnsFactory {
         return null
     }
 
+    @JvmStatic
+    fun invalidateIpStrategy() {
+        ipStrategy = -1
+    }
+
     private fun getIpStrategy(): Byte {
         if (ipStrategy.toInt() != -1) return ipStrategy
 

@@ -865,9 +865,13 @@ public class FileLoader extends BaseController {
                 priorityChanged = true;
                 operation.setPriority(priority);
             }
+            if (operation.preFinished && (!operation.isStory || priority >= PRIORITY_HIGH)) {
+                operation.preFinished = false;
+            }
+            boolean needsQueueCheck = priorityChanged || !operation.wasStarted();
             operation.getQueue().add(operation);
             operation.updateProgress();
-            if (priorityChanged) {
+            if (needsQueueCheck) {
                 operation.getQueue().checkLoadingOperations();
             }
 //            FileLog.d("load operation update position fileName=" + finalFileName + " position in queue " + operation.getPositionInQueue() + " preloadFinish " + operation.isPreloadFinished() + " priority=" + operation.getPriority());

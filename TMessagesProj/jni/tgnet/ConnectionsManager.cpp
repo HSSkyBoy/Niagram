@@ -2942,14 +2942,16 @@ void ConnectionsManager::processRequestQueue(uint32_t connectionTypes, uint32_t 
                     }
                     allDc.push_back(datacenter.first);
                 }
-                uint8_t index;
-                RAND_bytes(&index, 1);
-                datacenterId = allDc[index % allDc.size()];
-                if (dynamic_cast<TL_help_getConfig *>(request->rawRequest)) {
-                    updatingDcStartTime = currentTime;
-                    request->datacenterId = datacenterId;
-                } else {
-                    currentDatacenterId = datacenterId;
+                if (!allDc.empty()) {
+                    uint8_t index;
+                    RAND_bytes(&index, 1);
+                    datacenterId = allDc[index % allDc.size()];
+                    if (dynamic_cast<TL_help_getConfig *>(request->rawRequest)) {
+                        updatingDcStartTime = currentTime;
+                        request->datacenterId = datacenterId;
+                    } else {
+                        currentDatacenterId = datacenterId;
+                    }
                 }
             }
         }
@@ -4031,6 +4033,7 @@ void ConnectionsManager::setSystemLangCode(std::string langCode) {
 
 void ConnectionsManager::resumeNetwork(bool partial) {
     scheduleTask([&, partial] {
+        bool wasNetworkPaused = networkPaused;
         if (lastMonotonicPauseTime != 0) {
             int64_t diff = (getCurrentTimeMonotonicMillis() - lastMonotonicPauseTime) / 1000;
             int64_t systemDiff = getCurrentTime() - lastSystemPauseTime;
@@ -4071,6 +4074,34 @@ void ConnectionsManager::resumeNetwork(bool partial) {
                     datacenter.second->createGenericMediaConnection()->connect();
                 }
             }
+            if (!partial && networkAvailable) {
+                int64_t now = getCurrentTimeMonotonicMillis();
+                Datacenter *datacenter = getDatacenterWithId(currentDatacenterId);
+                if (engineMode) {
+                    if (wasNetworkPaused || connectionState != ConnectionStateConnected) {
+                        engineCheckReachability();
+                        processRequestQueue(0, 0);
+                    }
+                } else if (datacenter != nullptr && datacenter->hasAuthKey(ConnectionTypeGeneric, 1)) {
+                    Connection *genericConnection = datacenter->createGenericConnection();
+                    bool needWakeConnect = wasNetworkPaused || connectionState != ConnectionStateConnected || genericConnection->isDisconnected() || genericConnection->isSuspended();
+                    if (needWakeConnect) {
+                        if (genericConnection->isDisconnected() || genericConnection->isSuspended()) {
+                            sendingPing = false;
+                            genericConnection->suspendConnection(true);
+                            genericConnection->connect();
+                        }
+                        if (!sendingPing && (wasNetworkPaused || connectionState != ConnectionStateConnected || llabs(now - lastPingTime) >= (testBackend ? 2000 : 19000))) {
+                            lastPingTime = now;
+                            sendPing(datacenter, false);
+                        }
+                        processRequestQueue(0, 0);
+                    }
+                }
+                if (delegate != nullptr && (wasNetworkPaused || connectionState != ConnectionStateConnected)) {
+                    delegate->onUpdate(instanceNum);
+                }
+            }
             if (partial && pushConnectionEnabled && !engineMode && currentUserId != 0 && !sendingPushPing) {
                 int64_t now = getCurrentTimeMonotonicMillis();
                 if (lastPushPingTime == 0 || llabs(now - lastPushPingTime) >= 30000) {
@@ -4102,6 +4133,8 @@ void ConnectionsManager::pauseNetwork() {
 
 void ConnectionsManager::setNetworkAvailable(bool value, int32_t type, bool slow) {
     scheduleTask([&, value, type, slow] {
+        bool wasAvailable = networkAvailable;
+        int32_t prevType = currentNetworkType;
         if (engineMode) {
             engineNetworkChanged(value, type);
         }
@@ -4111,11 +4144,49 @@ void ConnectionsManager::setNetworkAvailable(bool value, int32_t type, bool slow
         if (!networkAvailable) {
             connectionState = ConnectionStateWaitingForNetwork;
         } else {
+            bool transportChanged = prevType != type;
+            if (connectionState == ConnectionStateWaitingForNetwork) {
+                connectionState = proxyAddress.empty() ? ConnectionStateConnecting : ConnectionStateConnectingViaProxy;
+            }
+            if (!engineMode && transportChanged) {
+                // Tear down sockets bound to the previous interface/VPN route so reconnects happen immediately.
+                for (auto & datacenter : datacenters) {
+                    datacenter.second->suspendConnections(pushConnectionEnabled);
+                }
+                sendingPing = false;
+                sendingPushPing = false;
+            }
             for (auto & datacenter : datacenters) {
                 if (datacenter.second->isHandshaking(false)) {
                     datacenter.second->createGenericConnection()->connect();
                 } else if (datacenter.second->isHandshaking(true)) {
                     datacenter.second->createGenericMediaConnection()->connect();
+                }
+            }
+            if (!engineMode && (!wasAvailable || transportChanged || connectionState != ConnectionStateConnected)) {
+                int64_t now = getCurrentTimeMonotonicMillis();
+                Datacenter *datacenter = getDatacenterWithId(currentDatacenterId);
+                if (datacenter != nullptr && datacenter->hasAuthKey(ConnectionTypeGeneric, 1)) {
+                    Connection *genericConnection = datacenter->createGenericConnection();
+                    if (genericConnection->isDisconnected() || genericConnection->isSuspended()) {
+                        sendingPing = false;
+                        genericConnection->suspendConnection(true);
+                        genericConnection->connect();
+                    }
+                    if (!sendingPing && (!wasAvailable || transportChanged || llabs(now - lastPingTime) >= (testBackend ? 2000 : 19000))) {
+                        lastPingTime = now;
+                        sendPing(datacenter, false);
+                    }
+                    processRequestQueue(AllConnectionTypes, 0);
+                }
+                if (pushConnectionEnabled && currentUserId != 0 && datacenter != nullptr && datacenter->hasAuthKey(ConnectionTypePush, 0)) {
+                    Connection *pushConnection = datacenter->createPushConnection();
+                    pushConnection->setSessionId(pushSessionId);
+                    if (!wasAvailable || transportChanged || pushConnection->isDisconnected() || pushConnection->isSuspended()) {
+                        pushConnection->connect();
+                        lastPushPingTime = now;
+                        sendPing(datacenter, true);
+                    }
                 }
             }
         }

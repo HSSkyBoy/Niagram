@@ -64,9 +64,14 @@ public class AnimatedFileDrawableStream implements FileLoadOperationStream {
                 while (availableLength == 0) {
                     long[] result = loadOperation.getDownloadedLengthFromOffset(offset, readLength);
                     availableLength = result[0];
-                    if (!finishedLoadingFile && result[1] != 0) {
-                        finishedLoadingFile = true;
-                        finishedFilePath = loadOperation.getCacheFileFinal().getAbsolutePath();
+                    if (result[1] == 1) {
+                        if (!finishedLoadingFile) {
+                            finishedLoadingFile = true;
+                            finishedFilePath = loadOperation.getCacheFileFinal().getAbsolutePath();
+                        }
+                    } else if (result[1] == 2 && availableLength == 0) {
+                        cancel(false);
+                        return 0;
                     }
                     if (availableLength == 0) {
                         synchronized (sync) {

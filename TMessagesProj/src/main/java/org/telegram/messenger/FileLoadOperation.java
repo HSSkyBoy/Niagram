@@ -34,6 +34,7 @@ import java.util.zip.GZIPInputStream;
 import java.util.zip.ZipException;
 
 import top.nkbe.niagram.config.NyaConfig;
+import top.nkbe.niagram.helpers.DownloadQueuePolicyHelper;
 
 public class FileLoadOperation {
 
@@ -523,6 +524,9 @@ public class FileLoadOperation {
 
     public void setPriority(int value) {
         priority = value;
+        if (preFinished && !canFinishPreload()) {
+            preFinished = false;
+        }
     }
 
     public int getPriority() {
@@ -786,6 +790,8 @@ public class FileLoadOperation {
             }
             if (state == stateFinished) {
                 result[1] = 1;
+            } else if (state == stateFailed || state == stateCanceled) {
+                result[1] = 2;
             }
             countDownLatch.countDown();
         });
@@ -840,6 +846,9 @@ public class FileLoadOperation {
         paused = true;
         speedStartTime = 0;
         Utilities.stageQueue.postRunnable(() -> {
+            if (!paused) {
+                return;
+            }
             if (isStory) {
                 if (BuildVars.LOGS_ENABLED) {
                     FileLog.d("debug_loading: " + cacheFileFinal.getName() + " pause operation, clear requests");
@@ -1520,6 +1529,9 @@ public class FileLoadOperation {
                     int datacenterId = isCdn ? cdnDatacenterId : this.datacenterId;
                     ConnectionsManager.getInstance(currentAccount).discardConnection(datacenterId, connectionType);
                 }
+            }
+            if (fullyCancelled != null && waitingForCancelledCount[0] == 0) {
+                fullyCancelled.run();
             }
         }
     }
@@ -2469,7 +2481,7 @@ public class FileLoadOperation {
             // loader, so only opt in when it is off; boosted modes use the count-based native scheduling.
             if (useDownloadByteBudget && NyaConfig.enhancedFileLoader.Int() == NyaConfig.ENHANCED_LOADER_OFF) {
                 flags |= ConnectionsManager.RequestFlagDownloadByteBudget;
-                if (totalBytesCount < 20 * 1024) {
+                if (DownloadQueuePolicyHelper.shouldUseSmallDownloadBudgetLane(totalBytesCount, isForceRequest)) {
                     flags |= ConnectionsManager.RequestFlagSmallDownload;
                 }
             }
@@ -2602,6 +2614,16 @@ public class FileLoadOperation {
                         requestInfos.remove(requestInfo);
                         requestedBytesCount -= requestInfo.chunkSize;
                         removePart(notRequestedBytesRanges, requestInfo.offset, requestInfo.offset + requestInfo.chunkSize);
+                        if (notRequestedBytesRanges == null) {
+                            if (requestInfos.isEmpty() && delayedRequestInfos.isEmpty()) {
+                                requestedBytesCount = downloadedBytes;
+                            } else if (requestInfo.offset == downloadedBytes) {
+                                clearOperation(null, false, false);
+                            }
+                        }
+                        if (!paused && state == stateDownloading) {
+                            startDownloadRequest(requestInfo.connectionType);
+                        }
                         return;
                     } else if (FileRefController.isFileRefError(error.text) || (!requestedReference && location instanceof TLRPC.TL_inputPeerPhotoFileLocation && FileRefController.isPeerPhotoRefError(error.text))) {
                         requestReference(requestInfo);

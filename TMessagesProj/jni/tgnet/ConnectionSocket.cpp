@@ -246,7 +246,9 @@ void ConnectionSocket::openConnectionInternal(bool ipv6) {
             closeSocket(1, -1);
         }
     }
-    if (adjustWriteOpAfterResolve) {
+    bool wasResolvePending = adjustWriteOpAfterResolve;
+    adjustWriteOpAfterResolve = false;
+    if (wasResolvePending && socketFd >= 0) {
         adjustWriteOp();
     }
 }
