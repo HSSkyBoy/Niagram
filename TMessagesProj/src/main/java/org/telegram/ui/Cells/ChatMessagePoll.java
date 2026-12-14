@@ -153,7 +153,9 @@ class ChatMessagePoll {
         cell.drawName = true;
         cell.drawForwardedName = !cell.isRepliesChat;
         cell.drawPhotoImage = false;
-        int maxWidth = Math.min(dp(500), messageObject.getMaxMessageTextWidth());
+        int maxWidth = cell.isWidePost(messageObject)
+                ? messageObject.getMaxMessageTextWidth()
+                : Math.min(dp(500), messageObject.getMaxMessageTextWidth());
         cell.backgroundWidth = maxWidth + dp(31);
 
         TLRPC.MessageMedia m = MessageObject.getMedia(messageObject.messageOwner);

@@ -136,6 +136,7 @@ import me.vkryl.core.BitwiseUtils;
 import top.nkbe.niagram.filters.ReactionFilter;
 import top.nkbe.niagram.config.NyaConfig;
 import top.nkbe.niagram.helpers.MessageHelper;
+import top.nkbe.niagram.helpers.WidePostPolicyHelper;
 import top.nkbe.niagram.syntaxhighlight.SyntaxHighlight;
 import top.nkbe.niagram.utils.StringUtils;
 
@@ -367,6 +368,8 @@ public class MessageObject {
     private int generatedWithMinSize;
     private float generatedWithDensity;
     private boolean generatedWithCompactMode;
+    private boolean generatedWithWideChannelPosts;
+    private boolean generatedWithHideShareButton;
     private float generatedWithFontSize;
     public boolean wasJustSent;
     public boolean isBotPendingDraft;
@@ -1522,7 +1525,17 @@ public class MessageObject {
                 return;
             }
 
-            if (needShare) {
+            final MessageObject wideAnchor = !isOut && !messages.isEmpty() ? messages.get(reversed ? count - 1 : 0) : null;
+            final boolean wideAlbum = wideAnchor != null && wideAnchor.isWideChannelPost();
+            if (wideAlbum) {
+                maxSizeWidth = WidePostPolicyHelper.computeAlbumMaxSpan(
+                        getCompactListWidth(),
+                        wideAnchor.hasWidePostSideButton(),
+                        wideAnchor.needDrawAvatarInternal(),
+                        AndroidUtilities.density
+                );
+                firstSpanAdditionalSize = 1000 - maxSizeWidth;
+            } else if (needShare) {
                 maxSizeWidth -= 50;
                 firstSpanAdditionalSize += 50;
             }
@@ -7244,12 +7257,21 @@ public class MessageObject {
             return false;
         }
         if (layoutCreated) {
-            int newMinSize = AndroidUtilities.isTablet() && eventId != 0 ? dp(530) : getParentWidth();
+            final boolean nowWidePost = isWideChannelPost();
+            final boolean nowHideShareButton = NyaConfig.INSTANCE.getHideShareButtonInChannel().Bool();
+            int newMinSize = AndroidUtilities.isTablet() && eventId != 0
+                    ? dp(530)
+                    : (nowWidePost ? getWidePostContainerWidth(preview, parentWidth) : getParentWidth());
             float newFontSize = Theme.chat_msgTextPaint != null ? Theme.chat_msgTextPaint.getTextSize() : 0;
             // A rich message fills its max width, so any change of it must regenerate the layout
             // (e.g. a Fold's inner tablet chat pane is only ~18dp wider than its cover screen).
-            final int tolerance = type == TYPE_ARTICLE ? 0 : dp(52);
-            if (Math.abs(generatedWithMinSize - newMinSize) > tolerance || generatedWithDensity != AndroidUtilities.density || generatedWithFontSize != newFontSize || generatedWithCompactMode != isCompactMode()) {
+            final int tolerance = (type == TYPE_ARTICLE || nowWidePost || generatedWithWideChannelPosts) ? 0 : dp(52);
+            if (Math.abs(generatedWithMinSize - newMinSize) > tolerance
+                    || generatedWithDensity != AndroidUtilities.density
+                    || generatedWithFontSize != newFontSize
+                    || generatedWithCompactMode != isCompactMode()
+                    || generatedWithWideChannelPosts != nowWidePost
+                    || generatedWithHideShareButton != nowHideShareButton) {
                 layoutCreated = false;
             }
         }
@@ -9002,13 +9024,91 @@ public class MessageObject {
         return width;
     }
 
+    public static int getWidePostContainerWidth(boolean previewMode, int previewParentWidth) {
+        if (previewMode && previewParentWidth > 0) {
+            return previewParentWidth;
+        }
+        if (AndroidUtilities.isTablet()) {
+            return getTabletChatWidth();
+        }
+        return AndroidUtilities.displaySize.x;
+    }
+
+    public boolean isBroadcastChannelPost() {
+        if (messageOwner == null) {
+            return false;
+        }
+        if (messageOwner.post) {
+            return true;
+        }
+        if (messageOwner.peer_id instanceof TLRPC.TL_peerChannel) {
+            TLRPC.Chat chat = getChat(null, null, messageOwner.peer_id.channel_id);
+            return ChatObject.isChannelAndNotMegaGroup(chat) && !ChatObject.isMonoForum(chat);
+        }
+        return false;
+    }
+
+    public boolean isWideChannelPost() {
+        final boolean serviceMessage = messageOwner instanceof TLRPC.TL_messageService
+                || type >= 1000
+                || type == TYPE_DATE
+                || type == TYPE_ACTION_PHOTO
+                || type == TYPE_ACTION_WALLPAPER;
+        return WidePostPolicyHelper.isWidePostEligible(
+                NyaConfig.INSTANCE.getWideChannelPosts().Bool(),
+                isCompactMode(),
+                isOutOwner(),
+                isSponsored(),
+                sendPreview,
+                isRepostPreview,
+                preview,
+                isSaved,
+                false,
+                isBroadcastChannelPost(),
+                shouldDrawWithoutBackground(),
+                isAnyKindOfSticker(),
+                isDice(),
+                serviceMessage,
+                type
+        );
+    }
+
+    public boolean hasWidePostSideButton() {
+        if (NyaConfig.INSTANCE.getHideShareButtonInChannel().Bool()) {
+            return false;
+        }
+        if (MessagesController.getInstance(currentAccount).isPeerNoForwards(getDialogId())
+                || (messageOwner != null && messageOwner.noforwards)) {
+            return false;
+        }
+        return needDrawShareButton();
+    }
+
+    private int getWidePostMaxTextWidth() {
+        final int leftReserve = sideMenuEnabled
+                ? dp(ChatActivity.SIDE_MENU_WIDTH)
+                : (needDrawAvatarInternal() && !isOutOwner() && !messageOwner.isThreadMessage ? dp(48) : 0);
+        final int extraTextX = SharedConfig.bubbleRadius >= 15 ? dp(2) : (SharedConfig.bubbleRadius >= 11 ? dp(1) : 0);
+        return WidePostPolicyHelper.computeMaxTextWidth(
+                getWidePostContainerWidth(preview, parentWidth),
+                leftReserve,
+                hasWidePostSideButton(),
+                extraTextX,
+                AndroidUtilities.density
+        );
+    }
+
     public boolean sideMenuEnabled;
     public static final int COMPACT_IN_HORIZONTAL_PADDING = 16;
 
     public int getMaxMessageTextWidth() {
         int maxWidth = 0;
+        generatedWithWideChannelPosts = isWideChannelPost();
+        generatedWithHideShareButton = NyaConfig.INSTANCE.getHideShareButtonInChannel().Bool();
         if (AndroidUtilities.isTablet() && eventId != 0) {
             generatedWithMinSize = dp(530);
+        } else if (generatedWithWideChannelPosts) {
+            generatedWithMinSize = getWidePostContainerWidth(preview, parentWidth);
         } else {
             generatedWithMinSize = getParentWidth();
         }
@@ -9022,6 +9122,8 @@ public class MessageObject {
             maxWidth = generatedWithMinSize - dp(45 + 15);
             if (compactIn) {
                 maxWidth = generatedWithMinSize - dp(COMPACT_IN_HORIZONTAL_PADDING * 2) - compactSideMenuWidth;
+            } else if (generatedWithWideChannelPosts) {
+                maxWidth = getWidePostMaxTextWidth();
             } else if (sideMenuEnabled) {
                 maxWidth -= dp(64);
             } else if (needDrawAvatarInternal() && !isOutOwner() && !messageOwner.isThreadMessage) {
@@ -9042,6 +9144,11 @@ public class MessageObject {
         }
         if (maxWidth == 0 && compactIn) {
             maxWidth = generatedWithMinSize - dp(COMPACT_IN_HORIZONTAL_PADDING * 2) - compactSideMenuWidth;
+            if (getMedia(messageOwner) instanceof TLRPC.TL_messageMediaGame) {
+                maxWidth -= dp(10);
+            }
+        } else if (maxWidth == 0 && generatedWithWideChannelPosts) {
+            maxWidth = getWidePostMaxTextWidth();
             if (getMedia(messageOwner) instanceof TLRPC.TL_messageMediaGame) {
                 maxWidth -= dp(10);
             }

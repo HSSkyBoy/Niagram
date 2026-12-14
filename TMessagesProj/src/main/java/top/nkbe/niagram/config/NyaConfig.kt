@@ -1215,6 +1215,12 @@ object NyaConfig {
             ConfigItem.configTypeBool,
             false
         )
+    val wideChannelPosts =
+        addConfig(
+            "WideChannelPosts",
+            ConfigItem.configTypeBool,
+            false
+        )
     val preferredTranslateTargetLang =
         addConfig(
             "PreferredTranslateTargetLang",

@@ -236,6 +236,7 @@
     <string name="DisableCrashlyticsCollection">停用 Firebase Crashlytics</string>
     <string name="ShowStickersRowToplevel">在主設定中顯示貼圖</string>
     <string name="HideShareButtonInChannel">隱藏側邊「分享」按鈕</string>
+    <string name="WideChannelPosts">寬屏帖子</string>
     <string name="DeleteCloudBackup">清除雲端資料</string>
     <string name="DeleteCloudBackupFailed">無法清除雲端資料</string>
     <string name="DeleteCloudBackupSuccess">雲端資料已清除</string>

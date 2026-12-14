@@ -278,6 +278,7 @@ import top.nkbe.niagram.filters.ReactionFilter;
 import top.nkbe.niagram.helpers.MessageHelper;
 import top.nkbe.niagram.helpers.TimeStringHelper;
 import top.nkbe.niagram.helpers.TranscribeHelper;
+import top.nkbe.niagram.helpers.WidePostPolicyHelper;
 import top.nkbe.niagram.utils.AndroidUtil;
 import top.nkbe.niagram.config.NyaConfig;
 import xyz.nextalone.nagram.helper.BookmarksHelper;
@@ -1520,6 +1521,8 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     int availableTimeWidth;
     private int widthBeforeNewTimeLine;
     public boolean isAllChats;
+    private boolean wasWidePost;
+    private boolean wasWidePostHideShare;
     public boolean isSideMenued;
     public boolean isSideMenuEnabled;
     public float sideMenuAlpha;
@@ -6427,7 +6430,10 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         }
 
         ayuDeleted = messageObject.isAyuDeleted();
-        if (messageChanged || dataChanged || groupChanged || pollChanged || widthChanged && messageObject.isPoll() || isPhotoDataChanged(messageObject) || pinnedBottom != bottomNear || pinnedTop != topNear || transChanged || bookmarkChanged || ayuDeleted) {
+        final boolean nowWidePost = isWidePost(messageObject);
+        final boolean nowWidePostHideShare = NyaConfig.INSTANCE.getHideShareButtonInChannel().Bool();
+        final boolean widePostChanged = wasWidePost != nowWidePost || nowWidePost && (widthChanged || wasWidePostHideShare != nowWidePostHideShare);
+        if (messageChanged || dataChanged || groupChanged || pollChanged || widthChanged && messageObject.isPoll() || widePostChanged || isPhotoDataChanged(messageObject) || pinnedBottom != bottomNear || pinnedTop != topNear || transChanged || bookmarkChanged || ayuDeleted) {
             postRunnableHolder.clear();
 
             if (stickerSetIcons != null) {
@@ -6444,6 +6450,8 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             currentMessageObject = messageObject;
             currentMessagesGroup = groupedMessages;
             wasAllChats = isAllChats;
+            wasWidePost = nowWidePost;
+            wasWidePostHideShare = nowWidePostHideShare;
             lastTime = -2;
             lastPostAuthor = messageObject.messageOwner.post_author;
             if (messageIdChanged || groupChanged) {
@@ -6999,6 +7007,8 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 if (isCompactIn()) {
                     // matches MessageObject#getMaxMessageTextWidth: full chat width minus 16dp on each side
                     maxWidth = getCompactContentWidth();
+                } else if (isWidePost(messageObject)) {
+                    maxWidth = getWidePostMaxTextWidth(messageObject);
                 }
                 drawName = drawAvatar || hasCompactNameAvatar() || isPinnedChat || isSavedChat && !messageObject.isOutOwner() && (messageObject.getSavedDialogId() < 0 || messageObject.getSavedDialogId() == UserObject.ANONYMOUS) || (messageObject.messageOwner.peer_id != null && messageObject.messageOwner.peer_id.channel_id != 0 && (!messageObject.isOutOwner() || messageObject.isSupergroup())) || messageObject.isImportedForward() && messageObject.messageOwner.fwd_from.from_id == null;
 
@@ -8467,7 +8477,9 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 drawPhotoImage = true;
                 photoImage.setRoundRadius(dp(22));
                 canChangeRadius = false;
-                if (AndroidUtilities.isTablet()) {
+                if (isWidePost(messageObject)) {
+                    backgroundWidth = getWidePostBackgroundWidth(messageObject, false);
+                } else if (AndroidUtilities.isTablet()) {
                     backgroundWidth = Math.min(AndroidUtilities.getMinTabletSide() - dp(50 + (isSideMenued ? ChatActivity.SIDE_MENU_WIDTH : drawAvatar ? 52 : 0)), dp(270));
                 } else {
                     backgroundWidth = Math.min(getParentWidth() - dp(50 + (isSideMenued ? ChatActivity.SIDE_MENU_WIDTH : drawAvatar ? 52 : 0)), dp(270));
@@ -8871,14 +8883,18 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                     }
 
                     if (MessageObject.getMedia(messageObject.messageOwner) instanceof TLRPC.TL_messageMediaGeoLive) {
-                        if (AndroidUtilities.isTablet()) {
-                            backgroundWidth = Math.min(AndroidUtilities.getMinTabletSide() - dp(50 + (isSideMenued ? ChatActivity.SIDE_MENU_WIDTH : drawAvatar ? 52 : 0)), dp(252 + 37));
+                        if (isWidePost(messageObject)) {
+                            backgroundWidth = getWidePostBackgroundWidth(messageObject, false);
                         } else {
-                            backgroundWidth = Math.min(getParentWidth() - dp(59 + (isSideMenued ? ChatActivity.SIDE_MENU_WIDTH : drawAvatar ? 52 : 0)), dp(252 + 37));
-                        }
-                        backgroundWidth -= dp(4);
-                        if (checkNeedDrawShareButton(messageObject)) {
-                            backgroundWidth -= dp(20);
+                            if (AndroidUtilities.isTablet()) {
+                                backgroundWidth = Math.min(AndroidUtilities.getMinTabletSide() - dp(50 + (isSideMenued ? ChatActivity.SIDE_MENU_WIDTH : drawAvatar ? 52 : 0)), dp(252 + 37));
+                            } else {
+                                backgroundWidth = Math.min(getParentWidth() - dp(59 + (isSideMenued ? ChatActivity.SIDE_MENU_WIDTH : drawAvatar ? 52 : 0)), dp(252 + 37));
+                            }
+                            backgroundWidth -= dp(4);
+                            if (checkNeedDrawShareButton(messageObject)) {
+                                backgroundWidth -= dp(20);
+                            }
                         }
                         int maxWidth = backgroundWidth - dp(37);
                         availableTimeWidth = maxWidth;
@@ -8921,14 +8937,18 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                         }
                         infoLayout = new StaticLayout(TextUtils.ellipsize(LocaleController.formatLocationUpdateDate(messageObject.messageOwner.edit_date != 0 ? messageObject.messageOwner.edit_date : messageObject.messageOwner.date), Theme.chat_locationAddressPaint, maxWidth + dp(2), TextUtils.TruncateAt.END), Theme.chat_locationAddressPaint, maxWidth, Layout.Alignment.ALIGN_NORMAL, 1.0f, 0.0f, false);
                     } else if (!TextUtils.isEmpty(MessageObject.getMedia(messageObject.messageOwner).title)) {
-                        if (AndroidUtilities.isTablet()) {
-                            backgroundWidth = Math.min(AndroidUtilities.getMinTabletSide() - dp(50 + (isSideMenued ? ChatActivity.SIDE_MENU_WIDTH : drawAvatar ? 52 : 0)), dp(252 + 37));
+                        if (isWidePost(messageObject)) {
+                            backgroundWidth = getWidePostBackgroundWidth(messageObject, false);
                         } else {
-                            backgroundWidth = Math.min(getParentWidth() - dp(50 + (isSideMenued ? ChatActivity.SIDE_MENU_WIDTH : drawAvatar ? 52 : 0)), dp(252 + 37));
-                        }
-                        backgroundWidth -= dp(4);
-                        if (checkNeedDrawShareButton(messageObject)) {
-                            backgroundWidth -= dp(20);
+                            if (AndroidUtilities.isTablet()) {
+                                backgroundWidth = Math.min(AndroidUtilities.getMinTabletSide() - dp(50 + (isSideMenued ? ChatActivity.SIDE_MENU_WIDTH : drawAvatar ? 52 : 0)), dp(252 + 37));
+                            } else {
+                                backgroundWidth = Math.min(getParentWidth() - dp(50 + (isSideMenued ? ChatActivity.SIDE_MENU_WIDTH : drawAvatar ? 52 : 0)), dp(252 + 37));
+                            }
+                            backgroundWidth -= dp(4);
+                            if (checkNeedDrawShareButton(messageObject)) {
+                                backgroundWidth -= dp(20);
+                            }
                         }
                         int maxWidth = backgroundWidth - dp(34);
                         availableTimeWidth = maxWidth;
@@ -8958,14 +8978,18 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                             infoLayout = null;
                         }
                     } else {
-                        if (AndroidUtilities.isTablet()) {
-                            backgroundWidth = Math.min(AndroidUtilities.getMinTabletSide() - dp(50 + (isSideMenued ? ChatActivity.SIDE_MENU_WIDTH : drawAvatar ? 52 : 0)), dp(252 + 37));
+                        if (isWidePost(messageObject)) {
+                            backgroundWidth = getWidePostBackgroundWidth(messageObject, true);
                         } else {
-                            backgroundWidth = Math.min(getParentWidth() - dp(50 + (isSideMenued ? ChatActivity.SIDE_MENU_WIDTH : drawAvatar ? 52 : 0)), dp(252 + 37));
-                        }
-                        backgroundWidth -= dp(4);
-                        if (checkNeedDrawShareButton(messageObject)) {
-                            backgroundWidth -= dp(20);
+                            if (AndroidUtilities.isTablet()) {
+                                backgroundWidth = Math.min(AndroidUtilities.getMinTabletSide() - dp(50 + (isSideMenued ? ChatActivity.SIDE_MENU_WIDTH : drawAvatar ? 52 : 0)), dp(252 + 37));
+                            } else {
+                                backgroundWidth = Math.min(getParentWidth() - dp(50 + (isSideMenued ? ChatActivity.SIDE_MENU_WIDTH : drawAvatar ? 52 : 0)), dp(252 + 37));
+                            }
+                            backgroundWidth -= dp(4);
+                            if (checkNeedDrawShareButton(messageObject)) {
+                                backgroundWidth -= dp(20);
+                            }
                         }
                         availableTimeWidth = backgroundWidth - dp(34);
 
@@ -9396,6 +9420,21 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                     }
                     if (commentLayout != null && drawSideButton != 3 && w < totalCommentWidth + dp(10)) {
                         w = totalCommentWidth + dp(10);
+                    }
+                    if (currentMessagesGroup == null
+                            && isWidePost(messageObject)
+                            && (messageObject.type == MessageObject.TYPE_PHOTO
+                                    || messageObject.type == MessageObject.TYPE_VIDEO
+                                    || (messageObject.type == MessageObject.TYPE_GIF && !NyaConfig.INSTANCE.getShowSmallGIF().Bool()))
+                            && !(messageObject.needDrawBluredPreview() && !messageObject.hasExtendedMediaPreview())) {
+                        int wideMediaMaxWidth = getWidePostMediaMaxWidth(messageObject);
+                        if (wideMediaMaxWidth > w && photoWidth > 0 && w >= photoWidth - dp(2) && h > 0) {
+                            int newH = Math.round(h * (wideMediaMaxWidth / (float) w));
+                            if (newH <= photoHeight) {
+                                w = wideMediaMaxWidth;
+                                h = newH;
+                            }
+                        }
                     }
 
                     if (currentMessagesGroup != null) {
@@ -11627,6 +11666,8 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         if (isCompactIn()) {
             // there is no bubble: span exactly the text width so time, labels and reply end 16dp from the edge
             backgroundWidth = maxWidth + dp(31);
+        } else if (isWidePost(currentMessageObject) && !widgetTimeOver()) {
+            backgroundWidth = Math.max(backgroundWidth, getWidePostBackgroundWidth(currentMessageObject, mediaBackground));
         }
     }
 
@@ -16303,6 +16344,11 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         setAvatar(messageObject);
 
         measureTime(messageObject);
+        if ((currentMessagesGroup == null || currentMessagesGroup.isDocuments)
+                && isWidePost(messageObject)
+                && (!mediaBackground || !TextUtils.isEmpty(messageObject.caption))) {
+            backgroundWidth = Math.max(backgroundWidth, getWidePostBackgroundWidth(messageObject, mediaBackground));
+        }
         measuredTextLayoutBlocks = messageObject.textLayoutBlocks;
 
         namesOffset = 0;
@@ -24847,6 +24893,53 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
 
     private boolean isCompactIn() {
         return isCompactMode() && currentMessageObject != null && !currentMessageObject.isOutOwner();
+    }
+
+    boolean isWidePost(MessageObject messageObject) {
+        return messageObject != null && !isRepliesChat && messageObject.isWideChannelPost();
+    }
+
+    int getWidePostLeftReservePx() {
+        if (isSideMenuEnabled) {
+            return dp(ChatActivity.SIDE_MENU_WIDTH);
+        }
+        if (isAvatarVisible) {
+            return dp(48);
+        }
+        return 0;
+    }
+
+    int getWidePostContainerWidth(MessageObject messageObject) {
+        return MessageObject.getWidePostContainerWidth(messageObject != null && messageObject.preview, parentWidth);
+    }
+
+    int getWidePostBackgroundWidth(MessageObject messageObject, boolean isMediaBackground) {
+        return WidePostPolicyHelper.computeTargetBackgroundWidth(
+                getWidePostContainerWidth(messageObject),
+                getWidePostLeftReservePx(),
+                drawSideButton != 0,
+                isMediaBackground,
+                AndroidUtilities.density
+        );
+    }
+
+    int getWidePostMaxTextWidth(MessageObject messageObject) {
+        return WidePostPolicyHelper.computeMaxTextWidth(
+                getWidePostContainerWidth(messageObject),
+                getWidePostLeftReservePx(),
+                drawSideButton != 0,
+                getExtraTextX(),
+                AndroidUtilities.density
+        );
+    }
+
+    int getWidePostMediaMaxWidth(MessageObject messageObject) {
+        return WidePostPolicyHelper.computeMaxMediaWidth(
+                getWidePostContainerWidth(messageObject),
+                getWidePostLeftReservePx(),
+                drawSideButton != 0,
+                AndroidUtilities.density
+        );
     }
 
     // incoming content (text, name, reply) starts 16dp from the chat edge instead of where a bubble would put it

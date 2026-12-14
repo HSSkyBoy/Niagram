@@ -95,6 +95,8 @@ public class GroupMedia {
 
         if (overrideWidth > 0) {
             maxWidth = overrideWidth;
+        } else if (cell.isWidePost(messageObject)) {
+            maxWidth = cell.getWidePostBackgroundWidth(messageObject, false) - AndroidUtilities.dp(8 + 9);
         } else {
             if (AndroidUtilities.isTablet()) {
                 maxWidth = AndroidUtilities.getMinTabletSide() - AndroidUtilities.dp(122);
@@ -207,6 +209,8 @@ public class GroupMedia {
         if (overrideWidth > 0) {
             f = 1000f / layout.width;
             maxWidth = overrideWidth;
+        } else if (cell.isWidePost(messageObject)) {
+            maxWidth = cell.getWidePostBackgroundWidth(messageObject, false) - AndroidUtilities.dp(8 + 9);
         } else {
             if (AndroidUtilities.isTablet()) {
                 maxWidth = AndroidUtilities.getMinTabletSide() - AndroidUtilities.dp(122);

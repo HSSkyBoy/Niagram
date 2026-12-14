@@ -547,6 +547,7 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
     private final AbstractConfigCell hideGroupSubscribersRow = cellGroup.appendCell(new ConfigCellTextCheck(NyaConfig.INSTANCE.getHideGroupSubscribers()));
     private final AbstractConfigCell hideSendAsChannelRow = cellGroup.appendCell(new ConfigCellTextCheck(NyaConfig.hideSendAsChannel));
     private final AbstractConfigCell hideShareButtonInChannelRow = cellGroup.appendCell(new ConfigCellTextCheck(NyaConfig.INSTANCE.getHideShareButtonInChannel()));
+    private final AbstractConfigCell wideChannelPostsRow = cellGroup.appendCell(new ConfigCellTextCheck(NyaConfig.INSTANCE.getWideChannelPosts()));
     private final AbstractConfigCell disableChannelMuteButtonRow = cellGroup.appendCell(new ConfigCellTextCheck(NyaConfig.INSTANCE.getDisableChannelMuteButton()));
     private final AbstractConfigCell disableSwipeToNextRow = cellGroup.appendCell(new ConfigCellTextCheck2("DisableSwipeToNext", getString(R.string.DisableSwipeToNext), new ArrayList<>() {{
         add(new ConfigCellCheckBox(NyaConfig.disableSwipeToNext, null, getString(R.string.ChannelsTab), 0, true));
@@ -639,7 +640,9 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
                     || key.equals(NyaConfig.INSTANCE.getDisableRichEditor().getKey())
                     || key.equals(NyaConfig.INSTANCE.getHideMessageViews().getKey())
                     || key.equals(NyaConfig.INSTANCE.getHideMessageForwards().getKey())
-                    || key.equals(NyaConfig.INSTANCE.getHideChatSearchIcon().getKey())) {
+                    || key.equals(NyaConfig.INSTANCE.getHideChatSearchIcon().getKey())
+                    || key.equals(NyaConfig.INSTANCE.getHideShareButtonInChannel().getKey())
+                    || key.equals(NyaConfig.INSTANCE.getWideChannelPosts().getKey())) {
                 NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.reloadInterface);
             } else if (key.equals(NyaConfig.showSeconds.getKey())) {
                 tooltip.showWithAction(0, UndoView.ACTION_NEED_RESTART, null, null);
