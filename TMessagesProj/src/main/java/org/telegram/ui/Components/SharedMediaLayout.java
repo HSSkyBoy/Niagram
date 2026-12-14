@@ -82,6 +82,7 @@ import org.telegram.messenger.AnimationNotificationsLocker;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.ChatObject;
 import org.telegram.messenger.DialogObject;
+import org.telegram.messenger.DownloadController;
 import org.telegram.messenger.FileLoader;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.ImageReceiver;
@@ -7774,6 +7775,8 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
             if (selectedMode == TAB_PHOTOVIDEO) {
                 int i = index - sharedMediaData[selectedMode].startOffset;
                 if (i >= 0 && i < sharedMediaData[selectedMode].messages.size()) {
+                    MessageObject mediaMessage = sharedMediaData[selectedMode].messages.get(i);
+                    DownloadController.markOpenedMediaForDownloadsStore(mediaMessage);
                     PhotoViewer.getInstance().setParentActivity(profileActivity);
                     PhotoViewer.getInstance().openPhoto(sharedMediaData[selectedMode].messages, i, dialog_id, mergeDialogId, topicId, provider);
                 }
@@ -7782,6 +7785,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
                     ((SharedAudioCell) view).didPressedButton();
                 }
             } else if (selectedMode == 5) {
+                DownloadController.markOpenedMediaForDownloadsStore(message);
                 PhotoViewer.getInstance().setParentActivity(profileActivity);
                 index = sharedMediaData[selectedMode].messages.indexOf(message);
                 if (index < 0) {

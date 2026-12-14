@@ -1507,6 +1507,28 @@ public class DownloadController extends BaseController implements NotificationCe
     }
 
 
+    public static boolean shouldTrackOpenedMediaInDownloadsStore(boolean isSticker, boolean isEncryptedDialog, int ttlSeconds) {
+        if (isSticker || isEncryptedDialog) {
+            return false;
+        }
+        return ttlSeconds == 0 || ttlSeconds >= 60 * 60;
+    }
+
+    public static boolean markOpenedMediaForDownloadsStore(MessageObject messageObject) {
+        if (messageObject == null || messageObject.messageOwner == null) {
+            return false;
+        }
+        if (!shouldTrackOpenedMediaInDownloadsStore(
+            messageObject.isAnyKindOfSticker(),
+            DialogObject.isEncryptedDialog(messageObject.getDialogId()),
+            messageObject.messageOwner.ttl
+        )) {
+            return false;
+        }
+        messageObject.putInDownloadsStore = true;
+        return true;
+    }
+
     public void startDownloadFile(TLRPC.Document document, MessageObject parentObject) {
         if (parentObject == null) {
             return;

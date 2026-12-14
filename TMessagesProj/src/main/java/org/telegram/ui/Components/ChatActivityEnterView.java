@@ -239,6 +239,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import kotlin.Unit;
 import top.nkbe.niagram.helpers.ChatsHelper;
+import top.nkbe.niagram.helpers.LinkPreviewStateHelper;
 import top.nkbe.niagram.llm.LlmConfig;
 import top.nkbe.niagram.utils.AndroidUtil;
 import top.nkbe.niagram.utils.StringUtils;
@@ -9330,7 +9331,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                 if (delegate != null) {
                     if (!ignoreTextChange) {
                         if (before > count + 1 || (count - before) > 2 || TextUtils.isEmpty(charSequence)) {
-                            messageWebPageSearch = true;
+                            messageWebPageSearch = isDefaultWebPageSearchEnabled();
                         }
                         delegate.onTextChanged(charSequence, before > count + 1 || (count - before) > 2, false);
                     }
@@ -12194,6 +12195,11 @@ public class ChatActivityEnterView extends FrameLayout implements
         }
     }
 
+    private boolean isDefaultWebPageSearchEnabled() {
+        int status = delegate != null ? delegate.getDisableLinkPreviewStatus() : LinkPreviewStateHelper.STATUS_UNSUPPORTED;
+        return LinkPreviewStateHelper.shouldEnableWebPageSearchByDefault(status, NyaConfig.disableLinkPreviewByDefault.Bool());
+    }
+
     public void setWebPage(TLRPC.WebPage webPage, boolean searchWebPages) {
         messageWebPage = webPage;
         messageWebPageSearch = searchWebPages;
@@ -13176,7 +13182,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                     if (parentFragment.messagePreviewParams != null) {
                         parentFragment.messagePreviewParams.updateLink(currentAccount, null, "", null, null, null);
                     }
-                    setWebPage(null, true);
+                    setWebPage(null, isDefaultWebPageSearchEnabled());
                     parentFragment.fallbackFieldPanel();
                 }
                 SendMessagesHelper.getInstance(currentAccount).sendMessage(params);
@@ -15525,7 +15531,20 @@ public class ChatActivityEnterView extends FrameLayout implements
                 draftMessage = messageEditText != null && messageEditText.length() > 0 ? messageEditText.getText() : null;
                 draftSearchWebpage = messageWebPageSearch;
             }
-            messageWebPageSearch = !(editingMessageObject.messageOwner.media instanceof TLRPC.TL_messageMediaWebPage && editingMessageObject.messageOwner.media.manual) && (editingMessageObject.type == MessageObject.TYPE_TEXT || editingMessageObject.type == MessageObject.TYPE_EMOJIS);
+            TLRPC.MessageMedia editingMedia = editingMessageObject.messageOwner != null ? editingMessageObject.messageOwner.media : null;
+            boolean hasExistingWebPage = editingMedia instanceof TLRPC.TL_messageMediaWebPage
+                    && ((TLRPC.TL_messageMediaWebPage) editingMedia).webpage != null
+                    && !(((TLRPC.TL_messageMediaWebPage) editingMedia).webpage instanceof TLRPC.TL_webPageEmpty);
+            boolean manualWebPageRemoved = editingMedia instanceof TLRPC.TL_messageMediaWebPage && editingMedia.manual;
+            boolean isTextOrEmoji = editingMessageObject.type == MessageObject.TYPE_TEXT || editingMessageObject.type == MessageObject.TYPE_EMOJIS;
+            int disableStatus = delegate != null ? delegate.getDisableLinkPreviewStatus() : LinkPreviewStateHelper.STATUS_UNSUPPORTED;
+            messageWebPageSearch = LinkPreviewStateHelper.shouldSearchWebPagesOnEdit(
+                    hasExistingWebPage,
+                    manualWebPageRemoved,
+                    isTextOrEmoji,
+                    disableStatus,
+                    NyaConfig.disableLinkPreviewByDefault.Bool()
+            );
             if (!keyboardVisible) {
                 final CharSequence textToSetWithKeyboardFinal = textToSetWithKeyboard;
                 AndroidUtilities.runOnUIThread(setTextFieldRunnable = () -> {
@@ -15651,7 +15670,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                 if (parentFragment.messagePreviewParams != null) {
                     parentFragment.messagePreviewParams.updateLink(currentAccount, null, "", null, null, null);
                 }
-                setWebPage(null, true);
+                setWebPage(null, isDefaultWebPageSearchEnabled());
                 parentFragment.fallbackFieldPanel();
             }
             createMessageEditText();
@@ -15660,7 +15679,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                 messageEditText.setSelection(messageEditText.length());
             }
             draftMessage = null;
-            messageWebPageSearch = draftSearchWebpage;
+            messageWebPageSearch = draftSearchWebpage && isDefaultWebPageSearchEnabled();
             if (getVisibility() == VISIBLE) {
                 delegate.onAttachButtonShow();
             }

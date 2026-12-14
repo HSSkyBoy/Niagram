@@ -2514,7 +2514,8 @@ public class ChatActivity extends BaseFragment implements
 
         @Override
         public void toggleDisableLinkPreview() {
-            disableLinkPreview = !disableLinkPreview;
+            disableLinkPreviewOverridden = true;
+            applyDisableLinkPreview(!disableLinkPreview);
         }
 
         @Override
@@ -16109,7 +16110,7 @@ public class ChatActivity extends BaseFragment implements
             if (manual) {
                 foundWebPage = null;
                 if (chatActivityEnterView != null) {
-                    chatActivityEnterView.setWebPage(null, true);
+                    chatActivityEnterView.setWebPage(null, !disableLinkPreview);
                 }
                 if (messagePreviewParams != null) {
                     messagePreviewParams.updateLink(currentAccount, null, chatActivityEnterView.getFieldText(), replyingMessageObject == threadMessageObject ? null : replyingMessageObject, replyingQuote, editingMessageObject);
@@ -16121,6 +16122,21 @@ public class ChatActivity extends BaseFragment implements
     }
 
     private boolean disableLinkPreview = NyaConfig.disableLinkPreviewByDefault.Bool();
+    private boolean disableLinkPreviewOverridden;
+
+    private void applyDisableLinkPreview(boolean disabled) {
+        disableLinkPreview = disabled;
+        if (disableLinkPreview) {
+            cancelSearchLinks();
+            foundWebPage = null;
+            if (chatActivityEnterView != null) {
+                chatActivityEnterView.setWebPage(null, false);
+            }
+            fallbackFieldPanel();
+        } else if (chatActivityEnterView != null && chatActivityEnterView.getFieldText() != null) {
+            searchLinks(chatActivityEnterView.getFieldText(), true);
+        }
+    }
 
     public void searchLinks(final CharSequence charSequence, final boolean force) {
         if (currentEncryptedChat != null && getMessagesController().secretWebpagePreview == 0 || editingMessageObject != null && (!editingMessageObject.isWebpage() || editingMessageObject.messageOwner.media.webpage instanceof TLRPC.TL_webPagePending)) {
@@ -16131,7 +16147,7 @@ public class ChatActivity extends BaseFragment implements
             if (foundWebPage != null) {
                 foundWebPage = null;
                 if (chatActivityEnterView != null) {
-                    chatActivityEnterView.setWebPage(null, true);
+                    chatActivityEnterView.setWebPage(null, !disableLinkPreview);
                 }
                 fallbackFieldPanel();
                 editResetMediaManual();
@@ -16165,7 +16181,7 @@ public class ChatActivity extends BaseFragment implements
             foundUrls = null;
             foundWebPage = null;
             if (chatActivityEnterView != null) {
-                chatActivityEnterView.setWebPage(null, true);
+                chatActivityEnterView.setWebPage(null, !disableLinkPreview);
             }
             fallbackFieldPanel();
             editResetMediaManual();
@@ -17580,7 +17596,7 @@ public class ChatActivity extends BaseFragment implements
 
                 if (foundWebPage != null) {
                     foundWebPage = null;
-                    chatActivityEnterView.setWebPage(null, !cancel);
+                    chatActivityEnterView.setWebPage(null, !disableLinkPreview && !cancel);
                 }
                 chatActivityEnterView.setReplyingMessageObject(threadMessageObject, null);
                 chatActivityEnterView.setEditingMessageObject(null, null, false);
@@ -17705,7 +17721,7 @@ public class ChatActivity extends BaseFragment implements
             }
             if (foundWebPage != null) {
                 foundWebPage = null;
-                chatActivityEnterView.setWebPage(null, !cancel);
+                chatActivityEnterView.setWebPage(null, !disableLinkPreview && !cancel);
             }
             beforeMessageSend(notify, scheduleDate, false, payStars);
             /*if (messagePreviewParams != null && messagePreviewParams.forwardMessages != null) {
@@ -33310,6 +33326,12 @@ public class ChatActivity extends BaseFragment implements
         }
         checkShowBlur(false);
         syncCustomChatHeader();
+        if (!disableLinkPreviewOverridden) {
+            boolean prefDisabled = NyaConfig.disableLinkPreviewByDefault.Bool();
+            if (disableLinkPreview != prefDisabled) {
+                applyDisableLinkPreview(prefDisabled);
+            }
+        }
         activityResumeTime = System.currentTimeMillis();
         if (wasPaused && currentUser != null && currentUser.bot && chatMode == MODE_DEFAULT) {
             // the chat was kept open (back stack, app in background): the bot's description is not pushed by the server
@@ -33826,7 +33848,7 @@ public class ChatActivity extends BaseFragment implements
                 chatActivityEnterView.setVoiceDraft(voiceDraft);
             } else if (draftMessage != null) {
                 appliedDraftDate = draftMessage.date;
-                chatActivityEnterView.setWebPage(null, !draftMessage.no_webpage);
+                chatActivityEnterView.setWebPage(null, !disableLinkPreview && !draftMessage.no_webpage);
                 CharSequence message;
                 if (!draftMessage.entities.isEmpty()) {
                     SpannableStringBuilder stringBuilder = SpannableStringBuilder.valueOf(draftMessage.message);
@@ -35648,7 +35670,7 @@ public class ChatActivity extends BaseFragment implements
                             String fromLang = selectedObject.messageOwner.originalLanguage;
                             cell.setVisibility(
                                 fromLang != null && (!fromLang.equals(toLang) || !fromLang.equals(toLangDefault) || fromLang.equals(TranslateController.UNKNOWN_LANGUAGE)) && (
-                                    translateEnabled && !RestrictedLanguagesSelectActivity.getRestrictedLanguages().contains(fromLang) ||
+                                    translateEnabled && !TranslateController.isLanguageRestrictedStatic(fromLang) ||
                                     (currentChat != null && (currentChat.has_link || ChatObject.isPublic(currentChat)) || selectedObject.messageOwner.fwd_from != null) && ("uk".equals(fromLang) || "ru".equals(fromLang))
                                 ) ? View.VISIBLE : View.GONE
                             );
@@ -35691,7 +35713,7 @@ public class ChatActivity extends BaseFragment implements
                                 (String lang) -> {
                                     fromLang[0] = lang;
                                     if (fromLang[0] != null && (!fromLang[0].equals(toLang) || !fromLang[0].equals(toLangDefault) || fromLang[0].equals(TranslateController.UNKNOWN_LANGUAGE)) && (
-                                        translateEnabled && !RestrictedLanguagesSelectActivity.getRestrictedLanguages().contains(fromLang[0]) ||
+                                        translateEnabled && !TranslateController.isLanguageRestrictedStatic(fromLang[0]) ||
                                         (currentChat != null && (currentChat.has_link || ChatObject.isPublic(currentChat)) || selectedObject.messageOwner.fwd_from != null) && ("uk".equals(fromLang[0]) || "ru".equals(fromLang[0]))
                                     )) {
                                         cell.setVisibility(View.VISIBLE);
@@ -41093,7 +41115,7 @@ public class ChatActivity extends BaseFragment implements
             ArrayList<MessageObject> arrayList = new ArrayList<>();
             for (int a = 0, N = messages.size(); a < N; a++) {
                 MessageObject m = messages.get(a);
-                if (m.isVideo() || m.type == MessageObject.TYPE_PHOTO) {
+                if ((m.isVideo() || m.type == MessageObject.TYPE_PHOTO) && (m == message || !shouldHideChatMessage(m))) {
                     arrayList.add(0, m);
                 }
             }
@@ -42426,26 +42448,7 @@ public class ChatActivity extends BaseFragment implements
                 // return messages.get(position - messagesStartRow).contentType;
                 // Message filter start
                 var msg = messages.get(position - messagesStartRow);
-                if (msg == null || msg.messageOwner != null && msg.messageOwner.hide) {
-                    return -1000;
-                }
-                if (AyuFilter.isForwardedFromBlocked(currentAccount, msg)
-                        || (msg.replyMessageObject != null && AyuFilter.isForwardedFromBlocked(currentAccount, msg.replyMessageObject))) {
-                    return -1000;
-                }
-                if (NyaConfig.ignoreBlocked.Bool() && ChatObject.isMegagroup(currentChat)) {
-                    long fromId = msg.getFromChatId();
-                    if (isBlockedUser(fromId) || AyuFilter.isBlockedChannel(fromId)) {
-                        return -1000;
-                    }
-                    if (msg.replyMessageObject != null) {
-                        fromId = msg.replyMessageObject.getFromChatId();
-                        if (isBlockedUser(fromId) || AyuFilter.isBlockedChannel(fromId)) {
-                            return -1000;
-                        }
-                    }
-                }
-                if (AyuFilter.isFiltered(msg, getGroup(msg.getGroupId()))) {
+                if (shouldHideChatMessage(msg)) {
                     return -1000;
                 }
                 if (msg.contentType == 2) { // ChatUnreadCell
@@ -45934,9 +45937,7 @@ public class ChatActivity extends BaseFragment implements
                 }
                 return;
             } else if (message.isVideo()) {
-                if (DownloadController.getInstance(currentAccount).canDownloadMedia(message.messageOwner) == 1) {
-                    message.putInDownloadsStore = true;
-                }
+                DownloadController.markOpenedMediaForDownloadsStore(message);
             } else {
                 message.putInDownloadsStore = true;
             }
@@ -51533,7 +51534,7 @@ public class ChatActivity extends BaseFragment implements
                         }
                         String fromLang = msg.messageOwner.originalLanguage;
                         // check if language is restricted but don't detect language here to avoid extra delay
-                        if (fromLang != null && RestrictedLanguagesSelectActivity.getRestrictedLanguages().contains(fromLang)) {
+                        if (fromLang != null && TranslateController.isLanguageRestrictedStatic(fromLang)) {
                             showTranslate = false;
                             showTranslateLLM = false;
                         }
@@ -51755,7 +51756,7 @@ public class ChatActivity extends BaseFragment implements
                         showTranslateLLM = false;
                     }
                     String fromLang = msg.messageOwner.originalLanguage;
-                    if (fromLang != null && RestrictedLanguagesSelectActivity.getRestrictedLanguages().contains(fromLang)) {
+                    if (fromLang != null && TranslateController.isLanguageRestrictedStatic(fromLang)) {
                         showTranslate = false;
                         showTranslateLLM = false;
                     }
@@ -51986,6 +51987,10 @@ public class ChatActivity extends BaseFragment implements
                                      boolean allowDelete, boolean allowEdit,
                                      boolean allowReply, boolean allowReplyPm,
                                      boolean allowForward) {
+    }
+
+    private boolean shouldHideChatMessage(MessageObject msg) {
+        return AyuFilter.shouldHideMessage(currentAccount, msg, currentChat, msg != null ? getGroup(msg.getGroupId()) : null);
     }
 
     public boolean isBlockedUser(long senderId) {

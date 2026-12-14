@@ -345,6 +345,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import kotlin.Unit;
 import top.nkbe.niagram.NekoXConfig;
+import top.nkbe.niagram.filters.AyuFilter;
 import top.nkbe.niagram.helpers.ChatsHelper;
 import top.nkbe.niagram.llm.LlmConfig;
 import top.nkbe.niagram.translate.Translator;
@@ -1283,6 +1284,9 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
 
     public void addPhoto(MessageObject message, int classGuid) {
         if (classGuid != this.classGuid) {
+            return;
+        }
+        if (shouldFilterOutMessage(message, null)) {
             return;
         }
 
@@ -4478,7 +4482,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                     int added = 0;
                     for (int a = 0; a < arr.size(); a++) {
                         MessageObject message = arr.get(a);
-                        if (message.isHiddenSensitive())
+                        if (message.getId() != currentMessage.getId() && (message.isHiddenSensitive() || shouldFilterOutMessage(message, arr)))
                             continue;
                         if (imagesByIdsTemp[loadIndex].indexOfKey(message.getId()) < 0) {
                             imagesByIdsTemp[loadIndex].put(message.getId(), message);
@@ -4545,6 +4549,9 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                     int added = 0;
                     for (int i = 0; i < arr.size(); i++) {
                         MessageObject message = arr.get(fromStart ? arr.size() - 1 - i : i);
+                        if (message.isHiddenSensitive() || shouldFilterOutMessage(message, arr)) {
+                            continue;
+                        }
                         if (imagesByIds[loadIndex].indexOfKey(message.getId()) < 0) {
                             added++;
                             if (opennedFromMedia) {
@@ -5773,6 +5780,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                     if (currentMessageObject == null) {
                         return;
                     }
+                    currentMessageObject.putInDownloadsStore = false;
                     FileLoader.getInstance(currentAccount).cancelLoadFile(currentMessageObject.getDocument());
                     releasePlayer(false);
                     bottomLayout.setTag(1);
@@ -10864,10 +10872,32 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         preparePlayer(videoUrises, uri, playWhenReady, preview, null, livePhoto, 0);
     }
 
+    private void markCurrentVideoInDownloadsStore(boolean startTrackingNow) {
+        if (currentMessageObject == null || !DownloadController.markOpenedMediaForDownloadsStore(currentMessageObject)) {
+            return;
+        }
+        if (!startTrackingNow) {
+            return;
+        }
+        TLRPC.Document doc = currentMessageObject.getDocument();
+        if (doc == null || currentMessageObject.mediaExists || currentMessageObject.attachPathExists) {
+            return;
+        }
+        boolean isStreaming = currentPlayingVideoQualityFiles != null
+                || (currentPlayingVideoFile != null && "tg".equalsIgnoreCase(currentPlayingVideoFile.getScheme()));
+        String fileName = !TextUtils.isEmpty(currentFileNames[0]) ? currentFileNames[0] : FileLoader.getAttachFileName(doc);
+        if (isStreaming || FileLoader.getInstance(currentAccount).isLoadingFile(fileName)) {
+            DownloadController.getInstance(currentAccount).startDownloadFile(doc, currentMessageObject);
+        }
+    }
+
     private void preparePlayer(ArrayList<VideoPlayer.Quality> videoUrises, Uri uri, boolean playWhenReady, boolean preview, MediaController.SavedFilterState savedFilterState, boolean livePhoto, long videoByteOffset) {
         if (!preview) {
             currentPlayingVideoFile = uri;
             currentPlayingVideoQualityFiles = videoUrises;
+            if (currentMessageObject != null && (currentMessageObject.isVideo() || currentMessageObject.getDocument() != null)) {
+                markCurrentVideoInDownloadsStore(true);
+            }
         }
         if (parentActivity == null) {
             return;
@@ -14437,6 +14467,30 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         }
     }
 
+    private boolean shouldFilterOutMessage(MessageObject message, ArrayList<MessageObject> listHint) {
+        if (message == null) {
+            return true;
+        }
+        TLRPC.Chat chat = parentChatActivity != null
+                ? parentChatActivity.getCurrentChat()
+                : (currentDialogId < 0 ? MessagesController.getInstance(currentAccount).getChat(-currentDialogId) : null);
+        MessageObject.GroupedMessages group = parentChatActivity != null ? parentChatActivity.getGroup(message.getGroupId()) : null;
+        if (AyuFilter.shouldHideMessage(currentAccount, message, chat, group)) {
+            return true;
+        }
+        long groupId = message.getGroupId();
+        if (group == null && groupId != 0 && listHint != null) {
+            for (int i = 0; i < listHint.size(); i++) {
+                MessageObject sibling = listHint.get(i);
+                if (sibling != null && sibling != message && sibling.getGroupId() == groupId
+                        && AyuFilter.shouldHideMessage(currentAccount, sibling, chat, null)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     private void onPhotoShow(final MessageObject messageObject, final TLRPC.FileLocation fileLocation, ImageLocation imageLocation, ImageLocation videoLocation, final ArrayList<MessageObject> messages, final ArrayList<SecureDocument> documents, final List<Object> photos, int index, final PlaceProviderObject object) {
         classGuid = ConnectionsManager.generateClassGuid();
         customTitle = null;
@@ -14785,7 +14839,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         } else if (messages != null) {
             for (int i = 0; i < messages.size(); ++i) {
                 final MessageObject msg = messages.get(i);
-                if (i == index || !msg.isHiddenSensitive()) {
+                if (i == index || (!msg.isHiddenSensitive() && !shouldFilterOutMessage(msg, messages))) {
                     if (i == index) {
                         index = imagesArr.size();
                     }
@@ -14970,7 +15024,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                         imagesArr.clear();
                         for (int i = 0; i < messageObjects.size(); ++i) {
                             MessageObject msg = messageObjects.get(i);
-                            if (MediaDataController.getMediaType(msg.messageOwner) != sharedMediaType || msg.isHiddenSensitive())
+                            if (MediaDataController.getMediaType(msg.messageOwner) != sharedMediaType || msg.isHiddenSensitive() || (msg.getId() != currentMessageObject.getId() && shouldFilterOutMessage(msg, messageObjects)))
                                 continue;
                             imagesArr.add(msg);
                             imagesByIds[0].put(msg.getId(), msg);
@@ -20165,7 +20219,9 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
     private void switchToNextIndex(int add, boolean init) {
         if (currentMessageObject != null) {
             releasePlayer(false);
-            FileLoader.getInstance(currentAccount).cancelLoadFile(currentMessageObject.getDocument());
+            if (!currentMessageObject.putInDownloadsStore) {
+                FileLoader.getInstance(currentAccount).cancelLoadFile(currentMessageObject.getDocument());
+            }
         } else if (currentPageBlock != null) {
             final TLObject media = pageBlocksAdapter.getMedia(currentIndex);
             if (media instanceof TLRPC.Document) {
@@ -21411,8 +21467,10 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
             if (download) {
                 if (currentMessageObject != null) {
                     if (!FileLoader.getInstance(currentAccount).isLoadingFile(currentFileNames[0])) {
+                        DownloadController.markOpenedMediaForDownloadsStore(currentMessageObject);
                         FileLoader.getInstance(currentAccount).loadFile(currentMessageObject.getDocument(), currentMessageObject, FileLoader.PRIORITY_NORMAL, 0);
                     } else {
+                        currentMessageObject.putInDownloadsStore = false;
                         FileLoader.getInstance(currentAccount).cancelLoadFile(currentMessageObject.getDocument());
                     }
                 } else if (currentBotInlineResult != null) {
