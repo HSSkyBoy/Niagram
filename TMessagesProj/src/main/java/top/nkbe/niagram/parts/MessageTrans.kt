@@ -8,6 +8,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import org.telegram.messenger.AndroidUtilities
 import org.telegram.messenger.BuildVars
@@ -17,10 +18,12 @@ import org.telegram.messenger.MessageObject
 import org.telegram.messenger.MessagesStorage
 import org.telegram.messenger.NotificationCenter
 import org.telegram.messenger.TranslateController
+import org.telegram.tgnet.ConnectionsManager
 import org.telegram.tgnet.TLRPC
 import org.telegram.tgnet.tl.TL_iv
 import org.telegram.ui.ChatActivity
 import top.nkbe.niagram.helpers.MessageHelper
+import top.nkbe.niagram.helpers.RichTranslateChunkHelper
 import top.nkbe.niagram.translate.Translator
 import top.nkbe.niagram.translate.code2Locale
 import top.nkbe.niagram.translate.locale2code
@@ -32,6 +35,8 @@ import top.nkbe.niagram.llm.LlmConfig
 import java.util.Locale
 import java.util.WeakHashMap
 import java.util.concurrent.ConcurrentLinkedQueue
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 
 // const val TRANSLATE_MODE_WITH_ORIGINAL_OFF = 0
 const val TRANSLATE_MODE_WITH_ORIGINAL_MANUAL_ONLY = 1
@@ -365,7 +370,7 @@ private suspend fun ChatActivity.translateSingleMessage(
     // Translate original content if needed
     if (needsOriginal) {
         val success = when {
-            msg.isRich -> translateRichMessageContent(msg, targetLocale, failures)
+            msg.isRich -> translateRichMessageContent(msg, provider, targetLocale, failures)
             msg.isPoll -> translatePoll(msg, targetLocale, provider, failures) &&
                     (msg.messageOwner.message.isNullOrEmpty() ||
                             translateMessageContent(msg, targetLocale, provider, translatorMode, llmContext, failures))
@@ -412,23 +417,90 @@ private suspend fun ChatActivity.translateSummary(
     return true
 }
 
+private suspend fun ChatActivity.loadFullRichMessageIfNeeded(msg: MessageObject): TL_iv.RichMessage? {
+    val currentRich = msg.messageOwner?.rich_message ?: return null
+    if (!currentRich.part) {
+        return currentRich
+    }
+    val peer = messagesController.getInputPeer(msg.dialogId) ?: return currentRich
+    val loaded = runCatching {
+        suspendCancellableCoroutine<TL_iv.RichMessage?> { cont ->
+            val req = TL_iv.getRichMessage().apply {
+                this.peer = peer
+                this.id = msg.id
+            }
+            val reqId = ConnectionsManager.getInstance(currentAccount).sendRequest(req) { response, error ->
+                if (!cont.isActive) return@sendRequest
+                if (error != null || response !is TLRPC.messages_Messages) {
+                    cont.resume(null)
+                    return@sendRequest
+                }
+                val fetched = response.messages.firstOrNull { it.id == msg.id }?.rich_message
+                    ?: response.messages.firstOrNull()?.rich_message
+                cont.resume(fetched)
+            }
+            cont.invokeOnCancellation {
+                ConnectionsManager.getInstance(currentAccount).cancelRequest(reqId, true)
+            }
+        }
+    }.getOrNull() ?: return currentRich
+
+    withContext(Dispatchers.Main) {
+        msg.messageOwner.rich_message = loaded
+        msg.richLayout = null
+    }
+    return loaded
+}
+
+private suspend fun translatePlainBlockWithChunks(
+    target: Locale,
+    text: String,
+    primaryProvider: Int,
+): String {
+    val chunks = RichTranslateChunkHelper.splitTextIntoChunks(text, RichTranslateChunkHelper.DEFAULT_MAX_CHUNK_LENGTH)
+    if (chunks.isEmpty()) {
+        return ""
+    }
+    val translatedChunks = ArrayList<String>(chunks.size)
+    for (chunk in chunks) {
+        val translatedChunk = try {
+            Translator.translate(target, chunk, primaryProvider)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (primaryError: Exception) {
+            if (primaryProvider != Translator.providerGoogle) {
+                Translator.translate(target, chunk, Translator.providerGoogle)
+            } else {
+                throw primaryError
+            }
+        }
+        translatedChunks.add(translatedChunk)
+    }
+    return RichTranslateChunkHelper.joinTranslatedChunks(translatedChunks)
+}
+
 private suspend fun ChatActivity.translateRichMessageContent(
     msg: MessageObject,
+    provider: Int,
     target: Locale,
     failures: TranslationFailures,
 ): Boolean {
-    val richMessage = msg.messageOwner.rich_message ?: return false
+    val richMessage = loadFullRichMessageIfNeeded(msg) ?: return false
     val targetLanguage = target.locale2code
     val texts = RichMessageTransHelper.collectPlainTexts(richMessage)
         .filter { RichMessageTransHelper.getCachedTranslation(richMessage, targetLanguage, it) == null }
+    if (texts.isEmpty()) {
+        return RichMessageTransHelper.hasFullCache(richMessage, targetLanguage)
+    }
 
-    val dispatcher = Dispatchers.IO.limitedParallelism(5)
+    val effectiveProvider = if (provider != 0) provider else NyaConfig.translationProvider.Int().takeIf { it != 0 } ?: Translator.providerGoogle
+    val dispatcher = Dispatchers.IO.limitedParallelism(3)
     return runCatching {
         supervisorScope {
             texts.map { text ->
                 async(dispatcher) {
                     if (!isActive) return@async
-                    val translated = Translator.translate(target, text, Translator.providerGoogle) // Google Translate is forced here due to rate limits
+                    val translated = translatePlainBlockWithChunks(target, text, effectiveProvider)
                     RichMessageTransHelper.putCachedTranslation(richMessage, targetLanguage, text, translated)
                 }
             }.awaitAll()

@@ -13,6 +13,7 @@ import top.nkbe.niagram.translate.TransUtils
 import top.nkbe.niagram.translate.Translator
 import top.nkbe.niagram.utils.HttpClient
 import top.nkbe.niagram.config.NyaConfig
+import top.nkbe.niagram.helpers.RichTranslateChunkHelper
 import java.io.IOException
 
 object GoogleAppTranslator : Translator {
@@ -22,6 +23,19 @@ object GoogleAppTranslator : Translator {
     override suspend fun doTranslate(
         from: String, to: String, query: String, entities: ArrayList<TLRPC.MessageEntity>
     ): TLRPC.TL_textWithEntities {
+
+        if (entities.isEmpty() && query.length > RichTranslateChunkHelper.DEFAULT_MAX_CHUNK_LENGTH) {
+            val chunks = RichTranslateChunkHelper.splitTextIntoChunks(query, RichTranslateChunkHelper.DEFAULT_MAX_CHUNK_LENGTH)
+            if (chunks.size > 1) {
+                val translatedChunks = ArrayList<String>(chunks.size)
+                for (chunk in chunks) {
+                    translatedChunks.add(doTranslate(from, to, chunk, ArrayList()).text.orEmpty())
+                }
+                return TLRPC.TL_textWithEntities().apply {
+                    text = RichTranslateChunkHelper.joinTranslatedChunks(translatedChunks)
+                }
+            }
+        }
 
         if (NyaConfig.googleTranslateExp.Bool()) {
             return GoogleTranslator.doTranslate(

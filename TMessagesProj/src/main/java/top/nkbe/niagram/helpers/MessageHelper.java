@@ -794,39 +794,176 @@ public class MessageHelper extends BaseController {
     }
 
     public void clearMessageFiles(MessageObject messageObject, Runnable done) {
+        if (messageObject == null) {
+            if (done != null) {
+                AndroidUtilities.runOnUIThread(done);
+            }
+            return;
+        }
+        ArrayList<MessageObject> list = new ArrayList<>(1);
+        list.add(messageObject);
+        clearMessageFiles(list, done);
+    }
+
+    public void clearMessageFiles(List<MessageObject> messageObjects, Runnable done) {
+        if (messageObjects == null || messageObjects.isEmpty()) {
+            if (done != null) {
+                AndroidUtilities.runOnUIThread(done);
+            }
+            return;
+        }
+        ArrayList<MessageObject> targets = new ArrayList<>(messageObjects);
+        for (MessageObject obj : targets) {
+            cancelDownloadsForMessage(obj);
+        }
         Utilities.globalQueue.postRunnable(() -> {
             try {
-                var files = getFilesToMessage(messageObject);
-                for (File file : files) {
-                    if (file.exists() && !file.delete()) {
-                        file.deleteOnExit();
+                for (MessageObject obj : targets) {
+                    if (obj == null) {
+                        continue;
                     }
+                    ArrayList<File> files = getFilesToMessage(obj);
+                    deleteFileList(files);
+                    obj.checkMediaExistance();
+                    obj.loadedFileSize = 0;
                 }
             } catch (Exception e) {
                 FileLog.e(e);
             }
-            messageObject.checkMediaExistance();
-            AndroidUtilities.runOnUIThread(done);
+            if (done != null) {
+                AndroidUtilities.runOnUIThread(done);
+            }
         });
+    }
+
+    public void clearDocumentFiles(TLRPC.Document document, Runnable done) {
+        if (document == null) {
+            if (done != null) {
+                AndroidUtilities.runOnUIThread(done);
+            }
+            return;
+        }
+        getFileLoader().cancelLoadFile(document, true);
+        Utilities.globalQueue.postRunnable(() -> {
+            try {
+                ArrayList<File> files = new ArrayList<>();
+                collectFilesForDocument(document, files);
+                deleteFileList(files);
+            } catch (Exception e) {
+                FileLog.e(e);
+            }
+            if (done != null) {
+                AndroidUtilities.runOnUIThread(done);
+            }
+        });
+    }
+
+    public boolean hasLocalOrLoadingDocument(TLRPC.Document document) {
+        if (document == null) {
+            return false;
+        }
+        String attachName = FileLoader.getAttachFileName(document);
+        if (!TextUtils.isEmpty(attachName) && getFileLoader().isLoadingFile(attachName)) {
+            return true;
+        }
+        ArrayList<File> files = new ArrayList<>();
+        collectFilesForDocument(document, files);
+        for (File file : files) {
+            if (file != null && file.exists()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public ArrayList<File> getFilesToMessage(MessageObject messageObject) {
         ArrayList<File> files = new ArrayList<>();
-        files.add(new File(messageObject.messageOwner.attachPath));
-        files.add(getFileLoader().getPathToMessage(messageObject.messageOwner));
-        var document = messageObject.getDocument();
-        if (document != null) {
-            files.add(getFileLoader().getPathToAttach(document, false));
-            files.add(getFileLoader().getPathToAttach(document, true));
+        if (messageObject == null || messageObject.messageOwner == null) {
+            return files;
         }
-        var media = messageObject.messageOwner.media;
-        if (media != null && !media.alt_documents.isEmpty()) {
-            media.alt_documents.forEach(doc -> {
-                files.add(getFileLoader().getPathToAttach(doc, false));
-                files.add(getFileLoader().getPathToAttach(doc, true));
-            });
+        if (!TextUtils.isEmpty(messageObject.messageOwner.attachPath)) {
+            files.add(new File(messageObject.messageOwner.attachPath));
+        }
+        File messagePath = getFileLoader().getPathToMessage(messageObject.messageOwner);
+        if (messagePath != null) {
+            files.add(messagePath);
+        }
+        TLRPC.Document primaryDoc = messageObject.getDocument();
+        if (primaryDoc != null) {
+            collectFilesForDocument(primaryDoc, files);
+        }
+        for (TLRPC.Document doc : MessageFileHelper.collectDocuments(messageObject.messageOwner)) {
+            collectFilesForDocument(doc, files);
+        }
+        File tempDir = FileLoader.getDirectory(FileLoader.MEDIA_DIR_CACHE);
+        for (TLRPC.Photo photo : MessageFileHelper.collectPhotos(messageObject.messageOwner)) {
+            if (photo.sizes != null) {
+                for (TLRPC.PhotoSize size : photo.sizes) {
+                    if (size == null) {
+                        continue;
+                    }
+                    addIfNotNull(files, getFileLoader().getPathToAttach(size, false));
+                    addIfNotNull(files, getFileLoader().getPathToAttach(size, true));
+                    MessageFileHelper.collectPhotoLocationTempFiles(tempDir, size.location, files);
+                }
+            }
         }
         return files;
+    }
+
+    private void cancelDownloadsForMessage(MessageObject messageObject) {
+        if (messageObject == null || messageObject.messageOwner == null) {
+            return;
+        }
+        TLRPC.Document primaryDoc = messageObject.getDocument();
+        if (primaryDoc != null) {
+            getFileLoader().cancelLoadFile(primaryDoc, true);
+        }
+        for (TLRPC.Document doc : MessageFileHelper.collectDocuments(messageObject.messageOwner)) {
+            getFileLoader().cancelLoadFile(doc, true);
+        }
+        for (TLRPC.Photo photo : MessageFileHelper.collectPhotos(messageObject.messageOwner)) {
+            if (photo.sizes != null) {
+                for (TLRPC.PhotoSize size : photo.sizes) {
+                    if (size != null && size.location != null) {
+                        getFileLoader().cancelLoadFile(size.location, null, true);
+                    }
+                }
+            }
+        }
+    }
+
+    private void collectFilesForDocument(TLRPC.Document document, List<File> out) {
+        if (document == null || out == null) {
+            return;
+        }
+        addIfNotNull(out, getFileLoader().getPathToAttach(document, false));
+        addIfNotNull(out, getFileLoader().getPathToAttach(document, true));
+        MessageFileHelper.collectDocumentTempFiles(FileLoader.getDirectory(FileLoader.MEDIA_DIR_CACHE), document, out);
+    }
+
+    private static void addIfNotNull(List<File> out, File file) {
+        if (file != null) {
+            out.add(file);
+        }
+    }
+
+    private static void deleteFileList(List<File> files) {
+        if (files == null) {
+            return;
+        }
+        HashSet<String> visited = new HashSet<>();
+        for (File file : files) {
+            if (file == null) {
+                continue;
+            }
+            if (!visited.add(file.getAbsolutePath())) {
+                continue;
+            }
+            if (file.exists() && !file.delete()) {
+                file.deleteOnExit();
+            }
+        }
     }
 
     public static boolean shouldSkipTranslation(String message) {
@@ -937,12 +1074,32 @@ public class MessageHelper extends BaseController {
     }
 
     public static boolean messageObjectIsFile(int type, MessageObject messageObject) {
-        boolean canSave = (type == 4 || type == 5 || type == 6 || type == 10);
-        boolean downloading = messageObject.loadedFileSize > 0;
-        if (type == 4 && messageObject.getDocument() == null) {
+        return messageObjectIsFile(type, messageObject, null);
+    }
+
+    public static boolean messageObjectIsFile(int type, MessageObject messageObject, MessageObject.GroupedMessages group) {
+        if (messageObject == null) {
             return false;
         }
-        return canSave || downloading;
+        boolean hasPrimaryDocument = messageObject.getDocument() != null;
+        boolean hasAttachPath = messageObject.messageOwner != null && !TextUtils.isEmpty(messageObject.messageOwner.attachPath);
+        boolean hasGroupFile = false;
+        if (group != null && group.messages != null) {
+            for (MessageObject item : group.messages) {
+                if (item != null && item != messageObject && messageObjectIsFile(item.type, item, null)) {
+                    hasGroupFile = true;
+                    break;
+                }
+            }
+        }
+        return MessageFileHelper.hasClearableFile(
+            type,
+            messageObject.messageOwner,
+            hasPrimaryDocument,
+            messageObject.loadedFileSize,
+            hasAttachPath,
+            hasGroupFile
+        );
     }
 
     public boolean shouldKeepLocalMessageOnRestrictedEdit(TLRPC.Message oldMessage, TLRPC.Message newMessage) {

@@ -75,4 +75,33 @@ public class TranslationLanguageHelperTest {
         assertNotEquals(base, TranslationLanguageHelper.buildAttemptKey(100L, 42, 0, "zh-cn", "poll"));
         assertNotEquals(base, TranslationLanguageHelper.buildAttemptKey(200L, 42, 0, "zh-cn", "text"));
     }
+
+    @Test
+    public void shouldShowManualTranslate_blocksPureRestrictedLanguageButAllowsMixedPosts() {
+        List<String> restrictedZh = Arrays.asList("zh", "zh-cn", "zh-tw");
+
+        // Pure Chinese stays suppressed (#156)
+        assertFalse(TranslationLanguageHelper.shouldShowManualTranslate("zh", "這是一則純中文訊息，不應出現手動翻譯選單。", restrictedZh));
+        assertFalse(TranslationLanguageHelper.shouldShowManualTranslate("zh-CN", "下載連結 https://example.com/release @niagramx_chat", restrictedZh));
+
+        // Mixed-language release notes misclassified as Chinese still allow manual Translate (#152)
+        assertTrue(TranslationLanguageHelper.hasTranslatableForeignScript(
+            "zh",
+            "Release v2.0 includes performance improvements and bug fixes.\n#更新 #軟體",
+            restrictedZh
+        ));
+        assertTrue(TranslationLanguageHelper.shouldShowManualTranslate(
+            "zh",
+            "Release v2.0 includes performance improvements and bug fixes.\n#更新 #軟體",
+            restrictedZh
+        ));
+
+        // Restricted English containing meaningful CJK content remains manually translatable
+        List<String> restrictedEn = Collections.singletonList("en");
+        assertTrue(TranslationLanguageHelper.shouldShowManualTranslate("en", "Note: 完整更新日誌與修復說明", restrictedEn));
+        assertFalse(TranslationLanguageHelper.shouldShowManualTranslate("en", "Plain English release note without foreign script.", restrictedEn));
+
+        // Unrestricted language is always eligible
+        assertTrue(TranslationLanguageHelper.shouldShowManualTranslate("fr", "Bonjour", restrictedZh));
+    }
 }

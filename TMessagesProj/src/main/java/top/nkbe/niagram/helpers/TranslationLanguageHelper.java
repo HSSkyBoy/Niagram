@@ -157,6 +157,105 @@ public final class TranslationLanguageHelper {
     }
 
     /**
+     * Checks whether a mixed-script text whose primary detected language is restricted still contains
+     * substantial foreign-language words/scripts worth offering manual translation for (e.g. English
+     * changelogs mixed with a few Chinese labels), while keeping single-language messages hidden.
+     */
+    public static boolean hasTranslatableForeignScript(
+        String detectedLanguage,
+        CharSequence text,
+        Collection<String> restrictedCodes
+    ) {
+        if (text == null || text.length() == 0 || !isLanguageRestricted(detectedLanguage, restrictedCodes)) {
+            return false;
+        }
+        String normalized = normalizeLanguageCode(detectedLanguage);
+        String base = getBaseLanguage(normalized);
+        String cleaned = stripUrlsAndMentions(text.toString());
+
+        int latinOrCyrillicLetters = 0;
+        int latinOrCyrillicWords = 0;
+        int currentWordLetters = 0;
+        int cjkOrNonLatinScripts = 0;
+
+        for (int i = 0; i < cleaned.length(); ) {
+            int cp = Character.codePointAt(cleaned, i);
+            i += Character.charCount(cp);
+            Character.UnicodeScript script = Character.UnicodeScript.of(cp);
+            boolean isLatinOrCyrillic = script == Character.UnicodeScript.LATIN
+                || script == Character.UnicodeScript.CYRILLIC
+                || script == Character.UnicodeScript.GREEK;
+            if (isLatinOrCyrillic && Character.isLetter(cp)) {
+                latinOrCyrillicLetters++;
+                currentWordLetters++;
+            } else {
+                if (currentWordLetters >= 2) {
+                    latinOrCyrillicWords++;
+                }
+                currentWordLetters = 0;
+                if (script == Character.UnicodeScript.HAN
+                    || script == Character.UnicodeScript.HIRAGANA
+                    || script == Character.UnicodeScript.KATAKANA
+                    || script == Character.UnicodeScript.HANGUL
+                    || script == Character.UnicodeScript.ARABIC) {
+                    cjkOrNonLatinScripts++;
+                }
+            }
+        }
+        if (currentWordLetters >= 2) {
+            latinOrCyrillicWords++;
+        }
+
+        if ("zh".equals(base) || "ja".equals(base) || "ko".equals(base)) {
+            return latinOrCyrillicWords >= 3 || latinOrCyrillicLetters >= 12;
+        }
+        return cjkOrNonLatinScripts >= 4;
+    }
+
+    /**
+     * Determines whether the manual Translate item in a message menu should be offered.
+     */
+    public static boolean shouldShowManualTranslate(
+        String detectedLanguage,
+        CharSequence text,
+        Collection<String> restrictedCodes
+    ) {
+        if (!isLanguageRestricted(detectedLanguage, restrictedCodes)) {
+            return true;
+        }
+        return hasTranslatableForeignScript(detectedLanguage, text, restrictedCodes);
+    }
+
+    private static String stripUrlsAndMentions(String raw) {
+        if (raw.isEmpty()) {
+            return raw;
+        }
+        StringBuilder sb = new StringBuilder(raw.length());
+        int i = 0;
+        int n = raw.length();
+        while (i < n) {
+            boolean isUrl = startsWithIgnoreCase(raw, i, "https://")
+                || startsWithIgnoreCase(raw, i, "http://")
+                || startsWithIgnoreCase(raw, i, "t.me/");
+            boolean isMention = raw.charAt(i) == '@' && (i == 0 || Character.isWhitespace(raw.charAt(i - 1)));
+            if (isUrl || isMention) {
+                while (i < n && !Character.isWhitespace(raw.charAt(i))) {
+                    i++;
+                }
+                sb.append(' ');
+            } else {
+                sb.append(raw.charAt(i));
+                i++;
+            }
+        }
+        return sb.toString();
+    }
+
+    private static boolean startsWithIgnoreCase(String s, int offset, String prefix) {
+        return s.regionMatches(true, offset, prefix, 0, prefix.length());
+    }
+
+    /**
      * Builds a collision-free session key for tracking failed auto-translation attempts so that
      * edited messages or target-language changes can still be translated later.
      */

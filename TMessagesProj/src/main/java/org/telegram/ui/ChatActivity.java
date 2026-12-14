@@ -412,10 +412,12 @@ import top.nkbe.niagram.BackButtonMenuRecent;
 import top.nkbe.niagram.filters.AyuFilter;
 import top.nkbe.niagram.filters.ReactionFilter;
 import top.nkbe.niagram.filters.RegexFilterEditActivity;
+import org.telegram.ui.RestrictedLanguagesSelectActivity;
 import top.nkbe.niagram.helpers.ChatHeaderConfigHelper;
 import top.nkbe.niagram.helpers.ChatsHelper;
 import top.nkbe.niagram.helpers.GlassConfigHelper;
 import top.nkbe.niagram.helpers.MessageHelper;
+import top.nkbe.niagram.helpers.TranslationLanguageHelper;
 import top.nkbe.niagram.helpers.ReactionLatencyHelper;
 import top.nkbe.niagram.helpers.TranscribeHelper;
 import top.nkbe.niagram.helpers.remote.EmojiHelper;
@@ -12514,12 +12516,21 @@ public class ChatActivity extends BaseFragment implements
 
             if (blur) {
                 ScrimOptions.makeGlobalBlurBitmaps((bitmapBg, bitmapOptions) -> {
-                    scrimBlurBitmap = bitmapBg;
-                    scrimBlurBitmapPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-                    scrimBlurBitmapPaint.setShader(scrimBlurBitmapShader = new BitmapShader(scrimBlurBitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP));
-                    scrimBlurMatrix = new Matrix();
-                    scrimBlur3SourceBitmap.setBitmap(bitmapOptions);
-                    Blur3Utils.checkBitmapSourceMatrixScale(scrimBlur3SourceBitmap, fragmentView);
+                    if (bitmapBg != null && !bitmapBg.isRecycled() && bitmapBg.getWidth() > 0) {
+                        scrimBlurBitmap = bitmapBg;
+                        scrimBlurBitmapPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+                        scrimBlurBitmapPaint.setShader(scrimBlurBitmapShader = new BitmapShader(scrimBlurBitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP));
+                        scrimBlurMatrix = new Matrix();
+                    } else {
+                        scrimBlurBitmapShader = null;
+                        scrimBlurBitmapPaint = null;
+                        scrimBlurMatrix = null;
+                        scrimBlurBitmap = null;
+                    }
+                    if (bitmapOptions != null && !bitmapOptions.isRecycled()) {
+                        scrimBlur3SourceBitmap.setBitmap(bitmapOptions);
+                        Blur3Utils.checkBitmapSourceMatrixScale(scrimBlur3SourceBitmap, fragmentView);
+                    }
                     scrimBlur3Factory.invalidateAllLinkedViews();
                 });
             }
@@ -13685,10 +13696,29 @@ public class ChatActivity extends BaseFragment implements
         }
     }
 
+    private boolean drawScrimBlurBitmap(Canvas canvas, int width, int height) {
+        if (scrimBlurBitmapPaint == null || scrimBlurBitmapShader == null || scrimBlurMatrix == null
+            || scrimBlurBitmap == null || scrimBlurBitmap.isRecycled() || scrimBlurBitmap.getWidth() <= 0) {
+            return false;
+        }
+        scrimBlurMatrix.reset();
+        final float s = (float) width / scrimBlurBitmap.getWidth();
+        scrimBlurMatrix.postScale(s, s);
+        scrimBlurBitmapShader.setLocalMatrix(scrimBlurMatrix);
+        int alpha = (int) (0xFF * scrimViewProgress);
+        scrimBlurBitmapPaint.setAlpha(alpha);
+        if (alpha > 0) {
+            canvas.drawRect(0, 0, width, height, scrimBlurBitmapPaint);
+        }
+        return true;
+    }
+
     private void updateScrimSourceBitmap() {
         ScrimOptions.makeGlobalBlurBitmaps((bitmapBg, bitmapOptions) -> {
-            scrimBlur3SourceBitmap.setBitmap(bitmapOptions);
-            Blur3Utils.checkBitmapSourceMatrixScale(scrimBlur3SourceBitmap, fragmentView);
+            if (bitmapOptions != null && !bitmapOptions.isRecycled()) {
+                scrimBlur3SourceBitmap.setBitmap(bitmapOptions);
+                Blur3Utils.checkBitmapSourceMatrixScale(scrimBlur3SourceBitmap, fragmentView);
+            }
             scrimBlur3Factory.invalidateAllLinkedViews();
         });
     }
@@ -20411,16 +20441,7 @@ public class ChatActivity extends BaseFragment implements
                 }
             }
             if (scrimViewReaction == null || scrimView == null) {
-                if (scrimBlurBitmapPaint != null) {
-                    scrimBlurMatrix.reset();
-                    final float s = (float) getMeasuredWidth() / scrimBlurBitmap.getWidth();
-                    scrimBlurMatrix.postScale(s, s);
-                    scrimBlurBitmapShader.setLocalMatrix(scrimBlurMatrix);
-                    scrimBlurBitmapPaint.setAlpha((int) (0xFF * scrimViewProgress));
-                    if (scrimBlurBitmapPaint.getAlpha() > 0) {
-                        canvas.drawRect(0, 0, getMeasuredWidth(), getMeasuredHeight(), scrimBlurBitmapPaint);
-                    }
-                } else {
+                if (!drawScrimBlurBitmap(canvas, getMeasuredWidth(), getMeasuredHeight())) {
                     scrimPaint.setAlpha((int) (0xFF * scrimPaintAlpha * (scrimView != null ? scrimViewAlpha : 1f)));
                     if (scrimPaint.getAlpha() > 0) {
                         canvas.drawRect(0, 0, getMeasuredWidth(), getMeasuredHeight(), scrimPaint);
@@ -20636,14 +20657,7 @@ public class ChatActivity extends BaseFragment implements
                             }
                         }
                         if (scrimViewReaction != null && cell != null && scrimGroup == null) {
-                            if (scrimBlurBitmapPaint != null) {
-                                scrimBlurMatrix.reset();
-                                final float s = (float) getMeasuredWidth() / scrimBlurBitmap.getWidth();
-                                scrimBlurMatrix.postScale(s, s);
-                                scrimBlurBitmapShader.setLocalMatrix(scrimBlurMatrix);
-                                scrimBlurBitmapPaint.setAlpha((int) (0xFF * scrimViewProgress));
-                                canvas.drawRect(0, 0, getMeasuredWidth(), getMeasuredHeight(), scrimBlurBitmapPaint);
-                            } else {
+                            if (!drawScrimBlurBitmap(canvas, getMeasuredWidth(), getMeasuredHeight())) {
                                 scrimPaint.setAlpha((int) (255 * scrimPaintAlpha * scrimViewAlpha));
                                 canvas.drawRect(0, 0, getMeasuredWidth(), getMeasuredHeight(), scrimPaint);
                             }
@@ -20668,14 +20682,7 @@ public class ChatActivity extends BaseFragment implements
                                 canvas.restore();
                             }
                         } else if (scrimViewReaction != null && actionCell != null) {
-                            if (scrimBlurBitmapPaint != null) {
-                                scrimBlurMatrix.reset();
-                                final float s = (float) getMeasuredWidth() / scrimBlurBitmap.getWidth();
-                                scrimBlurMatrix.postScale(s, s);
-                                scrimBlurBitmapShader.setLocalMatrix(scrimBlurMatrix);
-                                scrimBlurBitmapPaint.setAlpha((int) (0xFF * scrimViewProgress));
-                                canvas.drawRect(0, 0, getMeasuredWidth(), getMeasuredHeight(), scrimBlurBitmapPaint);
-                            } else {
+                            if (!drawScrimBlurBitmap(canvas, getMeasuredWidth(), getMeasuredHeight())) {
                                 scrimPaint.setAlpha((int) (255 * scrimPaintAlpha * scrimViewAlpha));
                                 canvas.drawRect(0, 0, getMeasuredWidth(), getMeasuredHeight(), scrimPaint);
                             }
@@ -20738,14 +20745,7 @@ public class ChatActivity extends BaseFragment implements
                         }
                     }
                     if (scrimViewReaction != null && scrimGroup != null) {
-                        if (scrimBlurBitmapPaint != null) {
-                            scrimBlurMatrix.reset();
-                            final float s = (float) getMeasuredWidth() / scrimBlurBitmap.getWidth();
-                            scrimBlurMatrix.postScale(s, s);
-                            scrimBlurBitmapShader.setLocalMatrix(scrimBlurMatrix);
-                            scrimBlurBitmapPaint.setAlpha((int) (0xFF * scrimViewProgress));
-                            canvas.drawRect(0, 0, getMeasuredWidth(), getMeasuredHeight(), scrimBlurBitmapPaint);
-                        } else {
+                        if (!drawScrimBlurBitmap(canvas, getMeasuredWidth(), getMeasuredHeight())) {
                             scrimPaint.setAlpha((int) (255 * scrimPaintAlpha * scrimViewAlpha));
                             canvas.drawRect(0, 0, getMeasuredWidth(), getMeasuredHeight(), scrimPaint);
                         }
@@ -20764,14 +20764,7 @@ public class ChatActivity extends BaseFragment implements
                 }
 
                 if (scrimViewReaction == null && scrimViewAlpha < 1f) {
-                    if (scrimBlurBitmapPaint != null) {
-                        scrimBlurMatrix.reset();
-                        final float s = (float) getMeasuredWidth() / scrimBlurBitmap.getWidth();
-                        scrimBlurMatrix.postScale(s, s);
-                        scrimBlurBitmapShader.setLocalMatrix(scrimBlurMatrix);
-                        scrimBlurBitmapPaint.setAlpha((int) (0xFF * scrimViewProgress));
-                        canvas.drawRect(0, 0, getMeasuredWidth(), getMeasuredHeight(), scrimBlurBitmapPaint);
-                    } else {
+                    if (!drawScrimBlurBitmap(canvas, getMeasuredWidth(), getMeasuredHeight())) {
                         scrimPaint.setAlpha((int) (255 * scrimPaintAlpha * (1f - scrimViewAlpha)));
                         canvas.drawRect(0, 0, getMeasuredWidth(), getMeasuredHeight(), scrimPaint);
                     }
@@ -25840,11 +25833,14 @@ public class ChatActivity extends BaseFragment implements
         } else if (id == NotificationCenter.fileNewChunkAvailable) {
             MessageObject messageObject = (MessageObject) args[0];
             long finalSize = (Long) args[3];
-            if (finalSize != 0 && dialog_id == messageObject.getDialogId()) {
+            if (finalSize != 0 && messageObject != null && dialog_id == messageObject.getDialogId()) {
                 MessageObject currentObject = messagesDict[0].get(messageObject.getId());
-                if (currentObject != null && currentObject.messageOwner.media.document != null) {
-                    currentObject.messageOwner.media.document.size = (int) finalSize;
-                    updateVisibleRows();
+                if (currentObject != null && currentObject.messageOwner != null && currentObject.messageOwner.media != null
+                    && currentObject.messageOwner.media.document != null && currentObject.messageOwner.media.document.size != finalSize) {
+                    currentObject.messageOwner.media.document.size = finalSize;
+                    if (chatAdapter != null) {
+                        chatAdapter.updateRowWithMessageObject(currentObject, true, false);
+                    }
                 }
             }
         } else if (id == NotificationCenter.didCreatedNewDeleteTask) {
@@ -43958,7 +43954,7 @@ public class ChatActivity extends BaseFragment implements
                     VoIPHelper.startCall(currentUser, messageObject.isVideoCall(), userInfo != null && userInfo.video_calls_available, getParentActivity(), getMessagesController().getUserFull(currentUser.id), getAccountInstance());
                 }
             } else {
-                createMenu(cell, true, false, otherX, otherY, messageObject.isMusic(), false);
+                createMenu(cell, false, false, otherX, otherY, messageObject.isMusic(), false);
             }
         }
 
@@ -43975,19 +43971,37 @@ public class ChatActivity extends BaseFragment implements
 
         @Override
         public void didPressRichDocumentOptions(ChatMessageCell cell, TLRPC.Document document, RectF blockBounds) {
-            if (cell == null || document == null || getParentLayout() == null || !canSaveRichDocument(cell)) {
+            if (cell == null || document == null || getParentLayout() == null || blockBounds == null) {
                 return;
             }
+            final boolean canSave = canSaveRichDocument(cell);
             final boolean isMusic = MessageObject.isMusicDocument(document);
+            final boolean canClear = NyaConfig.showDeleteDownloadedFile.Bool() && getMessageHelper().hasLocalOrLoadingDocument(document);
             cell.setScrimBlockBounds(blockBounds);
-            ItemOptions.makeOptions(ChatActivity.this, cell)
-                .add(R.drawable.msg_download, getString(isMusic ? R.string.SaveToMusic : R.string.SaveToDownloads), () -> saveRichDocument(cell, document))
-                .setOnDismiss(() -> AndroidUtilities.runOnUIThread(() -> {
-                    if (cell.getScrimBlockBounds() == blockBounds) {
-                        cell.setScrimBlockBounds(null);
+            ItemOptions options = ItemOptions.makeOptions(ChatActivity.this, cell);
+            if (canSave) {
+                options.add(R.drawable.msg_download, getString(isMusic ? R.string.SaveToMusic : R.string.SaveToDownloads), () -> saveRichDocument(cell, document));
+            }
+            if (canClear) {
+                options.add(R.drawable.msg_clear, getString(R.string.DeleteDownloadedFile), () -> getMessageHelper().clearDocumentFiles(document, () -> {
+                    MessageObject msgObj = cell.getMessageObject();
+                    if (msgObj != null && msgObj.richLayout != null) {
+                        msgObj.richLayout.updateAllMediaButtonStates(false);
                     }
-                }, 400))
-                .show();
+                    cell.updateButtonState(false, true, false);
+                }));
+            }
+            options.add(R.drawable.msg_list, getString(R.string.MessageMenu), () -> {
+                if (cell.getScrimBlockBounds() == blockBounds) {
+                    cell.setScrimBlockBounds(null);
+                }
+                createMenu(cell, false, false, blockBounds.centerX(), blockBounds.centerY(), false, false);
+            });
+            options.setOnDismiss(() -> AndroidUtilities.runOnUIThread(() -> {
+                if (cell.getScrimBlockBounds() == blockBounds) {
+                    cell.setScrimBlockBounds(null);
+                }
+            }, 400)).show();
         }
 
         private void saveRichDocument(ChatMessageCell cell, TLRPC.Document document) {
@@ -48980,12 +48994,27 @@ public class ChatActivity extends BaseFragment implements
                     selectedObjectToEditCaption = null;
                     return;
                 }
-                var object = selectedObject;
-                getMessageHelper().clearMessageFiles(object, () -> {
-                    if (object != null) {
-                        var messageCell = (ChatMessageCell) findMessageCell(object.getId(), false);
-                        if (messageCell != null) {
-                            messageCell.updateButtonState(false, true, false);
+                final var object = selectedObject;
+                final var group = selectedObjectGroup;
+                final ArrayList<MessageObject> targets = new ArrayList<>();
+                if (group != null && group.messages != null && !group.messages.isEmpty()) {
+                    targets.addAll(group.messages);
+                }
+                if (object != null && !targets.contains(object)) {
+                    targets.add(object);
+                }
+                getMessageHelper().clearMessageFiles(targets, () -> {
+                    for (int i = 0; i < targets.size(); i++) {
+                        MessageObject target = targets.get(i);
+                        if (target == null) {
+                            continue;
+                        }
+                        if (target.richLayout != null) {
+                            target.richLayout.updateAllMediaButtonStates(false);
+                        }
+                        BaseCell cell = findMessageCell(target.getId(), false);
+                        if (cell instanceof ChatMessageCell) {
+                            ((ChatMessageCell) cell).updateButtonState(false, true, false);
                         }
                     }
                 });
@@ -51511,7 +51540,7 @@ public class ChatActivity extends BaseFragment implements
                         options.add(nkbtn_force_forward);
                         icons.add(R.drawable.msg_forward);
                     }
-                    if (NyaConfig.showDeleteDownloadedFile.Bool() && getMessageHelper().messageObjectIsFile(type, selectedObject)) {
+                    if (NyaConfig.showDeleteDownloadedFile.Bool() && MessageHelper.messageObjectIsFile(type, selectedObject, selectedObjectGroup)) {
                         items.add(LocaleController.getString(R.string.DeleteDownloadedFile));
                         options.add(nkbtn_deldlcache);
                         icons.add(R.drawable.msg_clear);
@@ -51523,39 +51552,7 @@ public class ChatActivity extends BaseFragment implements
                         icons.add(R.drawable.msg_recent_solar);
                     }
                     final MessageObject msg = getMessageForTranslate();
-                    boolean showTranslate = NyaConfig.showTranslate.Bool() || (NyaConfig.INSTANCE.getShowTranslateMessageLLM().Bool() && LlmConfig.llmIsDefaultProvider());
-                    boolean showTranslateLLM = NyaConfig.INSTANCE.getShowTranslateMessageLLM().Bool() && LlmConfig.isLLMTranslatorAvailable() && !LlmConfig.llmIsDefaultProvider();
-                    boolean isTranslatableMessage = msg != null && !msg.isAnimatedEmoji() && !msg.isDice();
-                    if ((showTranslate || showTranslateLLM) && isTranslatableMessage) {
-                        boolean isRichMessage = msg != null && msg.isRich();
-                        if (isRichMessage) {
-                            showTranslate = true;
-                            showTranslateLLM = false;
-                        }
-                        String fromLang = msg.messageOwner.originalLanguage;
-                        // check if language is restricted but don't detect language here to avoid extra delay
-                        if (fromLang != null && TranslateController.isLanguageRestrictedStatic(fromLang)) {
-                            showTranslate = false;
-                            showTranslateLLM = false;
-                        }
-                        boolean isLLMDefault = LlmConfig.llmIsDefaultProvider();
-                        boolean isOutgoingOrNotTranslatingDialog = msg.isOutOwner() || !isTranslatingDialog(msg);
-                        boolean summarizedOpen = msg.messageOwner.summarizedOpen;
-                        boolean isTranslated = msg.isTranslated();
-                        boolean isTranslatedSummary = msg.isTranslatedSummary();
-                        boolean canUndoTranslate = (isTranslated && !summarizedOpen || isTranslatedSummary && summarizedOpen) && isOutgoingOrNotTranslatingDialog;
-                        if (showTranslate && (isOutgoingOrNotTranslatingDialog || isLLMDefault)) {
-                            items.add(canUndoTranslate ? getString(R.string.UndoTranslate) : getString(R.string.Translate));
-                            options.add(nkbtn_translate);
-                            icons.add(isLLMDefault && !isRichMessage ? R.drawable.magic_stick_solar : R.drawable.msg_translate);
-                        }
-                        boolean shouldShowLLM = !showTranslate || !isTranslated || !isOutgoingOrNotTranslatingDialog;
-                        if (showTranslateLLM && shouldShowLLM) {
-                            items.add(canUndoTranslate ? getString(R.string.UndoTranslate) : getString(R.string.TranslateMessageLLM));
-                            options.add(nkbtn_translate_llm);
-                            icons.add(R.drawable.magic_stick_solar);
-                        }
-                    }
+                    addManualTranslateMenuOptions(msg, items, options, icons, true);
                     if (NyaConfig.showShareMessages.Bool() && msg != null) {
                         items.add(LocaleController.getString(R.string.ShareMessages));
                         options.add(nkbtn_sharemessage);
@@ -51745,37 +51742,12 @@ public class ChatActivity extends BaseFragment implements
                         icons.add(R.drawable.msg_callback);
                     }
                 }
-                final MessageObject msg = getMessageForTranslate();
-                boolean showTranslate = NyaConfig.showTranslate.Bool() || (NyaConfig.INSTANCE.getShowTranslateMessageLLM().Bool() && LlmConfig.llmIsDefaultProvider());
-                boolean showTranslateLLM = NyaConfig.INSTANCE.getShowTranslateMessageLLM().Bool() && LlmConfig.isLLMTranslatorAvailable() && !LlmConfig.llmIsDefaultProvider();
-                boolean isTranslatableMessage = msg != null && !msg.isAnimatedEmoji() && !msg.isDice();
-                if ((showTranslate || showTranslateLLM) && isTranslatableMessage) {
-                    boolean isRichMessage = msg != null && msg.isRich();
-                    if (isRichMessage) {
-                        showTranslate = true;
-                        showTranslateLLM = false;
-                    }
-                    String fromLang = msg.messageOwner.originalLanguage;
-                    if (fromLang != null && TranslateController.isLanguageRestrictedStatic(fromLang)) {
-                        showTranslate = false;
-                        showTranslateLLM = false;
-                    }
-                    boolean isLLMDefault = LlmConfig.llmIsDefaultProvider();
-                    boolean isOutgoingOrNotTranslatingDialog = msg.isOutOwner() || !isTranslatingDialog(msg);
-                    boolean isTranslated = msg.isTranslated();
-                    boolean canUndoTranslate = isTranslated && isOutgoingOrNotTranslatingDialog;
-                    if (showTranslate && (isOutgoingOrNotTranslatingDialog || isLLMDefault)) {
-                        items.add(canUndoTranslate ? getString(R.string.UndoTranslate) : getString(R.string.Translate));
-                        options.add(nkbtn_translate);
-                        icons.add(isLLMDefault && !isRichMessage ? R.drawable.magic_stick_solar : R.drawable.msg_translate);
-                    }
-                    boolean shouldShowLLM = !showTranslate || !isTranslated || !isOutgoingOrNotTranslatingDialog;
-                    if (showTranslateLLM && shouldShowLLM) {
-                        items.add(canUndoTranslate ? getString(R.string.UndoTranslate) : getString(R.string.TranslateMessageLLM));
-                        options.add(nkbtn_translate_llm);
-                        icons.add(R.drawable.magic_stick_solar);
-                    }
+                if (NyaConfig.showDeleteDownloadedFile.Bool() && !options.contains(nkbtn_deldlcache) && MessageHelper.messageObjectIsFile(type, selectedObject, selectedObjectGroup)) {
+                    items.add(LocaleController.getString(R.string.DeleteDownloadedFile));
+                    options.add(nkbtn_deldlcache);
+                    icons.add(R.drawable.msg_clear);
                 }
+                addManualTranslateMenuOptions(getMessageForTranslate(), items, options, icons, false);
                 allowDelete = true;
                 items.add(LocaleController.getString(chatMode == MODE_SAVED && threadMessageId != getUserConfig().getClientUserId() ? R.string.Remove : R.string.Delete));
                 options.add(OPTION_DELETE);
@@ -51948,6 +51920,67 @@ public class ChatActivity extends BaseFragment implements
         return messageObject;
     }
 
+    private void addManualTranslateMenuOptions(
+        final MessageObject msg,
+        ArrayList<CharSequence> items,
+        ArrayList<Integer> options,
+        ArrayList<Integer> icons,
+        boolean includeSummarizedState
+    ) {
+        boolean showTranslate = NyaConfig.showTranslate.Bool() || (NyaConfig.INSTANCE.getShowTranslateMessageLLM().Bool() && LlmConfig.llmIsDefaultProvider());
+        boolean showTranslateLLM = NyaConfig.INSTANCE.getShowTranslateMessageLLM().Bool() && LlmConfig.isLLMTranslatorAvailable() && !LlmConfig.llmIsDefaultProvider();
+        boolean isTranslatableMessage = msg != null && !msg.isAnimatedEmoji() && !msg.isDice();
+        if ((!showTranslate && !showTranslateLLM) || !isTranslatableMessage) {
+            return;
+        }
+        boolean isRichMessage = msg.isRich();
+        if (isRichMessage) {
+            showTranslate = true;
+            showTranslateLLM = false;
+        }
+        boolean isLLMDefault = LlmConfig.llmIsDefaultProvider();
+        boolean isOutgoingOrNotTranslatingDialog = msg.isOutOwner() || !isTranslatingDialog(msg);
+        boolean summarizedOpen = includeSummarizedState && msg.messageOwner != null && msg.messageOwner.summarizedOpen;
+        boolean isTranslated = msg.isTranslated();
+        boolean isTranslatedSummary = includeSummarizedState && msg.isTranslatedSummary();
+        boolean canUndoTranslate = (isTranslated && !summarizedOpen || isTranslatedSummary && summarizedOpen) && isOutgoingOrNotTranslatingDialog;
+        String fromLang = msg.messageOwner != null ? msg.messageOwner.originalLanguage : null;
+        // check if language is restricted without synchronous detection to avoid extra menu delay
+        if (!canUndoTranslate && fromLang != null && !TranslationLanguageHelper.shouldShowManualTranslate(
+            fromLang,
+            getManualTranslateSampleText(msg),
+            RestrictedLanguagesSelectActivity.getRestrictedLanguages()
+        )) {
+            showTranslate = false;
+            showTranslateLLM = false;
+        }
+        if (showTranslate && (isOutgoingOrNotTranslatingDialog || isLLMDefault)) {
+            items.add(canUndoTranslate ? getString(R.string.UndoTranslate) : getString(R.string.Translate));
+            options.add(nkbtn_translate);
+            icons.add(isLLMDefault && !isRichMessage ? R.drawable.magic_stick_solar : R.drawable.msg_translate);
+        }
+        boolean shouldShowLLM = !showTranslate || !isTranslated || !isOutgoingOrNotTranslatingDialog;
+        if (showTranslateLLM && shouldShowLLM) {
+            items.add(canUndoTranslate ? getString(R.string.UndoTranslate) : getString(R.string.TranslateMessageLLM));
+            options.add(nkbtn_translate_llm);
+            icons.add(R.drawable.magic_stick_solar);
+        }
+    }
+
+    private String getManualTranslateSampleText(MessageObject msg) {
+        if (msg == null || msg.messageOwner == null) {
+            return null;
+        }
+        if (!msg.isRich() || msg.messageOwner.rich_message == null) {
+            return msg.messageOwner.message;
+        }
+        String richText = TextUtils.join("\n", RichMessageTransHelper.collectPlainTexts(msg.messageOwner.rich_message));
+        if (TextUtils.isEmpty(richText)) {
+            return msg.messageOwner.message;
+        }
+        return TextUtils.isEmpty(msg.messageOwner.message) ? richText : msg.messageOwner.message + "\n" + richText;
+    }
+
     private boolean canTranslateSelectedMessage(MessageObject messageObject) {
         if (messageObject == null || messageObject.messageOwner == null) {
             return false;
@@ -51955,7 +51988,11 @@ public class ChatActivity extends BaseFragment implements
         if (!TextUtils.isEmpty(messageObject.messageOwner.message) || messageObject.isPoll()) {
             return true;
         }
-        return messageObject.isRich() && !RichMessageTransHelper.collectPlainTexts(messageObject.messageOwner.rich_message).isEmpty();
+        if (!messageObject.isRich() || messageObject.messageOwner.rich_message == null) {
+            return false;
+        }
+        return messageObject.messageOwner.rich_message.part
+            || !RichMessageTransHelper.collectPlainTexts(messageObject.messageOwner.rich_message).isEmpty();
     }
 
     private boolean handleTranslateDuringAutoTrans(String toLang) {

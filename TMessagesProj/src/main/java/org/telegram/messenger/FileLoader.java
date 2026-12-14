@@ -616,7 +616,7 @@ public class FileLoader extends BaseController {
             FileLoadOperation operation = loadOperationPaths.remove(fileName);
             if (operation != null) {
                 FileLoaderPriorityQueue queue = operation.getQueue();
-                queue.cancel(operation);
+                queue.cancel(operation, deleteFile);
             }
         });
         if (removed && document != null) {

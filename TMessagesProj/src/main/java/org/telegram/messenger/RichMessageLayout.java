@@ -814,6 +814,30 @@ public class RichMessageLayout {
         }
     }
 
+    public void updateAllMediaButtonStates(boolean animated) {
+        for (int i = 0; i < blocks.size(); ++i) {
+            final RichBlock block = blocks.get(i);
+            if (block instanceof RichAudioBlock) {
+                ((RichAudioBlock) block).updateButtonState(animated);
+            } else if (block instanceof RichDocumentBlock) {
+                ((RichDocumentBlock) block).updateButtonState(animated);
+            } else if (block instanceof RichMediaBlock) {
+                ((RichMediaBlock) block).updateButtonState(animated);
+            } else if (block instanceof RichCollageBlock) {
+                for (MediaCell c : ((RichCollageBlock) block).cells) {
+                    c.updateButtonState(view, animated);
+                }
+            } else if (block instanceof RichSlideshowBlock) {
+                for (MediaCell c : ((RichSlideshowBlock) block).cells) {
+                    c.updateButtonState(view, animated);
+                }
+            }
+        }
+        if (view != null) {
+            view.invalidate();
+        }
+    }
+
     public boolean setSlideshowPage(TL_iv.PageBlock target) {
         if (target == null) return false;
         for (int i = 0; i < blocks.size(); ++i) {
@@ -2523,7 +2547,7 @@ public class RichMessageLayout {
         private Runnable longPressRunnable;
         private boolean longPressFired;
 
-        public boolean isPressingLink() { return pressedLink != null || pressedButtonSpan != null; }
+        public boolean isPressingLink() { return pressedButtonSpan != null || pressedLink instanceof URLSpan; }
 
         public boolean fillFoundLink(CharacterStyle link, FoundLink out) {
             if (!(layout.getText() instanceof Spanned)) return false;
