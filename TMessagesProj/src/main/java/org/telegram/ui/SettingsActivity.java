@@ -204,6 +204,8 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
 
     private int versionViewPressCount = 0;
 
+    private static final long WALLET_BOT_ID = 1985737506L;
+
     public SettingsActivity() {
         this(null);
     }
@@ -225,7 +227,15 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             .createObserversGroup(this)
             .add(NotificationCenter.updateInterfaces)
             .add(NotificationCenter.starBalanceUpdated)
-            .add(NotificationCenter.newSuggestionsAvailable);
+            .add(NotificationCenter.newSuggestionsAvailable)
+            .add(NotificationCenter.appConfigUpdated)
+            .add(NotificationCenter.walletUpdate)
+            .add(NotificationCenter.attachMenuBotsDidLoad);
+
+        TLRPC.TL_attachMenuBots menuBots = MediaDataController.getInstance(currentAccount).getAttachMenuBots();
+        if (menuBots == null || menuBots.bots == null || menuBots.bots.isEmpty()) {
+            MediaDataController.getInstance(currentAccount).loadAttachMenuBots(true, false);
+        }
 
         if (arguments != null) {
             hasMainTabs = arguments.getBoolean("hasMainTabs", false);
@@ -245,8 +255,8 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             }
         };
         Bulletin.addDelegate(this, delegate);
-        if (listView.adapter != null) {
-            listView.adapter.notifyDataSetChanged();
+        if (listView != null && listView.adapter != null) {
+            listView.adapter.update(false);
         }
     }
 
@@ -551,8 +561,14 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
                 listView.adapter.update(false);
             }
         } else if (id == NotificationCenter.newSuggestionsAvailable) {
-            if (listView != null) {
+            if (listView != null && listView.adapter != null) {
                 listView.adapter.update(true);
+            }
+        } else if (id == NotificationCenter.appConfigUpdated
+                || id == NotificationCenter.walletUpdate
+                || id == NotificationCenter.attachMenuBotsDidLoad) {
+            if (listView != null && listView.adapter != null) {
+                listView.adapter.update(false);
             }
         }
     }
@@ -870,6 +886,24 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             items.add(UItem.asShadow(null));
             final GramWallet wallet = GramWallet.getInstance(currentAccount);
             items.add(SettingCell.Factory.of(25, 0, 0, Theme.isCurrentThemeDark() ? R.drawable.settings_wallet_dark : R.drawable.settings_wallet, TextCell.applyNewSpanTimed(getString(R.string.WalletAttachMoney), 1790679020), null, wallet.getBalance() > 0 ? GramWallet.formatGrams(wallet.getBalance()) : null));
+        } else if (!getMessagesController().config.walletAvailable.get()) {
+            final TLRPC.TL_attachMenuBots menuBots = MediaDataController.getInstance(currentAccount).getAttachMenuBots();
+            if (menuBots != null && menuBots.bots != null && !menuBots.bots.isEmpty()) {
+                boolean addedSectionShadow = false;
+                for (TLRPC.TL_attachMenuBot attachMenuBot : menuBots.bots) {
+                    if (attachMenuBot != null && attachMenuBot.show_in_side_menu) {
+                        if (!addedSectionShadow) {
+                            items.add(UItem.asShadow(null));
+                            addedSectionShadow = true;
+                        }
+                        if (attachMenuBot.bot_id == WALLET_BOT_ID) {
+                            items.add(SettingCell.Factory.ofBot(attachMenuBot, 0, 0, Theme.isCurrentThemeDark() ? R.drawable.settings_wallet_dark : R.drawable.settings_wallet));
+                        } else {
+                            items.add(SettingCell.Factory.ofBot(attachMenuBot, IconBackgroundColors.BLUE.top, IconBackgroundColors.BLUE.bottom, R.drawable.msg_bot));
+                        }
+                    }
+                }
+            }
         }
 
         if (!(hidePremium && hideHelp)) {
@@ -1419,7 +1453,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             titleView.setTranslationX(icon == 0 ? dp(2) : 0);
             subtitleView.setTranslationX(icon == 0 ? dp(2) : 0);
 
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && Theme.getActiveTheme().isMonet()) {
+            if (hasBackground && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && Theme.getActiveTheme().isMonet()) {
                 int flatHarmonizedColor = MonetHelper.harmonizeColor(ColorUtils.blendARGB(iconColorTop, iconColorBottom, 0.5f));
                 iconColorTop = flatHarmonizedColor;
                 iconColorBottom = flatHarmonizedColor;
