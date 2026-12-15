@@ -360,5 +360,54 @@ public class ProfileDateHelperTest {
                 new ProfileDateHelper.Estimate(ProfileDateHelper.Source.ESTIMATE, ProfileDateHelper.Bound.RANGE,
                         utcSec(2023, 5, 1, 0, 0, 0), utcSec(2023, 2, 1, 0, 0, 0), utcSec(2023, 7, 15, 0, 0, 0), false),
                 formatter));
+
+        assertEquals("24/01", ProfileDateHelper.formatNumericYearMonth(utcSec(2024, 1, 15, 0, 0, 0)));
+        assertEquals("25/07", ProfileDateHelper.formatNumericYearMonth(utcSec(2025, 7, 15, 0, 0, 0)));
+        assertEquals("23/08/15", ProfileDateHelper.formatNumericYearMonthDay(utcSec(2023, 8, 15, 0, 0, 0)));
+
+        ProfileDateHelper.DateFormatter numericTwFormatter = new ProfileDateHelper.DateFormatter() {
+            @Override
+            public String formatDay(long epochSec) {
+                return ProfileDateHelper.formatNumericYearMonthDay(epochSec);
+            }
+
+            @Override
+            public String formatYearMonth(long monthDisplaySec) {
+                return ProfileDateHelper.formatNumericYearMonth(monthDisplaySec);
+            }
+
+            @Override
+            public String formatExact(String date) {
+                return "註冊於 " + date;
+            }
+
+            @Override
+            public String formatApprox(String month) {
+                return "大約 " + month;
+            }
+
+            @Override
+            public String formatRange(String fromMonth, String toMonth) {
+                return "大約 " + fromMonth + "-" + toMonth;
+            }
+
+            @Override
+            public String formatNotLaterThan(String month) {
+                return "不晚於 " + month;
+            }
+        };
+
+        assertEquals("大約 24/01-25/07", ProfileDateHelper.formatEstimate(
+                new ProfileDateHelper.Estimate(ProfileDateHelper.Source.ESTIMATE, ProfileDateHelper.Bound.RANGE,
+                        utcSec(2024, 10, 1, 0, 0, 0), utcSec(2024, 1, 20, 0, 0, 0), utcSec(2025, 7, 5, 0, 0, 0), false),
+                numericTwFormatter));
+        assertEquals("大約 24/07", ProfileDateHelper.formatEstimate(
+                new ProfileDateHelper.Estimate(ProfileDateHelper.Source.ESTIMATE, ProfileDateHelper.Bound.RANGE,
+                        utcSec(2024, 7, 15, 0, 0, 0), utcSec(2024, 7, 1, 0, 0, 0), utcSec(2024, 7, 30, 0, 0, 0), true),
+                numericTwFormatter));
+        assertEquals("註冊於 23/08/15", ProfileDateHelper.formatEstimate(
+                new ProfileDateHelper.Estimate(ProfileDateHelper.Source.SIGNUP_EVENT, ProfileDateHelper.Bound.EXACT_DAY,
+                        utcSec(2023, 8, 15, 0, 0, 0), utcSec(2023, 8, 15, 0, 0, 0), utcSec(2023, 8, 15, 0, 0, 0), false),
+                numericTwFormatter));
     }
 }

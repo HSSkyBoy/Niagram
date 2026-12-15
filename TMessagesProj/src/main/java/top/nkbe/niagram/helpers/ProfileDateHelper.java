@@ -124,15 +124,32 @@ public class ProfileDateHelper {
         String formatNotLaterThan(String month);
     }
 
+    public static String formatNumericYearMonth(long epochSec) {
+        Calendar cal = Calendar.getInstance(UTC);
+        cal.setTimeInMillis(epochSec * 1000L);
+        return String.format(Locale.US, "%02d/%02d",
+                Math.floorMod(cal.get(Calendar.YEAR), 100),
+                cal.get(Calendar.MONTH) + 1);
+    }
+
+    public static String formatNumericYearMonthDay(long epochSec) {
+        Calendar cal = Calendar.getInstance(UTC);
+        cal.setTimeInMillis(epochSec * 1000L);
+        return String.format(Locale.US, "%02d/%02d/%02d",
+                Math.floorMod(cal.get(Calendar.YEAR), 100),
+                cal.get(Calendar.MONTH) + 1,
+                cal.get(Calendar.DAY_OF_MONTH));
+    }
+
     private static final DateFormatter ANDROID_FORMATTER = new DateFormatter() {
         @Override
         public String formatDay(long epochSec) {
-            return LocaleController.formatYearMonthDay(epochSec, true);
+            return formatNumericYearMonthDay(epochSec);
         }
 
         @Override
         public String formatYearMonth(long monthDisplaySec) {
-            return LocaleController.formatYearMont(monthDisplaySec, true);
+            return formatNumericYearMonth(monthDisplaySec);
         }
 
         @Override

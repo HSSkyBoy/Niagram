@@ -1041,6 +1041,6 @@
     <string name="GlassMenuSlideSelectInfo">Drag across popup menu items to highlight and release to trigger (hold briefly on scrollable menus).</string>
     <string name="RegistrationDateExact">Registered %1$s</string>
     <string name="RegistrationDateApproximately">~ %1$s</string>
-    <string name="RegistrationDateRange">~ %1$s – %2$s</string>
+    <string name="RegistrationDateRange">~ %1$s-%2$s</string>
     <string name="RegistrationDateNotLaterThan">No later than %1$s</string>
 </resources>
