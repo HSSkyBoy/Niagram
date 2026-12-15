@@ -136,4 +136,21 @@ public class ChatHeaderConfigHelperTest {
         assertEquals(2, keepsSettingsOnly.centerActionBarTitleType);
         assertFalse(keepsSettingsOnly.chatHeaderCenterTitle);
     }
+
+    @Test
+    public void computeCenteredPillLeft_prefersScreenCenterAndClampsAgainstSideCapsules() {
+        // Private chat: containerWidth = 1080, left capsule ends at 174, right capsule (Call + Menu) starts at 790
+        // Narrow title pill (width = 360) should sit dead-center on screen: (1080 - 360) / 2 = 360
+        assertEquals(360, ChatHeaderConfigHelper.computeCenteredPillLeft(1080, 174, 790, 360, true));
+
+        // Wider pill (width = 520) would ideally start at 280 -> right edge 800 > 790, so it clamps to 790 - 520 = 270
+        assertEquals(270, ChatHeaderConfigHelper.computeCenteredPillLeft(1080, 174, 790, 520, true));
+
+        // Pill wider than available space clamps to leftBound
+        assertEquals(174, ChatHeaderConfigHelper.computeCenteredPillLeft(1080, 174, 790, 700, true));
+
+        // When preferScreenCenter is false, centers within [leftBound, rightBound] as before
+        assertEquals(174 + (790 - 174 - 360) / 2,
+                ChatHeaderConfigHelper.computeCenteredPillLeft(1080, 174, 790, 360, false));
+    }
 }

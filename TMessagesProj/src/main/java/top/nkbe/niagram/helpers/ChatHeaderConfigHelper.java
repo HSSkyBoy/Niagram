@@ -195,4 +195,20 @@ public final class ChatHeaderConfigHelper {
         }
         return new HeaderLayout(avatarLeft, titleLeft, subtitleLeft, textRegionLeft, textRegionWidth);
     }
+
+    public static int computeCenteredPillLeft(
+            int containerWidth,
+            int leftBound,
+            int rightBound,
+            int pillWidth,
+            boolean preferScreenCenter) {
+        final int safeRight = Math.max(leftBound, rightBound);
+        final int available = safeRight - leftBound;
+        final int clampedWidth = Math.min(Math.max(0, pillWidth), available);
+        if (!preferScreenCenter || containerWidth <= 0) {
+            return leftBound + (available - clampedWidth) / 2;
+        }
+        final int idealLeft = (containerWidth - clampedWidth) / 2;
+        return Math.max(leftBound, Math.min(idealLeft, safeRight - clampedWidth));
+    }
 }

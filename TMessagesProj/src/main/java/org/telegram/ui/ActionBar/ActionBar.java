@@ -2645,7 +2645,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                 final int left, right;
                 if (chatAvatarContainer != null) {
                     final int width = lerp(Math.min(widthDefault, (int) animatorAvatarContainerWidth.getFactor() + p * 2), widthDefault, Math.max(searchFactor, actionModeFactor));
-                    left = (rightDefault + leftDefault - width) / 2;
+                    left = ChatHeaderConfigHelper.computeCenteredPillLeft(getWidth(), leftDefault, rightDefault, width, true);
                     right = left + width;
 
                     if (chatAvatarContainer.isCustomHeaderMode()) {
