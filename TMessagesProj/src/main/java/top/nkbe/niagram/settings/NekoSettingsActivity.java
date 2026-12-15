@@ -74,7 +74,6 @@ import top.nkbe.niagram.utils.AlertUtil;
 
 public class NekoSettingsActivity extends BaseNekoSettingsActivity {
 
-    private static final int MENU_SEARCH = 1;
     private static final int MENU_SYNC = 2;
 
     private static final int TYPE_SEARCH = 100;
@@ -187,7 +186,6 @@ public class NekoSettingsActivity extends BaseNekoSettingsActivity {
         View view = super.createView(context);
 
         ActionBarMenu menu = actionBar.createMenu();
-        menu.addItem(MENU_SEARCH, R.drawable.outline_header_search, resourcesProvider);
         menu.addItem(MENU_SYNC, R.drawable.cloud_sync, resourcesProvider);
 
         actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
@@ -199,8 +197,6 @@ public class NekoSettingsActivity extends BaseNekoSettingsActivity {
                     } else {
                         finishFragment();
                     }
-                } else if (id == MENU_SEARCH) {
-                    focusSearchBar();
                 } else if (id == MENU_SYNC) {
                     CloudSettingsHelper.getInstance().showDialog(NekoSettingsActivity.this);
                 }
@@ -208,22 +204,6 @@ public class NekoSettingsActivity extends BaseNekoSettingsActivity {
         });
 
         return view;
-    }
-
-    private void focusSearchBar() {
-        if (listView == null) {
-            return;
-        }
-        if (layoutManager != null) {
-            layoutManager.scrollToPositionWithOffset(0, 0);
-        } else {
-            listView.smoothScrollToPosition(0);
-        }
-        listView.post(() -> {
-            if (searchBarCell != null) {
-                searchBarCell.focus();
-            }
-        });
     }
 
     private void ensureSearchIndex() {
@@ -312,7 +292,7 @@ public class NekoSettingsActivity extends BaseNekoSettingsActivity {
     public void onPause() {
         super.onPause();
         if (searchBarCell != null) {
-            AndroidUtilities.hideKeyboard(searchBarCell.searchField);
+            searchBarCell.unfocus(true);
         }
     }
 
@@ -625,6 +605,15 @@ public class NekoSettingsActivity extends BaseNekoSettingsActivity {
             searchField.setInputType(InputType.TYPE_CLASS_TEXT);
             searchField.setCursorSize(dp(18));
             searchField.setCursorWidth(1.5f);
+            searchField.setFocusable(false);
+            searchField.setFocusableInTouchMode(false);
+            searchField.setCursorVisible(false);
+            searchField.setOnClickListener(v -> focus());
+            searchField.setOnFocusChangeListener((v, hasFocus) -> {
+                if (!hasFocus) {
+                    deactivateFieldIfEmpty();
+                }
+            });
             pillContainer.addView(searchField, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.CENTER_VERTICAL, rtl ? 42 : 46, 0, rtl ? 46 : 42, 0));
 
             clearButton = new ImageView(context);
@@ -636,7 +625,7 @@ public class NekoSettingsActivity extends BaseNekoSettingsActivity {
 
             searchField.setOnEditorActionListener((v, actionId, event) -> {
                 if (actionId == EditorInfo.IME_ACTION_SEARCH) {
-                    AndroidUtilities.hideKeyboard(searchField);
+                    unfocus(true);
                     return true;
                 }
                 return false;
@@ -666,15 +655,33 @@ public class NekoSettingsActivity extends BaseNekoSettingsActivity {
         }
 
         void focus() {
+            searchField.setFocusable(true);
+            searchField.setFocusableInTouchMode(true);
+            searchField.setCursorVisible(true);
             searchField.requestFocus();
             AndroidUtilities.showKeyboard(searchField);
+        }
+
+        private void deactivateFieldIfEmpty() {
+            searchField.setCursorVisible(false);
+            if (searchField.getText() == null || searchField.getText().length() == 0) {
+                searchField.setFocusable(false);
+                searchField.setFocusableInTouchMode(false);
+            }
+        }
+
+        void unfocus(boolean hideKeyboard) {
+            searchField.clearFocus();
+            deactivateFieldIfEmpty();
+            if (hideKeyboard) {
+                AndroidUtilities.hideKeyboard(searchField);
+            }
         }
 
         void clearSearch(boolean hideKeyboard) {
             searchField.setText("");
             if (hideKeyboard) {
-                searchField.clearFocus();
-                AndroidUtilities.hideKeyboard(searchField);
+                unfocus(true);
             } else {
                 focus();
             }
