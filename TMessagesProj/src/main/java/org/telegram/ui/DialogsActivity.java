@@ -711,6 +711,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     private boolean canDeletePsaSelected;
 
     private int folderId;
+    private boolean archiveDeferredLoadsPending;
 
     private DialogsActivity parentForwardDialogFragment;
     private long communityId;
@@ -2904,8 +2905,6 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         }
 
         loadDialogs(getAccountInstance());
-        getMessagesController().getStoriesController().loadAllStories();
-        getMessagesController().loadPinnedDialogs(folderId, 0, null);
         if (databaseMigrationHint != null && !getMessagesStorage().isDatabaseMigrationInProgress()) {
             View localView = databaseMigrationHint;
             if (localView.getParent() != null) {
@@ -2914,12 +2913,13 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             databaseMigrationHint = null;
         }
         if (isArchive()) {
-            getMessagesController().getStoriesController().loadHiddenStories();
+            archiveDeferredLoadsPending = true;
         } else {
+            getMessagesController().getStoriesController().loadAllStories();
+            getMessagesController().loadPinnedDialogs(folderId, 0, null);
             getMessagesController().getStoriesController().loadStories();
+            getContactsController().loadGlobalPrivacySetting();
         }
-
-        getContactsController().loadGlobalPrivacySetting();
 
         if (getMessagesController().savedViewAsChats) {
             getMessagesController().getSavedMessagesController().preloadDialogs(true);
@@ -2929,11 +2929,12 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             getMessagesController().loadFullChat(communityId, 0, true);
         }
 
-        BirthdayController.getInstance(currentAccount).check();
+        if (!isArchive()) {
+            BirthdayController.getInstance(currentAccount).check();
+            LastSeenHelper.preload();
+        }
         additionNavigationBarHeight = hasMainTabs && !NyaConfig.INSTANCE.getHideBottomNavigationBar().Bool() ? dp(MainTabsHelper.getMainTabsHeightWithMargins()) : 0;
         additionFloatingButtonOffset = hasMainTabs && !NyaConfig.INSTANCE.getHideBottomNavigationBar().Bool() ? dp(MainTabsHelper.getMainTabsHeight() + MainTabsHelper.getMainTabsMargin()) : 0;
-
-        LastSeenHelper.preload();
 
         return true;
     }
@@ -7594,9 +7595,19 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         canShowStoryHint = true;
     }
 
+    private void runDeferredArchiveLoadsIfNeeded() {
+        if (!archiveDeferredLoadsPending) {
+            return;
+        }
+        archiveDeferredLoadsPending = false;
+        getMessagesController().loadPinnedDialogs(folderId, 0, null);
+        getMessagesController().getStoriesController().loadHiddenStories();
+    }
+
     @Override
     public void onBecomeFullyVisible() {
         super.onBecomeFullyVisible();
+        runDeferredArchiveLoadsIfNeeded();
         if (isArchive()) {
             SharedPreferences preferences = MessagesController.getGlobalMainSettings();
             boolean showArchiveHint = preferences.getBoolean("archivehint", true);
@@ -9258,6 +9269,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
     @Override
     public void onTransitionAnimationEnd(boolean isOpen, boolean backward) {
+        if (isOpen) {
+            runDeferredArchiveLoadsIfNeeded();
+        }
         if (rightSlidingDialogContainer != null && rightSlidingDialogContainer.hasFragment()) {
             rightSlidingDialogContainer.getFragment().onTransitionAnimationEnd(isOpen, backward);
         } else {
@@ -14033,11 +14047,14 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 BackButtonMenuRecent.addMenu(this, io, optionsItem);
             }
             if (hideBottomNavigationBar && NyaConfig.INSTANCE.getHideArchive().Bool() && NyaConfig.INSTANCE.getShowMenuArchive().Bool()) {
-                io.add(R.drawable.msg_archive, getString(R.string.ArchivedChats), () -> {
+                io.add(R.drawable.msg_archive, getString(R.string.ArchivedChats), () -> AndroidUtilities.runOnUIThread(() -> {
+                    if (isFinishing() || getParentLayout() == null) {
+                        return;
+                    }
                     Bundle args = new Bundle();
                     args.putInt("folderId", 1);
                     presentFragment(new DialogsActivity(args));
-                });
+                }));
             }
             if (NyaConfig.INSTANCE.getShowMenuSavedMessages().Bool()) {
                 io.add(R.drawable.outline_saved_24, getString(R.string.SavedMessages), () -> {

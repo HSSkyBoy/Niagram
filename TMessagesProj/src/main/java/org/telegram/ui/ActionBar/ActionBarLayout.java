@@ -1895,6 +1895,11 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
     }
 
     private void onAnimationEndCheck(boolean byCheck) {
+        if (startSpringRunnable != null) {
+            removeCallbacks(startSpringRunnable);
+            startSpringRunnable = null;
+        }
+        notificationsLocker.unlock();
         onCloseAnimationEnd();
         onOpenAnimationEnd();
         if (waitingForKeyboardCloseRunnable != null) {
@@ -2019,6 +2024,10 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
             lastFrameTime = System.nanoTime() / 1000000;
         }
         if (USE_SPRING_ANIMATION) {
+            if (startSpringRunnable != null) {
+                removeCallbacks(startSpringRunnable);
+                startSpringRunnable = null;
+            }
             if (USE_ACTIONBAR_CROSSFADE) {
                 swipeProgress = open ? 1f : 0f;
                 invalidateActionBars();
@@ -2027,7 +2036,34 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
             currentSpringAnimation = new SpringAnimation(valueHolder)
                     .setSpring(new SpringForce(SPRING_MULTIPLIER)
                             .setStiffness(preview ? open ? SPRING_STIFFNESS_PREVIEW : SPRING_STIFFNESS_PREVIEW_OUT : SPRING_STIFFNESS)
-                            .setDampingRatio(preview ? 0.6f : 1f));
+                            .setDampingRatio(preview ? 0.6f : 1f))
+                    .setMinimumVisibleChange(2.5f);
+            float initialWidthNoPaddings = getWidth() - getPaddingLeft() - getPaddingRight();
+            if (open) {
+                if (preview) {
+                    containerView.setTranslationX(0);
+                    containerView.setTranslationY(0);
+                    containerView.setScaleX(0.5f);
+                    containerView.setScaleY(0.5f);
+                    containerView.setAlpha(0f);
+                } else {
+                    containerView.setTranslationX(initialWidthNoPaddings);
+                    containerViewBack.setTranslationX(0);
+                    setInnerTranslationX(initialWidthNoPaddings);
+                }
+            } else {
+                if (preview) {
+                    containerViewBack.setTranslationX(0);
+                    containerViewBack.setTranslationY(0);
+                    containerViewBack.setScaleX(1f);
+                    containerViewBack.setScaleY(1f);
+                    containerViewBack.setAlpha(1f);
+                } else {
+                    containerViewBack.setTranslationX(0);
+                    containerView.setTranslationX(-0.35f * initialWidthNoPaddings);
+                    setInnerTranslationX(0);
+                }
+            }
             currentSpringAnimation.addUpdateListener((animation, value, velocity) -> {
                 animationProgress = value / SPRING_MULTIPLIER;
                 if (USE_ACTIONBAR_CROSSFADE) {
@@ -2102,7 +2138,22 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
                 onAnimationEndCheck(false);
                 setInnerTranslationX(0);
             });
-            currentSpringAnimation.start();
+            notificationsLocker.lock();
+            final SpringAnimation springToStart = currentSpringAnimation;
+            if (first && isAttachedToWindow()) {
+                startSpringRunnable = () -> {
+                    if (currentSpringAnimation != springToStart) {
+                        return;
+                    }
+                    startSpringRunnable = null;
+                    transitionAnimationStartTime = System.currentTimeMillis();
+                    springToStart.start();
+                };
+                postOnAnimation(startSpringRunnable);
+            } else {
+                transitionAnimationStartTime = System.currentTimeMillis();
+                springToStart.start();
+            }
             return;
         }
         AndroidUtilities.runOnUIThread(animationRunnable = new Runnable() {
@@ -3612,6 +3663,10 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
             return;
         }
         if (transitionAnimationInProgress) {
+            if (startSpringRunnable != null) {
+                removeCallbacks(startSpringRunnable);
+                startSpringRunnable = null;
+            }
             if (currentAnimation != null) {
                 currentAnimation.cancel();
                 currentAnimation = null;
@@ -3620,6 +3675,7 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
                 currentSpringAnimation.cancel();
                 currentSpringAnimation = null;
             }
+            notificationsLocker.unlock();
             if (onCloseAnimationEndRunnable != null) {
                 onCloseAnimationEnd();
             } else if (onOpenAnimationEndRunnable != null) {
@@ -3998,6 +4054,7 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
     private static final float SPRING_MULTIPLIER = 1000f;
     private float swipeProgress;
     private SpringAnimation currentSpringAnimation;
+    private Runnable startSpringRunnable;
     private MenuDrawable menuDrawable;
 
     private void invalidateActionBars() {
