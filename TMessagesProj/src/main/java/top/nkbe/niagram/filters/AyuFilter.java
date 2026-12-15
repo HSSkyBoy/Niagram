@@ -1,5 +1,6 @@
 package top.nkbe.niagram.filters;
 
+import android.content.ComponentCallbacks2;
 import android.text.TextUtils;
 
 import androidx.collection.LruCache;
@@ -32,6 +33,7 @@ import top.nkbe.niagram.config.NyaConfig;
 public class AyuFilter {
     private static final Object cacheLock = new Object();
     private static final int PER_DIALOG_CACHE_LIMIT = 1000;
+    private static final int MAX_CACHED_DIALOGS = 64;
     private static final ConcurrentHashMap<Long, LruCache<Integer, Boolean>> filteredCache = new ConcurrentHashMap<>();
     private static volatile ArrayList<FilterModel> filterModels;
     private static volatile ArrayList<ChatFilterEntry> chatFilterEntries;
@@ -176,6 +178,14 @@ public class AyuFilter {
         }
     }
 
+    public static void trimMemory(int level) {
+        if (level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN
+                || level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW
+                || level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL) {
+            invalidateFilteredCache();
+        }
+    }
+
     private static boolean isFilteredInternal(CharSequence text, long dialogId) {
         if (chatFilterEntries != null) {
             for (var entry : chatFilterEntries) {
@@ -240,6 +250,9 @@ public class AyuFilter {
             return false;
         }
 
+        if (!filteredCache.containsKey(dialogId) && filteredCache.size() >= MAX_CACHED_DIALOGS) {
+            filteredCache.clear();
+        }
         LruCache<Integer, Boolean> dialogCache = filteredCache.computeIfAbsent(dialogId, k -> new LruCache<>(PER_DIALOG_CACHE_LIMIT));
         Boolean result;
 

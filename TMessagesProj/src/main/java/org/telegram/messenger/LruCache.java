@@ -234,6 +234,13 @@ public class LruCache<T> {
     }
 
     /**
+     * Trims the cache to at most {@code maxSize} units.
+     */
+    public final void trimToSize(int maxSize) {
+        trimToSize(maxSize, null);
+    }
+
+    /**
      * Clear the cache, calling {@link #entryRemoved} on each removed entry.
      */
     public final void evictAll() {

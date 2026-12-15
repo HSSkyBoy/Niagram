@@ -11,6 +11,7 @@ package org.telegram.messenger;
 import android.annotation.TargetApi;
 import android.app.ActivityManager;
 import android.content.BroadcastReceiver;
+import android.content.ComponentCallbacks2;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
@@ -2155,9 +2156,9 @@ public class ImageLoader {
         int memoryClass = ((ActivityManager) ApplicationLoader.applicationContext.getSystemService(Context.ACTIVITY_SERVICE)).getLargeMemoryClass();
         int maxSize;
         if (canForce8888 = memoryClass >= 192) {
-            maxSize = 64;
+            maxSize = 30;
         } else {
-            maxSize = 32;
+            maxSize = 15;
         }
         int cacheSize = DEBUG_MODE ? 1 : Math.min(maxSize, memoryClass / 7) * 1024 * 1024;
 
@@ -2878,6 +2879,28 @@ public class ImageLoader {
         smallImagesMemCache.evictAll();
         memCache.evictAll();
         lottieMemCache.evictAll();
+    }
+
+    public void trimMemory(int level) {
+        if (level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND
+                || level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW
+                || level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL) {
+            clearMemory();
+            if (wallpaperMemCache != null) {
+                wallpaperMemCache.evictAll();
+            }
+        } else if (level == ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN
+                || level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_MODERATE) {
+            if (memCache != null) {
+                memCache.trimToSize(memCache.maxSize() / 2);
+            }
+            if (smallImagesMemCache != null) {
+                smallImagesMemCache.trimToSize(smallImagesMemCache.maxSize() / 2);
+            }
+            if (wallpaperMemCache != null) {
+                wallpaperMemCache.evictAll();
+            }
+        }
     }
 
     private void removeFromWaitingForThumb(int TAG, ImageReceiver imageReceiver) {

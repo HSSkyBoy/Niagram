@@ -64,6 +64,7 @@ import java.util.concurrent.CountDownLatch;
 
 import top.nkbe.niagram.utils.AndroidUtil;
 import top.nkbe.niagram.config.NyaConfig;
+import top.nkbe.niagram.filters.AyuFilter;
 import top.nkbe.niagram.helpers.NetworkConnectivityHelper;
 import top.nkbe.niagram.helpers.PushKeepAliveHelper;
 import top.nkbe.niagram.helpers.remote.ApkDownloader;
@@ -330,10 +331,8 @@ public class ApplicationLoader extends Application {
         } catch (Throwable e) {
             FileLog.e(e);
         }
-        // HTML widgets: the isolated engine's process up front, after the app's own start, so that a widget's first
-        // frame does not wait for it.
+        // HTML widgets: isolated engine starts lazily when a widget message is actually encountered.
         AndroidUtilities.runOnUIThread(() -> Utilities.globalQueue.postRunnable(() -> {
-            org.telegram.utils.twidget.WidgetSandboxSession.prewarmEngine(applicationContext);
             org.telegram.ui.Dictation.DictationLid.ensureOnStartup(applicationContext);
         }), 3000);
     }
@@ -1185,5 +1184,18 @@ public class ApplicationLoader extends Application {
             Process.killProcess(Process.myPid());
             System.exit(10);
         });
+    }
+
+    @Override
+    public void onTrimMemory(int level) {
+        super.onTrimMemory(level);
+        if (org.telegram.utils.twidget.WidgetEngineService.isEngineProcess()) {
+            return;
+        }
+        try {
+            ImageLoader.getInstance().trimMemory(level);
+            AyuFilter.trimMemory(level);
+        } catch (Throwable ignore) {
+        }
     }
 }

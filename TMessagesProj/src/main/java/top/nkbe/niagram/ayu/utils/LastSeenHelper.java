@@ -13,6 +13,7 @@ import org.telegram.ui.ChatActivity;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import top.nkbe.niagram.config.NyaConfig;
 
@@ -22,16 +23,21 @@ public class LastSeenHelper {
 
     private static final LongSparseIntArray cache = new LongSparseIntArray();
     private static final LongSparseIntArray pending = new LongSparseIntArray();
+    private static final AtomicBoolean preloaded = new AtomicBoolean(false);
     private static volatile boolean flushScheduled;
 
     public static void preload() {
         if (!NyaConfig.INSTANCE.getSaveLocalLastSeen().Bool()) {
             return;
         }
+        if (!preloaded.compareAndSet(false, true)) {
+            return;
+        }
         AyuQueues.lastSeenQueue.postRunnable(() -> {
             int cutoff = (int) (System.currentTimeMillis() / 1000) - CLEANUP_DAYS * 24 * 60 * 60;
             LastSeenDao dao = AyuData.getLastSeenDao();
             if (dao == null) {
+                preloaded.set(false);
                 return;
             }
             dao.deleteOlderThan(cutoff);
