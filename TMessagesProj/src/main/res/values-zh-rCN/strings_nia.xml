@@ -1016,4 +1016,8 @@
     <string name="GlassMenuBlurChatBgInfo">打开消息菜单时模糊后方聊天背景，强度沿用“菜单背景模糊”滑块。</string>
     <string name="GlassMenuSlideSelect">菜单长按滑动选动作</string>
     <string name="GlassMenuSlideSelectInfo">在弹出菜单上滑动即可高亮并松手触发（超长可滚动菜单需短按住约 0.16 秒后进入滑选）。</string>
+    <string name="RegistrationDateExact">注册于 %1$s</string>
+    <string name="RegistrationDateApproximately">约 %1$s</string>
+    <string name="RegistrationDateRange">约 %1$s – %2$s</string>
+    <string name="RegistrationDateNotLaterThan">不晚于 %1$s</string>
 </resources>

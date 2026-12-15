@@ -18899,10 +18899,21 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         long idForLink = getId(false);
         int dc = getDc();
         BottomBuilder builder = new BottomBuilder(getParentActivity());
+        final top.nkbe.niagram.ui.cells.HeaderCell titleCell;
+        final ProfileDateHelper.InMemoryEvidence inMemory;
+        final ProfileDateHelper.Estimate initialEstimate;
+        final String initialSubtitle;
+        final long nowSec = System.currentTimeMillis() / 1000L;
         if (userId != 0) {
-            builder.addTitle(id + "", ProfileDateHelper.getUserTime(id));
+            inMemory = ProfileDateHelper.collectInMemoryEvidence(currentAccount, userId, userInfo, fromChatJoined);
+            initialEstimate = ProfileDateHelper.resolve(userId, inMemory.registrationMonth(), 0L, inMemory.earliestObservedSec(), nowSec);
+            initialSubtitle = ProfileDateHelper.formatEstimate(initialEstimate);
+            titleCell = initialSubtitle != null ? builder.addTitle(id + "", initialSubtitle) : builder.addTitle(id + "");
         } else {
-            builder.addTitle(id + "");
+            inMemory = null;
+            initialEstimate = null;
+            initialSubtitle = null;
+            titleCell = builder.addTitle(id + "");
         }
         builder.addItem(getString(R.string.Copy), R.drawable.msg_copy, __ -> {
             AlertUtil.copyAndAlert(id + "", this);
@@ -18933,7 +18944,34 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 return Unit.INSTANCE;
             });
         }
-        builder.show();
+        final BottomSheet sheet = builder.show();
+        if (userId != 0
+                && titleCell != null
+                && inMemory != null
+                && !ProfileDateHelper.isReservedUserId(userId)
+                && (initialEstimate == null || initialEstimate.source() != ProfileDateHelper.Source.SIGNUP_EVENT)) {
+            final long targetUserId = userId;
+            ProfileDateHelper.loadLocalChatEvidenceAsync(currentAccount, targetUserId, chatEvidence -> {
+                if (!sheet.isShowing() || !titleCell.isAttachedToWindow()) {
+                    return;
+                }
+                long mergedObserved = ProfileDateHelper.minValidTimestamp(
+                        inMemory.earliestObservedSec(),
+                        chatEvidence.earliestMessageSec()
+                );
+                ProfileDateHelper.Estimate updated = ProfileDateHelper.resolve(
+                        targetUserId,
+                        inMemory.registrationMonth(),
+                        chatEvidence.contactSignUpSec(),
+                        mergedObserved,
+                        nowSec
+                );
+                String updatedSubtitle = ProfileDateHelper.formatEstimate(updated);
+                if (updatedSubtitle != null && !TextUtils.equals(updatedSubtitle, initialSubtitle)) {
+                    titleCell.setText2(updatedSubtitle);
+                }
+            });
+        }
     }
 
     private void setUserAlias() {
