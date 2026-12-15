@@ -337,6 +337,7 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -347,6 +348,7 @@ import kotlin.Unit;
 import top.nkbe.niagram.NekoXConfig;
 import top.nkbe.niagram.filters.AyuFilter;
 import top.nkbe.niagram.helpers.ChatsHelper;
+import top.nkbe.niagram.helpers.PhotoViewerMediaFilterHelper;
 import top.nkbe.niagram.llm.LlmConfig;
 import top.nkbe.niagram.translate.Translator;
 import top.nkbe.niagram.translate.TranslatorKt;
@@ -4470,6 +4472,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                 ArrayList<MessageObject> arr = (ArrayList<MessageObject>) args[2];
                 endReached[loadIndex] = (Boolean) args[5];
                 boolean fromStart = (boolean) args[6];
+                final HashSet<Long> filteredGroupIds = collectFilteredGroupIds(arr);
                 if (needSearchImageInArr) {
                     if (arr.isEmpty() && (loadIndex != 0 || mergeDialogId == 0) || currentIndex < 0 || currentIndex >= imagesArr.size()) {
                         needSearchImageInArr = false;
@@ -4479,27 +4482,38 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
 
                     MessageObject currentMessage = imagesArr.get(currentIndex);
 
+                    boolean foundCurrentMessage = false;
                     int added = 0;
                     for (int a = 0; a < arr.size(); a++) {
                         MessageObject message = arr.get(a);
-                        if (message.getId() != currentMessage.getId() && (message.isHiddenSensitive() || shouldFilterOutMessage(message, arr)))
+                        boolean isCurrentMessage = message.getId() == currentMessage.getId()
+                                && (mergeDialogId == 0 || message.getDialogId() == currentMessage.getDialogId());
+                        if (!isCurrentMessage && (message.isHiddenSensitive() || shouldFilterOutMessage(message, arr, filteredGroupIds)))
                             continue;
+                        if (isCurrentMessage) {
+                            foundCurrentMessage = true;
+                        }
                         if (imagesByIdsTemp[loadIndex].indexOfKey(message.getId()) < 0) {
                             imagesByIdsTemp[loadIndex].put(message.getId(), message);
                             if (opennedFromMedia) {
                                 imagesArrTemp.add(message);
-                                if (message.getId() == currentMessage.getId()) {
-                                    foundIndex = added;
-                                }
-                                added++;
                             } else {
-                                added++;
                                 imagesArrTemp.add(0, message);
-                                if (message.getId() == currentMessage.getId()) {
-                                    foundIndex = arr.size() - added;
-                                }
                             }
+                            added++;
                         }
+                    }
+                    if (foundCurrentMessage && !imagesArrTemp.isEmpty()) {
+                        final int tempSize = imagesArrTemp.size();
+                        final long[] dialogIds = new long[tempSize];
+                        final int[] messageIds = new int[tempSize];
+                        for (int i = 0; i < tempSize; i++) {
+                            MessageObject m = imagesArrTemp.get(i);
+                            dialogIds[i] = m.getDialogId();
+                            messageIds[i] = m.getId();
+                        }
+                        foundIndex = PhotoViewerMediaFilterHelper.findMessageIndex(
+                                dialogIds, messageIds, currentMessage.getDialogId(), currentMessage.getId(), mergeDialogId != 0);
                     }
                     if (added == 0 && (loadIndex != 0 || mergeDialogId == 0)) {
                         totalImagesCount = imagesArr.size();
@@ -4521,20 +4535,27 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                         }
                         setImageIndex(foundIndex);
                     } else {
+                        final int batchTailId = arr.isEmpty() ? 0 : arr.get(arr.size() - 1).getId();
                         int loadFromMaxId;
                         if (opennedFromMedia) {
-                            loadFromMaxId = imagesArrTemp.isEmpty() ? 0 : imagesArrTemp.get(imagesArrTemp.size() - 1).getId();
+                            loadFromMaxId = PhotoViewerMediaFilterHelper.resolveFallbackMaxId(
+                                    imagesArrTemp.isEmpty() ? 0 : imagesArrTemp.get(imagesArrTemp.size() - 1).getId(),
+                                    imagesArrTemp.isEmpty(),
+                                    batchTailId);
                             if (loadIndex == 0 && endReached[loadIndex] && mergeDialogId != 0) {
                                 loadIndex = 1;
-                                if (!imagesArrTemp.isEmpty() && imagesArrTemp.get(imagesArrTemp.size() - 1).getDialogId() != mergeDialogId) {
+                                if (imagesArrTemp.isEmpty() || imagesArrTemp.get(imagesArrTemp.size() - 1).getDialogId() != mergeDialogId) {
                                     loadFromMaxId = 0;
                                 }
                             }
                         } else {
-                            loadFromMaxId = imagesArrTemp.isEmpty() ? 0 : imagesArrTemp.get(0).getId();
+                            loadFromMaxId = PhotoViewerMediaFilterHelper.resolveFallbackMaxId(
+                                    imagesArrTemp.isEmpty() ? 0 : imagesArrTemp.get(0).getId(),
+                                    imagesArrTemp.isEmpty(),
+                                    batchTailId);
                             if (loadIndex == 0 && endReached[loadIndex] && mergeDialogId != 0) {
                                 loadIndex = 1;
-                                if (!imagesArrTemp.isEmpty() && imagesArrTemp.get(0).getDialogId() != mergeDialogId) {
+                                if (imagesArrTemp.isEmpty() || imagesArrTemp.get(0).getDialogId() != mergeDialogId) {
                                     loadFromMaxId = 0;
                                 }
                             }
@@ -4549,7 +4570,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                     int added = 0;
                     for (int i = 0; i < arr.size(); i++) {
                         MessageObject message = arr.get(fromStart ? arr.size() - 1 - i : i);
-                        if (message.isHiddenSensitive() || shouldFilterOutMessage(message, arr)) {
+                        if (message.isHiddenSensitive() || shouldFilterOutMessage(message, arr, filteredGroupIds)) {
                             continue;
                         }
                         if (imagesByIds[loadIndex].indexOfKey(message.getId()) < 0) {
@@ -14467,7 +14488,43 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         }
     }
 
+    private static final HashSet<Long> EMPTY_FILTERED_GROUP_IDS = new HashSet<>();
+
+    private HashSet<Long> collectFilteredGroupIds(ArrayList<MessageObject> listHint) {
+        if (listHint == null || listHint.isEmpty()) {
+            return EMPTY_FILTERED_GROUP_IDS;
+        }
+        TLRPC.Chat chat = parentChatActivity != null
+                ? parentChatActivity.getCurrentChat()
+                : (currentDialogId < 0 ? MessagesController.getInstance(currentAccount).getChat(-currentDialogId) : null);
+        HashSet<Long> result = null;
+        for (int i = 0; i < listHint.size(); i++) {
+            MessageObject sibling = listHint.get(i);
+            if (sibling == null) {
+                continue;
+            }
+            long groupId = sibling.getGroupId();
+            if (groupId == 0) {
+                continue;
+            }
+            if (parentChatActivity != null && parentChatActivity.getGroup(groupId) != null) {
+                continue;
+            }
+            if (AyuFilter.shouldHideMessage(currentAccount, sibling, chat, null)) {
+                if (result == null) {
+                    result = new HashSet<>();
+                }
+                result.add(groupId);
+            }
+        }
+        return result != null ? result : EMPTY_FILTERED_GROUP_IDS;
+    }
+
     private boolean shouldFilterOutMessage(MessageObject message, ArrayList<MessageObject> listHint) {
+        return shouldFilterOutMessage(message, listHint, null);
+    }
+
+    private boolean shouldFilterOutMessage(MessageObject message, ArrayList<MessageObject> listHint, HashSet<Long> filteredGroupIds) {
         if (message == null) {
             return true;
         }
@@ -14479,12 +14536,17 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
             return true;
         }
         long groupId = message.getGroupId();
-        if (group == null && groupId != 0 && listHint != null) {
-            for (int i = 0; i < listHint.size(); i++) {
-                MessageObject sibling = listHint.get(i);
-                if (sibling != null && sibling != message && sibling.getGroupId() == groupId
-                        && AyuFilter.shouldHideMessage(currentAccount, sibling, chat, null)) {
-                    return true;
+        if (group == null && groupId != 0) {
+            if (filteredGroupIds != null) {
+                return filteredGroupIds.contains(groupId);
+            }
+            if (listHint != null) {
+                for (int i = 0; i < listHint.size(); i++) {
+                    MessageObject sibling = listHint.get(i);
+                    if (sibling != null && sibling != message && sibling.getGroupId() == groupId
+                            && AyuFilter.shouldHideMessage(currentAccount, sibling, chat, null)) {
+                        return true;
+                    }
                 }
             }
         }
@@ -14837,15 +14899,18 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                 containerView.setTag(null);
             }
         } else if (messages != null) {
+            final int originalIndex = index;
+            final boolean[] keepFlags = new boolean[messages.size()];
+            final HashSet<Long> filteredGroupIds = collectFilteredGroupIds(messages);
             for (int i = 0; i < messages.size(); ++i) {
                 final MessageObject msg = messages.get(i);
-                if (i == index || (!msg.isHiddenSensitive() && !shouldFilterOutMessage(msg, messages))) {
-                    if (i == index) {
-                        index = imagesArr.size();
-                    }
+                final boolean keep = i == originalIndex || (!msg.isHiddenSensitive() && !shouldFilterOutMessage(msg, messages, filteredGroupIds));
+                keepFlags[i] = keep;
+                if (keep) {
                     imagesArr.add(msg);
                 }
             }
+            index = PhotoViewerMediaFilterHelper.resolveOpeningIndex(originalIndex, keepFlags);
             for (int a = 0; a < imagesArr.size(); a++) {
                 MessageObject message = imagesArr.get(a);
                 imagesByIds[message.getDialogId() == currentDialogId ? 0 : 1].put(message.getId(), message);
