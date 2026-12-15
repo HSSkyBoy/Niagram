@@ -2014,7 +2014,7 @@ object NyaConfig {
         addConfig(
             "MainTabsShowNews",
             ConfigItem.configTypeBool,
-            false
+            true
         )
     val mainTabsShowContacts =
         addConfig(
@@ -2218,6 +2218,7 @@ object NyaConfig {
     val showMenuNewGroup = addConfig("ShowMenuNewGroup", ConfigItem.configTypeBool, true)
     val showMenuNewChannel = addConfig("ShowMenuNewChannel", ConfigItem.configTypeBool, true)
     val showMenuContacts = addConfig("ShowMenuContacts", ConfigItem.configTypeBool, true)
+    val showMenuNews = addConfig("ShowMenuNews", ConfigItem.configTypeBool, true)
     val showMenuRecentChats = addConfig("ShowMenuRecentChats", ConfigItem.configTypeBool, true)
     val showMenuArchive = addConfig("ShowMenuArchive", ConfigItem.configTypeBool, true)
     val showMenuSavedMessages = addConfig("ShowMenuSavedMessages", ConfigItem.configTypeBool, true)

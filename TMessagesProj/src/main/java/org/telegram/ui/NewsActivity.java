@@ -125,6 +125,9 @@ import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.List;
 
+import top.nkbe.niagram.config.NyaConfig;
+import top.nkbe.niagram.helpers.MainTabsHelper;
+
 public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFragmentDelegate, NotificationCenter.NotificationCenterDelegate, WindowAnimatedInsetsProvider.Listener {
 
     private GlassSourceColor saveInterestsBlurSource;
@@ -157,6 +160,28 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
     private static final int RETRY_CATEGORIES = -2;
     private static final int ADDED = 1, SEARCH = 2;
     private static final int MODE_TOGGLE = 1;
+    private static final int NEWS_SETTINGS = 2;
+    private boolean hasMainTabs = true;
+
+    public NewsActivity() {
+        super();
+    }
+
+    public NewsActivity(Bundle args) {
+        super(args);
+    }
+
+    public static NewsActivity newStandalone() {
+        Bundle args = new Bundle();
+        args.putBoolean("hasMainTabs", false);
+        return new NewsActivity(args);
+    }
+
+    private int getMainTabsBottomInsetDp() {
+        return hasMainTabs && !NyaConfig.INSTANCE.getHideBottomNavigationBar().Bool()
+                ? MainTabsHelper.getMainTabsHeightWithMargins()
+                : 0;
+    }
     private static final String EXPANDED_KEY = "news_expanded";
     private static final float MORPH_STIFFNESS = 460f;
     private final FeedState[] feeds = {new FeedState(), new FeedState(), new FeedState()};
@@ -254,6 +279,9 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
 
     @Override public boolean onFragmentCreate() {
         if (!super.onFragmentCreate()) return false;
+        if (arguments != null) {
+            hasMainTabs = arguments.getBoolean("hasMainTabs", true);
+        }
         getNotificationCenter().addWeakObserver(this, NotificationCenter.channelNewsUpdated);
         getNotificationCenter().addWeakObserver(this, NotificationCenter.didReceiveNewMessages);
         getNotificationCenter().addWeakObserver(this, NotificationCenter.newsSettingsUpdated);
@@ -354,6 +382,10 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         simpleActionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override public void onItemClick(int id) {
                 if (id == MODE_TOGGLE) setExpandedMode(!expandedMode);
+                else if (id == NEWS_SETTINGS) {
+                    if (NewsAds.CONSTRUCTOR) showAdsMenu();
+                    else openNewsSettings();
+                } else if (id == -1 && !hasMainTabs) finishFragment();
                 else if (id == -1 && NewsAds.CONSTRUCTOR) showAdsMenu(); // [NEWS-ADS] the trial ads' constructor in the left corner
                 else if (id == -1) openNewsSettings(); // [NEWS-SETTINGS] the gear
             }
@@ -363,8 +395,13 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         // One button in the corner island: it shows the mode a tap switches to.
         modeToggle = menu.addItem(MODE_TOGGLE, expandedMode ? R.drawable.news_compact : R.drawable.news_expanded);
         updateModeToggle(false);
-        // [NEWS-ADS] The left corner island switches the trial ad designs.
-        if (NewsAds.CONSTRUCTOR) {
+        if (!hasMainTabs) {
+            SimpleActionBarMenuItem settingsItem = menu.addItem(NEWS_SETTINGS, NewsAds.CONSTRUCTOR ? R.drawable.msg_palette : R.drawable.news_customize);
+            settingsItem.setContentDescription(NewsAds.CONSTRUCTOR ? "Ad designs" : getString(R.string.NewsSettings));
+            simpleActionBar.setBackButtonImage(R.drawable.ic_ab_back);
+            simpleActionBar.setBackButtonContentDescription(getString(R.string.AccDescrGoBack));
+        } else if (NewsAds.CONSTRUCTOR) {
+            // [NEWS-ADS] The left corner island switches the trial ad designs.
             simpleActionBar.setBackButtonImage(R.drawable.msg_palette);
             simpleActionBar.setBackButtonContentDescription("Ad designs");
         } else {
@@ -566,7 +603,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         loadCategories();
         Bulletin.addDelegate(this, new Bulletin.Delegate() {
             @Override public int getBottomOffset(int tag) {
-                return navigationBarHeight + dp(DialogsActivity.MAIN_TABS_HEIGHT_WITH_MARGINS + (isInterestsButtonVisible() ? 60 : 0));
+                return navigationBarHeight + dp(getMainTabsBottomInsetDp() + (isInterestsButtonVisible() ? 60 : 0));
             }
         });
         // [NEWS-SETTINGS] the tab the user left News on
@@ -1215,7 +1252,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         super.onResume();
         if (parentLayout == null || !parentLayout.isInPreviewMode()) hidePreviewBlur();
         checkFontSize();
-        if (wasSelected && pager != null) {
+        if ((wasSelected || !hasMainTabs) && pager != null) {
             maybeRefreshOnOpen(pager.getCurrentPosition());
         }
     }
@@ -1368,7 +1405,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
     }
 
     private int getListBottomPadding(int page) {
-        int padding = navigationBarHeight + dp(DialogsActivity.MAIN_TABS_HEIGHT_WITH_MARGINS + (isInterestsButtonVisible() ? 60 : 0));
+        int padding = navigationBarHeight + dp(getMainTabsBottomInsetDp() + (isInterestsButtonVisible() ? 60 : 0));
         return page == SEARCH ? Math.max(padding, imeHeight) : padding;
     }
 
@@ -1432,7 +1469,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
             saveInterestsButton.setCount(count, animated);
             saveInterestsPill.setContentDescription(label + ", " + count);
             FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) saveInterestsPill.getLayoutParams();
-            params.bottomMargin = navigationBarHeight + dp(DialogsActivity.MAIN_TABS_HEIGHT_WITH_MARGINS);
+            params.bottomMargin = navigationBarHeight + dp(getMainTabsBottomInsetDp());
             saveInterestsPill.setLayoutParams(params);
         }
         for (int i = 0; i < feeds.length; i++) {
@@ -2202,7 +2239,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         int[] location = new int[2];
         fragmentView.getLocationInWindow(location);
         int insetTop = location[1] + getHeaderHeight();
-        int insetBottom = fragmentView.getRootView().getHeight() - location[1] - fragmentView.getHeight() + navigationBarHeight + dp(DialogsActivity.MAIN_TABS_HEIGHT_WITH_MARGINS);
+        int insetBottom = fragmentView.getRootView().getHeight() - location[1] - fragmentView.getHeight() + navigationBarHeight + dp(getMainTabsBottomInsetDp());
         int width = cell.getWidth();
         // [NEWS-PREVIEW] 8dp margins at the sides; a taller post moves with a drag (setMoveScrimScrollable), not shrunk to fit.
         float scale = (width - dp(16)) / (float) width;
@@ -2663,7 +2700,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         int[] location = new int[2];
         fragmentView.getLocationInWindow(location);
         int insetTop = location[1] + getHeaderHeight();
-        int insetBottom = fragmentView.getRootView().getHeight() - location[1] - fragmentView.getHeight() + navigationBarHeight + dp(DialogsActivity.MAIN_TABS_HEIGHT_WITH_MARGINS);
+        int insetBottom = fragmentView.getRootView().getHeight() - location[1] - fragmentView.getHeight() + navigationBarHeight + dp(getMainTabsBottomInsetDp());
         int available = fragmentView.getRootView().getHeight() - insetTop - insetBottom;
         int width = cell.getWidth(), height = cell.getHeight();
         float scale = Math.min((width - dp(16)) / (float) width, (available - menuHeight - dp(16)) / (float) height); // [NEWS-PREVIEW] the most of the screen: 8dp margins
@@ -3133,10 +3170,18 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
      * selected tab.
      */
     private void telemetryTick() {
-        MainTabsActivity tabs = null;
-        if (getParentLayout() != null) for (BaseFragment f : getParentLayout().getFragmentStack()) if (f instanceof MainTabsActivity) tabs = (MainTabsActivity) f;
-        boolean selected = tabs != null && tabs.getCurrentVisibleFragment() == this;
-        boolean visible = FeedReports.isVisible(tabs) && !FeedReports.hasDialog(this), active = selected && visible; // News's own dialogs too
+        boolean selected;
+        boolean visible;
+        if (!hasMainTabs) {
+            selected = getParentLayout() != null && getParentLayout().getLastFragment() == this;
+            visible = selected && FeedReports.isVisible(this) && !FeedReports.hasDialog(this);
+        } else {
+            MainTabsActivity tabs = null;
+            if (getParentLayout() != null) for (BaseFragment f : getParentLayout().getFragmentStack()) if (f instanceof MainTabsActivity) tabs = (MainTabsActivity) f;
+            selected = tabs != null && tabs.getCurrentVisibleFragment() == this;
+            visible = FeedReports.isVisible(tabs) && !FeedReports.hasDialog(this); // News's own dialogs too
+        }
+        boolean active = selected && visible;
         boolean viewer = PhotoViewer.hasInstance() && PhotoViewer.getInstance().isVisible();
         timed.tick(visible, active, viewer, FeedReports.top(this));
         if (!selected && wasSelected) timed.end();

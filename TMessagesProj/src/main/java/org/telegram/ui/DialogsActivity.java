@@ -14042,6 +14042,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     presentFragment(new ContactsActivity(args));
                 });
             }
+            if ((hideBottomNavigationBar || !MainTabsHelper.isNewsTabShown()) && NyaConfig.INSTANCE.getShowMenuNews().Bool()) {
+                io.add(R.drawable.tabs_news_24, getString(R.string.NewsTitle), () -> presentFragment(NewsActivity.newStandalone()));
+            }
             io.addGapIf(hideBottomNavigationBar && !NyaConfig.INSTANCE.getHideDividers().Bool());
             if (hideBottomNavigationBar && NyaConfig.INSTANCE.getShowMenuRecentChats().Bool()) {
                 BackButtonMenuRecent.addMenu(this, io, optionsItem);

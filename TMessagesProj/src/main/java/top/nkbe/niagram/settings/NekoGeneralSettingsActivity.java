@@ -228,6 +228,7 @@ public class NekoGeneralSettingsActivity extends BaseNekoXSettingsActivity {
                 add(new ConfigCellTextCheckIcon(NyaConfig.INSTANCE.getShowMenuNewGroup(), getString(R.string.NewGroup), R.drawable.outline_groups_24));
                 add(new ConfigCellTextCheckIcon(NyaConfig.INSTANCE.getShowMenuNewChannel(), getString(R.string.NewChannel), R.drawable.outline_channel_24));
                 add(new ConfigCellTextCheckIcon(NyaConfig.INSTANCE.getShowMenuContacts(), getString(R.string.Contacts), R.drawable.msg_contacts));
+                add(new ConfigCellTextCheckIcon(NyaConfig.INSTANCE.getShowMenuNews(), getString(R.string.NewsTitle), R.drawable.tabs_news_24));
                 add(new ConfigCellTextCheckIcon(NyaConfig.INSTANCE.getShowMenuRecentChats(), getString(R.string.RecentChats), R.drawable.menu_recent));
                 add(new ConfigCellTextCheckIcon(NyaConfig.INSTANCE.getShowMenuArchive(), getString(R.string.ArchivedChats), R.drawable.msg_archive));
                 add(new ConfigCellTextCheckIcon(NyaConfig.INSTANCE.getShowMenuSavedMessages(), getString(R.string.SavedMessages), R.drawable.outline_saved_24));

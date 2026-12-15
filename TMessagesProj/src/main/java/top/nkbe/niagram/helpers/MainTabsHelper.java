@@ -178,7 +178,7 @@ public final class MainTabsHelper {
     }
 
     public static void resetToDefaults() {
-        NyaConfig.INSTANCE.getMainTabsShowNews().setConfigBool(false);
+        NyaConfig.INSTANCE.getMainTabsShowNews().setConfigBool(true);
         setContactsTabShown(true);
         NyaConfig.INSTANCE.getMainTabsShowCalls().setConfigBool(false);
         NyaConfig.INSTANCE.getMainTabsShowSettings().setConfigBool(true);
@@ -191,6 +191,10 @@ public final class MainTabsHelper {
         NyaConfig.INSTANCE.getMainTabsSettingsOnNegativeOne().setConfigBool(false);
         NyaConfig.INSTANCE.getMainTabsLiquidGlass().setConfigBool(true);
         NyaConfig.INSTANCE.getHideBottomNavigationBar().setConfigBool(false);
+    }
+
+    public static int getNewsPosition() {
+        return findPosition(INDEX_NEWS);
     }
 
     public static int getChatsPosition() {
