@@ -206,7 +206,11 @@ public class TextCell extends FrameLayout implements Theme.Colorable {
             subtitleView.measure(MeasureSpec.makeMeasureSpec(width - dp(71 + leftPadding) - valueWidth, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(dp(20), MeasureSpec.EXACTLY));
         }
         if (imageView.getVisibility() == VISIBLE) {
-            imageView.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(height, MeasureSpec.AT_MOST));
+            if (hasColorfulIconBackground()) {
+                imageView.measure(MeasureSpec.makeMeasureSpec(dp(28), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(dp(28), MeasureSpec.EXACTLY));
+            } else {
+                imageView.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(height, MeasureSpec.AT_MOST));
+            }
         }
         if (valueImageView.getVisibility() == VISIBLE) {
             valueImageView.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(height, MeasureSpec.AT_MOST));
@@ -280,7 +284,11 @@ public class TextCell extends FrameLayout implements Theme.Colorable {
             textView.layout(viewLeft, viewTop, viewLeft + textView.getMeasuredWidth(), viewTop + textView.getMeasuredHeight());
         }
         if (imageView.getVisibility() == VISIBLE) {
-            viewTop = dp(heightDp > 50 ? 0 : 2) + (height - imageView.getMeasuredHeight()) / 2 - imageView.getPaddingTop() + dp(1);
+            if (hasColorfulIconBackground()) {
+                viewTop = (height - imageView.getMeasuredHeight()) / 2;
+            } else {
+                viewTop = dp(heightDp > 50 ? 0 : 2) + (height - imageView.getMeasuredHeight()) / 2 - imageView.getPaddingTop() + dp(1);
+            }
             viewLeft = !LocaleController.isRTL ? dp(imageLeft) : width - imageView.getMeasuredWidth() - dp(imageLeft);
             imageView.layout(viewLeft, viewTop, viewLeft + imageView.getMeasuredWidth(), viewTop + imageView.getMeasuredHeight());
         }
@@ -402,12 +410,25 @@ public class TextCell extends FrameLayout implements Theme.Colorable {
         }
     }
 
+    private boolean hasColorfulIconBackground() {
+        return imageView != null && imageView.getBackground() instanceof SettingsActivity.SettingCell.Background;
+    }
+
+    private void resetColorfulIconIfNeeded() {
+        if (hasColorfulIconBackground()) {
+            imageView.setBackground(null);
+            imageView.setScaleType(ImageView.ScaleType.CENTER);
+            imageView.setTranslationX(0);
+        }
+    }
+
     public void setTextAndIcon(CharSequence text, int resId, boolean divider) {
         imageLeft = getDefaultImageLeft();
         offsetFromImage = getOffsetFromImage(false);
         textView.setText(text);
         textView.setRightDrawable(null);
         valueTextView.setText(valueText = null, false);
+        resetColorfulIconIfNeeded();
         if (resId != 0) {
             imageView.setImageResource(resId);
             imageView.setVisibility(VISIBLE);
@@ -448,6 +469,7 @@ public class TextCell extends FrameLayout implements Theme.Colorable {
         textView.setText(text);
         textView.setRightDrawable(null);
         valueTextView.setText(valueText = null, false);
+        resetColorfulIconIfNeeded();
         imageView.setColorFilter(null);
         if (drawable instanceof RLottieDrawable) {
             imageView.setAnimation((RLottieDrawable) drawable);
@@ -471,6 +493,7 @@ public class TextCell extends FrameLayout implements Theme.Colorable {
         textView.setText(text);
         textView.setRightDrawable(null);
         valueTextView.setText(valueText = value, false);
+        resetColorfulIconIfNeeded();
         imageView.setColorFilter(null);
         if (drawable instanceof RLottieDrawable) {
             imageView.setAnimation((RLottieDrawable) drawable);
@@ -575,6 +598,7 @@ public class TextCell extends FrameLayout implements Theme.Colorable {
         offsetFromImage = getOffsetFromImage(false);
         textView.setText(text);
         textView.setRightDrawable(null);
+        resetColorfulIconIfNeeded();
         valueSpoilersTextView.setVisibility(VISIBLE);
         valueSpoilersTextView.setText(value);
         valueTextView.setVisibility(GONE);
@@ -623,6 +647,7 @@ public class TextCell extends FrameLayout implements Theme.Colorable {
         offsetFromImage = getOffsetFromImage(false);
         textView.setText(text);
         textView.setRightDrawable(null);
+        resetColorfulIconIfNeeded();
         imageView.setVisibility(VISIBLE);
         if (value != null) {
             int availableWidth = (int) Math.max(1, AndroidUtilities.displaySize.x - (dp(offsetFromImage) + HintView2.measureCorrectly(text, textView.getTextPaint()) + dp(16)));
@@ -672,7 +697,8 @@ public class TextCell extends FrameLayout implements Theme.Colorable {
     public void setColorfulIcon(int colorTop, int colorBottom, int resId) {
         offsetFromImage = getOffsetFromImage(true);
         imageView.setVisibility(VISIBLE);
-        imageView.setPadding(dp(2), dp(2), dp(2), dp(2));
+        imageView.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        imageView.setPadding(dp(5), dp(5), dp(5), dp(5));
         imageView.setTranslationX(dp(LocaleController.isRTL ? 0 : -3));
         imageView.setImageResource(resId);
         iconKeyColors = false;
@@ -708,6 +734,7 @@ public class TextCell extends FrameLayout implements Theme.Colorable {
         offsetFromImage = getOffsetFromImage(false);
         textView.setText(text);
         textView.setRightDrawable(null);
+        resetColorfulIconIfNeeded();
         valueTextView.setVisibility(GONE);
         valueSpoilersTextView.setVisibility(GONE);
         valueImageView.setVisibility(GONE);
@@ -730,6 +757,7 @@ public class TextCell extends FrameLayout implements Theme.Colorable {
         offsetFromImage = getOffsetFromImage(false);
         textView.setText(text);
         textView.setRightDrawable(null);
+        resetColorfulIconIfNeeded();
         valueTextView.setVisibility(GONE);
         valueSpoilersTextView.setVisibility(GONE);
         valueImageView.setVisibility(GONE);

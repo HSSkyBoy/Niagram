@@ -12,7 +12,6 @@ import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
-import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Build;
@@ -392,10 +391,6 @@ public class NekoSettingsActivity extends BaseNekoSettingsActivity {
     private void bindColorfulRow(TextCell cell, CharSequence text, int resId, int colorTop, int colorBottom, boolean divider) {
         cell.setTextAndColorfulIcon(text, resId, colorTop, divider);
         cell.setColorfulIcon(colorTop, colorBottom, resId);
-        Drawable d = cell.imageView.getDrawable();
-        if (d != null && d.getIntrinsicWidth() >= dp(28)) {
-            cell.imageView.setPadding(0, 0, 0, 0);
-        }
     }
 
     private class ListAdapter extends BaseListAdapter {
