@@ -10172,8 +10172,8 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                             if (captionLayout != null) {
                                 captionWidth = width2;
                                 captionHeight = captionLayout.textHeight();
+                                totalHeight += captionHeight + (currentMessageObject.type != MessageObject.TYPE_POLL ? dp(9) : 0);
                             }
-                            totalHeight += captionHeight + (currentMessageObject.type != MessageObject.TYPE_POLL ? dp(9) : 0);
                             final boolean widgetCaptionAbove = captionLayout != null && isWidgetMessage() && captionAbove;
                             if (widgetCaptionAbove) {
                                 // The caption above the widget (invert_media), the time over its corner: the caption
