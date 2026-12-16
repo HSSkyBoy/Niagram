@@ -211,4 +211,47 @@ public final class ChatHeaderConfigHelper {
         final int idealLeft = (containerWidth - clampedWidth) / 2;
         return Math.max(leftBound, Math.min(idealLeft, safeRight - clampedWidth));
     }
+
+    /**
+     * Adjusts centered title/subtitle horizontal placement to align with the full parent
+     * screen center when the non-compact container has asymmetric left/right margins.
+     */
+    public static HeaderLayout computeScreenCenteredHeaderLayout(
+            int boxLeft,
+            int boxWidth,
+            int avatarWidth,
+            int avatarGap,
+            int textEdgePadding,
+            int titleWidth,
+            int subtitleWidth,
+            int avatarPosition,
+            boolean hasAvatar,
+            boolean centerTitle,
+            int containerLeftOffset,
+            int parentWidth) {
+        HeaderLayout base = computeHeaderLayout(
+                boxLeft, boxWidth, avatarWidth, avatarGap, textEdgePadding,
+                titleWidth, subtitleWidth, avatarPosition, hasAvatar, centerTitle);
+        if (!centerTitle || parentWidth <= 0 || base.textRegionWidth <= 0) {
+            return base;
+        }
+        int screenTextLeft = containerLeftOffset + base.textRegionLeft;
+        int screenTextRight = screenTextLeft + base.textRegionWidth;
+        int screenCenter = parentWidth / 2;
+        int leftSpan = screenCenter - screenTextLeft;
+        int rightSpan = screenTextRight - screenCenter;
+        int halfSpan = Math.min(leftSpan, rightSpan);
+        if (halfSpan <= 0) {
+            return base;
+        }
+        int centeredRegionLeft = base.textRegionLeft + (leftSpan - halfSpan);
+        int centeredRegionWidth = halfSpan * 2;
+        int titleLeft = titleWidth <= centeredRegionWidth
+                ? centeredRegionLeft + (centeredRegionWidth - titleWidth) / 2
+                : base.titleLeft;
+        int subtitleLeft = subtitleWidth <= centeredRegionWidth
+                ? centeredRegionLeft + (centeredRegionWidth - subtitleWidth) / 2
+                : base.subtitleLeft;
+        return new HeaderLayout(base.avatarLeft, titleLeft, subtitleLeft, base.textRegionLeft, base.textRegionWidth);
+    }
 }

@@ -153,4 +153,23 @@ public class ChatHeaderConfigHelperTest {
         assertEquals(174 + (790 - 174 - 360) / 2,
                 ChatHeaderConfigHelper.computeCenteredPillLeft(1080, 174, 790, 360, false));
     }
+
+    @Test
+    public void computeScreenCenteredHeaderLayout_compensatesAsymmetricContainerMargins() {
+        // Parent 1260px, leftMargin=156 (52dp), rightMargin=276 (92dp) -> container width=828 at [156..984].
+        // Hidden avatar: text region in screen coords is [156+24, 984-24] = [180..960].
+        // Screen center=630 has leftSpan=450, rightSpan=330 -> halfSpan=330 -> symmetric [300..960].
+        ChatHeaderConfigHelper.HeaderLayout hiddenAvatar = ChatHeaderConfigHelper.computeScreenCenteredHeaderLayout(
+                0, 828, 120, 24, 24, 120, 80,
+                ChatHeaderConfigHelper.AVATAR_HIDDEN, false, true, 156, 1260);
+        assertEquals(630, 156 + hiddenAvatar.titleLeft + 60);
+        assertEquals(630, 156 + hiddenAvatar.subtitleLeft + 40);
+
+        // Title wider than symmetric span falls back within full textRegion without clipping.
+        ChatHeaderConfigHelper.HeaderLayout wideTitle = ChatHeaderConfigHelper.computeScreenCenteredHeaderLayout(
+                0, 828, 120, 24, 24, 700, 80,
+                ChatHeaderConfigHelper.AVATAR_HIDDEN, false, true, 156, 1260);
+        assertEquals(24 + (780 - 700) / 2, wideTitle.titleLeft);
+        assertEquals(630, 156 + wideTitle.subtitleLeft + 40);
+    }
 }

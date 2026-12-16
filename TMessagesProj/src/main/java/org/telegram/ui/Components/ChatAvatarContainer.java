@@ -1083,10 +1083,17 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
             final int subW = subtitleTextView != null
                     ? subtitleTextView.getMeasuredWidth()
                     : (animatedSubtitleTextView != null ? animatedSubtitleTextView.getMeasuredWidth() : 0);
-            final ChatHeaderConfigHelper.HeaderLayout hl = ChatHeaderConfigHelper.computeHeaderLayout(
-                    boxLeft, boxW, avatarW, dp(8), dp(8),
-                    titleTextView.getMeasuredWidth(), subW,
-                    customAvatarPosition, showAvatar, customCenterTitle);
+            final View parentView = compactContentWidth <= 0 && getParent() instanceof View ? (View) getParent() : null;
+            final ChatHeaderConfigHelper.HeaderLayout hl = parentView != null
+                    ? ChatHeaderConfigHelper.computeScreenCenteredHeaderLayout(
+                            boxLeft, boxW, avatarW, dp(8), dp(8),
+                            titleTextView.getMeasuredWidth(), subW,
+                            customAvatarPosition, showAvatar, customCenterTitle,
+                            getLeft(), parentView.getWidth())
+                    : ChatHeaderConfigHelper.computeHeaderLayout(
+                            boxLeft, boxW, avatarW, dp(8), dp(8),
+                            titleTextView.getMeasuredWidth(), subW,
+                            customAvatarPosition, showAvatar, customCenterTitle);
             final int avatarLeft = hl.avatarLeft;
             avatarImageView.layout(avatarLeft, 1 + viewTop, avatarLeft + avatarW, 1 + viewTop + avatarImageView.getMeasuredHeight());
 
