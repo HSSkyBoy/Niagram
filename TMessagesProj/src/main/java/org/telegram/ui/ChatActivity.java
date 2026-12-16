@@ -46041,7 +46041,13 @@ public class ChatActivity extends BaseFragment implements
                 }
                 return;
             } else if (message.isVideo()) {
-                DownloadController.markOpenedMediaForDownloadsStore(message);
+                if (DownloadController.markOpenedMediaForDownloadsStore(message)
+                        && getDownloadController().isMessageDownloadingFile(message)) {
+                    getDownloadController().startDownloadFile(
+                            getDownloadController().getActiveDownloadDocument(message),
+                            message
+                    );
+                }
             } else {
                 message.putInDownloadsStore = true;
             }

@@ -33,11 +33,14 @@ import org.telegram.ui.LaunchActivity;
 import java.io.File;
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Locale;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 import top.nkbe.niagram.filters.AyuFilter;
+import top.nkbe.niagram.helpers.DownloadTrackingPolicyHelper;
 import top.nkbe.niagram.utils.AndroidUtil;
 
 public class DownloadController extends BaseController implements NotificationCenter.NotificationCenterDelegate {
@@ -88,6 +91,8 @@ public class DownloadController extends BaseController implements NotificationCe
     public final ArrayList<MessageObject> downloadingFiles = new ArrayList<>();
     public final ArrayList<MessageObject> recentDownloadingFiles = new ArrayList<>();
     public final ConcurrentHashMap<Integer, MessageObject> unviewedDownloads = new ConcurrentHashMap<>();
+    private final Set<Long> trackedDownloadDocIds = Collections.newSetFromMap(new ConcurrentHashMap<>());
+    private final Set<Long> downloadedAltMessageKeys = Collections.newSetFromMap(new ConcurrentHashMap<>());
 
     public static class Preset {
         public int[] mask = new int[4];
@@ -1529,20 +1534,278 @@ public class DownloadController extends BaseController implements NotificationCe
         return true;
     }
 
+    public static boolean isAuxiliaryVideoDocument(TLRPC.Document document) {
+        return document != null && DownloadTrackingPolicyHelper.isAuxiliaryVideoDocumentMime(document.mime_type);
+    }
+
+    private static ArrayList<TLRPC.Document> collectPlayableAltDocuments(MessageObject messageObject) {
+        ArrayList<TLRPC.Document> result = new ArrayList<>();
+        if (messageObject == null) {
+            return result;
+        }
+        TLRPC.Document primary = messageObject.getDocument();
+        long primaryId = primary != null ? primary.id : 0;
+        TLRPC.Document fastDoc = messageObject.getDocumentFast();
+        if (fastDoc != null && fastDoc.id != 0 && fastDoc.id != primaryId && !isAuxiliaryVideoDocument(fastDoc)) {
+            result.add(fastDoc);
+        }
+        if (messageObject.messageOwner != null && messageObject.messageOwner.media != null && messageObject.messageOwner.media.alt_documents != null) {
+            ArrayList<TLRPC.Document> alts = messageObject.messageOwner.media.alt_documents;
+            for (int i = 0; i < alts.size(); i++) {
+                TLRPC.Document alt = alts.get(i);
+                if (alt == null || alt.id == 0 || alt.id == primaryId || isAuxiliaryVideoDocument(alt)) {
+                    continue;
+                }
+                boolean duplicate = false;
+                for (int j = 0; j < result.size(); j++) {
+                    if (result.get(j).id == alt.id) {
+                        duplicate = true;
+                        break;
+                    }
+                }
+                if (!duplicate) {
+                    result.add(alt);
+                }
+            }
+        }
+        return result;
+    }
+
+    private static long[] extractPlayableAltDocIds(MessageObject messageObject) {
+        ArrayList<TLRPC.Document> alts = collectPlayableAltDocuments(messageObject);
+        if (alts.isEmpty()) {
+            return null;
+        }
+        long[] ids = new long[alts.size()];
+        for (int i = 0; i < alts.size(); i++) {
+            ids[i] = alts.get(i).id;
+        }
+        return ids;
+    }
+
+    public static boolean isDocumentForMessage(TLRPC.Document document, MessageObject messageObject) {
+        if (document == null || messageObject == null) {
+            return false;
+        }
+        TLRPC.Document primary = messageObject.getDocument();
+        long primaryId = primary != null ? primary.id : 0;
+        return DownloadTrackingPolicyHelper.isDocumentBelongingToMessage(
+                document.id,
+                primaryId,
+                extractPlayableAltDocIds(messageObject),
+                document.mime_type
+        );
+    }
+
+    public static boolean isTrackableDocumentForMessage(TLRPC.Document document, MessageObject messageObject) {
+        if (document == null || messageObject == null || messageObject.messageOwner == null) {
+            return false;
+        }
+        return shouldTrackOpenedMediaInDownloadsStore(
+                messageObject.isAnyKindOfSticker(),
+                DialogObject.isEncryptedDialog(messageObject.getDialogId()),
+                messageObject.messageOwner.ttl
+        ) && isDocumentForMessage(document, messageObject);
+    }
+
+    public boolean hasTrackedDocument(long docId) {
+        return docId != 0 && trackedDownloadDocIds.contains(docId);
+    }
+
+    private void addTrackedDocIdsForMessage(MessageObject messageObject) {
+        if (messageObject == null) {
+            return;
+        }
+        TLRPC.Document primary = messageObject.getDocument();
+        if (primary != null && primary.id != 0) {
+            trackedDownloadDocIds.add(primary.id);
+        }
+        ArrayList<TLRPC.Document> alts = collectPlayableAltDocuments(messageObject);
+        for (int i = 0; i < alts.size(); i++) {
+            trackedDownloadDocIds.add(alts.get(i).id);
+        }
+    }
+
+    private void refreshTrackedDownloadDocIds() {
+        java.util.HashSet<Long> activeIds = new java.util.HashSet<>();
+        for (int i = 0; i < downloadingFiles.size(); i++) {
+            MessageObject obj = downloadingFiles.get(i);
+            if (obj == null) {
+                continue;
+            }
+            TLRPC.Document primary = obj.getDocument();
+            if (primary != null && primary.id != 0) {
+                activeIds.add(primary.id);
+            }
+            ArrayList<TLRPC.Document> alts = collectPlayableAltDocuments(obj);
+            for (int j = 0; j < alts.size(); j++) {
+                activeIds.add(alts.get(j).id);
+            }
+        }
+        trackedDownloadDocIds.addAll(activeIds);
+        trackedDownloadDocIds.retainAll(activeIds);
+    }
+
+    public boolean hasCachedAltFileFlag(MessageObject messageObject) {
+        if (messageObject == null) {
+            return false;
+        }
+        TLRPC.Document primary = messageObject.getDocument();
+        return primary != null && primary.id != 0 && downloadedAltMessageKeys.contains(primary.id);
+    }
+
+    public TLRPC.Document getActiveDownloadDocument(MessageObject messageObject) {
+        if (messageObject == null) {
+            return null;
+        }
+        TLRPC.Document primary = messageObject.getDocument();
+        FileLoader fileLoader = getFileLoader();
+        boolean primaryLoading = primary != null && fileLoader.isLoadingFile(FileLoader.getAttachFileName(primary));
+        ArrayList<TLRPC.Document> playableAlts = collectPlayableAltDocuments(messageObject);
+        boolean[] altLoading = null;
+        if (!playableAlts.isEmpty()) {
+            altLoading = new boolean[playableAlts.size()];
+            for (int i = 0; i < playableAlts.size(); i++) {
+                altLoading[i] = fileLoader.isLoadingFile(FileLoader.getAttachFileName(playableAlts.get(i)));
+            }
+        }
+        int idx = DownloadTrackingPolicyHelper.selectTrackedDocumentIndex(primaryLoading, altLoading, false, null);
+        return idx >= 0 && idx < playableAlts.size() ? playableAlts.get(idx) : primary;
+    }
+
+    public String getActiveDownloadFileName(MessageObject messageObject) {
+        TLRPC.Document doc = getActiveDownloadDocument(messageObject);
+        if (doc != null) {
+            return FileLoader.getAttachFileName(doc);
+        }
+        return messageObject != null ? messageObject.getFileName() : null;
+    }
+
+    public boolean isMessageDownloadingFile(MessageObject messageObject) {
+        if (messageObject == null) {
+            return false;
+        }
+        FileLoader fileLoader = getFileLoader();
+        TLRPC.Document primary = messageObject.getDocument();
+        if (primary != null && fileLoader.isLoadingFile(FileLoader.getAttachFileName(primary))) {
+            return true;
+        }
+        ArrayList<TLRPC.Document> playableAlts = collectPlayableAltDocuments(messageObject);
+        for (int i = 0; i < playableAlts.size(); i++) {
+            if (fileLoader.isLoadingFile(FileLoader.getAttachFileName(playableAlts.get(i)))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public boolean hasMessageDownloadedAltFile(MessageObject messageObject) {
+        if (messageObject == null) {
+            return false;
+        }
+        ArrayList<TLRPC.Document> playableAlts = collectPlayableAltDocuments(messageObject);
+        boolean found = false;
+        if (!playableAlts.isEmpty()) {
+            FileLoader fileLoader = getFileLoader();
+            for (int i = 0; i < playableAlts.size(); i++) {
+                TLRPC.Document altDoc = playableAlts.get(i);
+                File path1 = fileLoader.getPathToAttach(altDoc, false);
+                if (path1 != null && path1.exists()) {
+                    found = true;
+                    break;
+                }
+                File path2 = fileLoader.getPathToAttach(altDoc, true);
+                if (path2 != null && path2.exists()) {
+                    found = true;
+                    break;
+                }
+            }
+        }
+        TLRPC.Document primary = messageObject.getDocument();
+        if (primary != null && primary.id != 0) {
+            if (found) {
+                downloadedAltMessageKeys.add(primary.id);
+            } else {
+                downloadedAltMessageKeys.remove(primary.id);
+            }
+        }
+        return found;
+    }
+
+    public boolean hasMessageDownloadedFile(MessageObject messageObject) {
+        if (messageObject == null || messageObject.messageOwner == null) {
+            return false;
+        }
+        if (!TextUtils.isEmpty(messageObject.messageOwner.attachPath)) {
+            File attachFile = new File(messageObject.messageOwner.attachPath);
+            if (attachFile.exists()) {
+                return true;
+            }
+        }
+        File primaryFile = getFileLoader().getPathToMessage(messageObject.messageOwner);
+        if (primaryFile != null && primaryFile.exists()) {
+            return true;
+        }
+        return hasMessageDownloadedAltFile(messageObject);
+    }
+
+    public void cancelMessageDownloads(MessageObject messageObject, boolean deleteFile) {
+        if (messageObject == null) {
+            return;
+        }
+        FileLoader fileLoader = getFileLoader();
+        TLRPC.Document primary = messageObject.getDocument();
+        if (primary != null) {
+            fileLoader.cancelLoadFile(primary, deleteFile);
+        }
+        ArrayList<TLRPC.Document> playableAlts = collectPlayableAltDocuments(messageObject);
+        for (int i = 0; i < playableAlts.size(); i++) {
+            TLRPC.Document altDoc = playableAlts.get(i);
+            if (deleteFile || fileLoader.isLoadingFile(FileLoader.getAttachFileName(altDoc))) {
+                fileLoader.cancelLoadFile(altDoc, deleteFile);
+            }
+        }
+    }
+
     public void startDownloadFile(TLRPC.Document document, MessageObject parentObject) {
         if (parentObject == null) {
             return;
         }
-        TLRPC.Document parentDocument = parentObject.getDocument();
+        TLRPC.Document primaryDocument = parentObject.getDocument();
+        final TLRPC.Document parentDocument = primaryDocument != null ? primaryDocument : document;
         if (parentDocument == null) {
             return;
         }
-        AndroidUtilities.runOnUIThread(() -> {
-            if (parentDocument == null) {
+        if (document != null) {
+            if (!isTrackableDocumentForMessage(document, parentObject)) {
                 return;
             }
-            boolean contains = false;
+        } else if (parentObject.messageOwner == null || !shouldTrackOpenedMediaInDownloadsStore(
+                parentObject.isAnyKindOfSticker(),
+                DialogObject.isEncryptedDialog(parentObject.getDialogId()),
+                parentObject.messageOwner.ttl
+        )) {
+            return;
+        }
+        addTrackedDocIdsForMessage(parentObject);
+        if (document != null && document.id != 0) {
+            trackedDownloadDocIds.add(document.id);
+        }
+        AndroidUtilities.runOnUIThread(() -> {
+            boolean inDownloading = false;
+            for (int i = 0; i < downloadingFiles.size(); i++) {
+                MessageObject messageObject = downloadingFiles.get(i);
+                if (messageObject == null) {
+                    continue;
+                }
+                TLRPC.Document document1 = messageObject.getDocument();
+                if (document1 != null && document1.id == parentDocument.id) {
+                    inDownloading = true;
+                    break;
+                }
+            }
 
+            int recentIndex = -1;
             for (int i = 0; i < recentDownloadingFiles.size(); i++) {
                 MessageObject messageObject = recentDownloadingFiles.get(i);
                 if (messageObject == null) {
@@ -1550,25 +1813,18 @@ public class DownloadController extends BaseController implements NotificationCe
                 }
                 TLRPC.Document document1 = messageObject.getDocument();
                 if (document1 != null && document1.id == parentDocument.id) {
-                    contains = true;
+                    recentIndex = i;
                     break;
                 }
             }
 
-            if (!contains) {
-                for (int i = 0; i < downloadingFiles.size(); i++) {
-                    MessageObject messageObject = downloadingFiles.get(i);
-                    if (messageObject == null) {
-                        continue;
-                    }
-                    TLRPC.Document document1 = messageObject.getDocument();
-                    if (document1 != null && document1.id == parentDocument.id) {
-                        contains = true;
-                        break;
-                    }
-                }
+            boolean isActivelyLoading = isMessageDownloadingFile(parentObject)
+                    || (document != null && getFileLoader().isLoadingFile(FileLoader.getAttachFileName(document)));
+            if (DownloadTrackingPolicyHelper.shouldPromoteRecentToDownloading(inDownloading, recentIndex >= 0, isActivelyLoading)) {
+                recentDownloadingFiles.remove(recentIndex);
+                downloadedAltMessageKeys.remove(parentDocument.id);
             }
-            if (!contains) {
+            if (DownloadTrackingPolicyHelper.shouldAddToDownloading(inDownloading, recentIndex >= 0, isActivelyLoading)) {
                 downloadingFiles.add(0, parentObject);
                 getMessagesStorage().getStorageQueue().postRunnable(() -> {
                     try {
@@ -1577,8 +1833,8 @@ public class DownloadController extends BaseController implements NotificationCe
 
                         SQLitePreparedStatement state = getMessagesStorage().getDatabase().executeFast("REPLACE INTO downloading_documents VALUES(?, ?, ?, ?, ?)");
                         state.bindByteBuffer(1, data);
-                        state.bindInteger(2, parentObject.getDocument().dc_id);
-                        state.bindLong(3, parentObject.getDocument().id);
+                        state.bindInteger(2, parentDocument.dc_id);
+                        state.bindLong(3, parentDocument.id);
                         state.bindInteger(4, 0);
                         state.bindLong(5, System.currentTimeMillis());
 
@@ -1590,41 +1846,78 @@ public class DownloadController extends BaseController implements NotificationCe
                     }
                 });
             }
+            refreshTrackedDownloadDocIds();
             getNotificationCenter().postNotificationName(NotificationCenter.onDownloadingFilesChanged);
         });
     }
 
     public void onDownloadComplete(MessageObject parentObject) {
-        if (parentObject == null || parentObject.getDocument() == null) {
+        onDownloadComplete(parentObject, null);
+    }
+
+    public void onDownloadComplete(MessageObject parentObject, TLRPC.Document completedDocument) {
+        if (completedDocument != null && isAuxiliaryVideoDocument(completedDocument)) {
             return;
         }
-        TLRPC.Document document = parentObject.getDocument();
+        if (completedDocument != null && parentObject != null && !isDocumentForMessage(completedDocument, parentObject)) {
+            return;
+        }
+        if (parentObject == null && completedDocument == null) {
+            return;
+        }
+        final TLRPC.Document parentDocument = parentObject != null ? parentObject.getDocument() : null;
+        if (parentDocument == null && completedDocument == null) {
+            return;
+        }
         AndroidUtilities.runOnUIThread(() -> {
-            boolean removed = false;
+            int matchedIndex = -1;
             for (int i = 0; i < downloadingFiles.size(); i++) {
-                if (downloadingFiles.get(i).getDocument() != null && downloadingFiles.get(i).getDocument().id == document.id) {
-                    downloadingFiles.remove(i);
-                    removed = true;
+                MessageObject item = downloadingFiles.get(i);
+                if (item == null) {
+                    continue;
+                }
+                TLRPC.Document itemDoc = item.getDocument();
+                if ((parentDocument != null && itemDoc != null && itemDoc.id == parentDocument.id)
+                        || (completedDocument != null && isDocumentForMessage(completedDocument, item))) {
+                    matchedIndex = i;
                     break;
                 }
             }
 
-            if (removed) {
-                boolean contains = false;
-                for (int i = 0; i < recentDownloadingFiles.size(); i++) {
-                    if (recentDownloadingFiles.get(i).getDocument() != null && recentDownloadingFiles.get(i).getDocument().id == document.id) {
-                        contains = true;
-                        break;
-                    }
-                }
-                if (!contains) {
-                    recentDownloadingFiles.add(0, parentObject);
-                    putToUnviewedDownloads(parentObject);
-                }
+            if (matchedIndex < 0) {
+                return;
+            }
+            MessageObject matched = downloadingFiles.get(matchedIndex);
+            if (isMessageDownloadingFile(matched)) {
                 getNotificationCenter().postNotificationName(NotificationCenter.onDownloadingFilesChanged);
+                return;
+            }
+            downloadingFiles.remove(matchedIndex);
+
+            TLRPC.Document primaryDoc = matched.getDocument() != null ? matched.getDocument() : parentDocument;
+            if (completedDocument != null && primaryDoc != null && completedDocument.id != primaryDoc.id) {
+                downloadedAltMessageKeys.add(primaryDoc.id);
+            }
+            boolean contains = false;
+            for (int i = 0; i < recentDownloadingFiles.size(); i++) {
+                TLRPC.Document recentDoc = recentDownloadingFiles.get(i).getDocument();
+                if (recentDoc != null && primaryDoc != null && recentDoc.id == primaryDoc.id) {
+                    contains = true;
+                    break;
+                }
+            }
+            if (!contains) {
+                recentDownloadingFiles.add(0, matched);
+                putToUnviewedDownloads(matched);
+            }
+            refreshTrackedDownloadDocIds();
+            getNotificationCenter().postNotificationName(NotificationCenter.onDownloadingFilesChanged);
+            if (primaryDoc != null) {
+                final int dcId = primaryDoc.dc_id;
+                final long docId = primaryDoc.id;
                 getMessagesStorage().getStorageQueue().postRunnable(() -> {
                     try {
-                        String req = String.format(Locale.ENGLISH, "UPDATE downloading_documents SET state = 1, date = %d WHERE hash = %d AND id = %d", System.currentTimeMillis(), parentObject.getDocument().dc_id,  parentObject.getDocument().id);
+                        String req = String.format(Locale.ENGLISH, "UPDATE downloading_documents SET state = 1, date = %d WHERE hash = %d AND id = %d", System.currentTimeMillis(), dcId, docId);
                         getMessagesStorage().getDatabase().executeFast(req).stepThis().dispose();
                         getMessagesStorage().getDatabase().executeFast("DELETE FROM downloading_documents WHERE state = 1 AND rowid NOT IN (SELECT rowid FROM downloading_documents WHERE state = 1 ORDER BY date DESC LIMIT 100)").stepThis().dispose();
                     } catch (Exception e) {
@@ -1633,45 +1926,67 @@ public class DownloadController extends BaseController implements NotificationCe
                 });
             }
         });
-
-
     }
 
     public void onDownloadFail(MessageObject parentObject, int reason) {
-        if (parentObject == null) {
+        onDownloadFail(parentObject, null, reason);
+    }
+
+    public void onDownloadFail(MessageObject parentObject, TLRPC.Document failedDocument, int reason) {
+        if (failedDocument != null && isAuxiliaryVideoDocument(failedDocument)) {
             return;
         }
-
+        if (failedDocument != null && parentObject != null && !isDocumentForMessage(failedDocument, parentObject)) {
+            return;
+        }
+        if (parentObject == null && failedDocument == null) {
+            return;
+        }
+        final TLRPC.Document parentDocument = parentObject != null ? parentObject.getDocument() : null;
         AndroidUtilities.runOnUIThread(() -> {
-            boolean removed = false;
-            TLRPC.Document parentDocument = parentObject.getDocument();
+            int matchedIndex = -1;
             for (int i = 0; i < downloadingFiles.size(); i++) {
-                TLRPC.Document downloadingDocument = downloadingFiles.get(i).getDocument();
-                if (downloadingDocument == null || parentDocument != null && downloadingDocument.id == parentDocument.id) {
-                    downloadingFiles.remove(i);
-                    removed = true;
+                MessageObject item = downloadingFiles.get(i);
+                if (item == null) {
+                    continue;
+                }
+                TLRPC.Document downloadingDocument = item.getDocument();
+                if (downloadingDocument == null
+                        || (parentDocument != null && downloadingDocument.id == parentDocument.id)
+                        || (failedDocument != null && isDocumentForMessage(failedDocument, item))) {
+                    matchedIndex = i;
                     break;
                 }
             }
-            if (removed) {
-                getNotificationCenter().postNotificationName(NotificationCenter.onDownloadingFilesChanged);
-                if (reason == 0 && !parentObject.isAyuDeleted()) {
-                    NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.showBulletin, Bulletin.TYPE_ERROR, LocaleController.formatString("MessageNotFound", R.string.MessageNotFound));
-                } else if (reason == -1) {
-                    LaunchActivity.checkFreeDiscSpaceStatic(2);
-                }
+            if (matchedIndex < 0) {
+                return;
             }
-        });
-
-        getMessagesStorage().getStorageQueue().postRunnable(() -> {
-            try {
-                SQLitePreparedStatement state = getMessagesStorage().getDatabase().executeFast("DELETE FROM downloading_documents WHERE hash = ? AND id = ?");
-                state.bindInteger(1, parentObject.getDocument().dc_id);
-                state.bindLong(2, parentObject.getDocument().id);
-                state.step();
-                state.dispose();
-            } catch (Exception e) {
-                FileLog.e(e);
+            MessageObject matched = downloadingFiles.get(matchedIndex);
+            if (isMessageDownloadingFile(matched)) {
+                getNotificationCenter().postNotificationName(NotificationCenter.onDownloadingFilesChanged);
+                return;
+            }
+            downloadingFiles.remove(matchedIndex);
+            refreshTrackedDownloadDocIds();
+            getNotificationCenter().postNotificationName(NotificationCenter.onDownloadingFilesChanged);
+            if (reason == 0 && !matched.isAyuDeleted()) {
+                NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.showBulletin, Bulletin.TYPE_ERROR, LocaleController.formatString("MessageNotFound", R.string.MessageNotFound));
+            } else if (reason == -1) {
+                LaunchActivity.checkFreeDiscSpaceStatic(2);
+            }
+            final TLRPC.Document dbDoc = matched.getDocument() != null ? matched.getDocument() : failedDocument;
+            if (dbDoc != null) {
+                getMessagesStorage().getStorageQueue().postRunnable(() -> {
+                    try {
+                        SQLitePreparedStatement state = getMessagesStorage().getDatabase().executeFast("DELETE FROM downloading_documents WHERE hash = ? AND id = ?");
+                        state.bindInteger(1, dbDoc.dc_id);
+                        state.bindLong(2, dbDoc.id);
+                        state.step();
+                        state.dispose();
+                    } catch (Exception e) {
+                        FileLog.e(e);
+                    }
+                });
             }
         });
     }
@@ -1740,13 +2055,45 @@ public class DownloadController extends BaseController implements NotificationCe
 
             getFileLoader().checkMediaExistance(downloadingMessages);
             getFileLoader().checkMediaExistance(recentlyDownloadedMessages);
+            for (int i = 0; i < downloadingMessages.size(); i++) {
+                hasMessageDownloadedAltFile(downloadingMessages.get(i));
+            }
+            for (int i = 0; i < recentlyDownloadedMessages.size(); i++) {
+                hasMessageDownloadedAltFile(recentlyDownloadedMessages.get(i));
+            }
 
             AndroidUtilities.runOnUIThread(() -> {
+                ArrayList<MessageObject> mergedDownloading = new ArrayList<>();
+                for (int i = 0; i < downloadingFiles.size(); i++) {
+                    MessageObject existing = downloadingFiles.get(i);
+                    if (existing == null) {
+                        continue;
+                    }
+                    TLRPC.Document existingDoc = existing.getDocument();
+                    boolean duplicate = false;
+                    if (existingDoc != null) {
+                        for (int j = 0; j < downloadingMessages.size(); j++) {
+                            TLRPC.Document loadedDoc = downloadingMessages.get(j).getDocument();
+                            if (loadedDoc != null && loadedDoc.id == existingDoc.id) {
+                                duplicate = true;
+                                break;
+                            }
+                        }
+                    }
+                    if (!duplicate) {
+                        mergedDownloading.add(existing);
+                    }
+                }
+                mergedDownloading.addAll(downloadingMessages);
                 downloadingFiles.clear();
-                downloadingFiles.addAll(downloadingMessages);
+                downloadingFiles.addAll(mergedDownloading);
 
                 recentDownloadingFiles.clear();
                 recentDownloadingFiles.addAll(recentlyDownloadedMessages);
+                refreshTrackedDownloadDocIds();
+                if (!downloadingFiles.isEmpty() || !recentDownloadingFiles.isEmpty()) {
+                    getNotificationCenter().postNotificationName(NotificationCenter.onDownloadingFilesChanged);
+                }
             });
         });
     }
@@ -1762,9 +2109,11 @@ public class DownloadController extends BaseController implements NotificationCe
     }
 
     public void updateFilesLoadingPriority() {
-        for (int i = downloadingFiles.size() - 1; i >= 0 ; i--) {
-            if (getFileLoader().isLoadingFile(downloadingFiles.get(i).getFileName())) {
-                getFileLoader().loadFile(downloadingFiles.get(i).getDocument(), downloadingFiles.get(i), FileLoader.PRIORITY_NORMAL_UP, 0);
+        for (int i = downloadingFiles.size() - 1; i >= 0; i--) {
+            MessageObject msg = downloadingFiles.get(i);
+            TLRPC.Document activeDoc = getActiveDownloadDocument(msg);
+            if (activeDoc != null && getFileLoader().isLoadingFile(FileLoader.getAttachFileName(activeDoc))) {
+                getFileLoader().loadFile(activeDoc, msg, FileLoader.PRIORITY_NORMAL_UP, 0);
             }
         }
     }
@@ -1784,9 +2133,13 @@ public class DownloadController extends BaseController implements NotificationCe
 
     public void deleteRecentFiles(ArrayList<MessageObject> messageObjects) {
         for (int i = 0; i < messageObjects.size(); i++) {
+            MessageObject messageObject = messageObjects.get(i);
+            if (messageObject == null) {
+                continue;
+            }
             boolean found = false;
             for (int j = 0; j < recentDownloadingFiles.size(); j++) {
-                if (messageObjects.get(i).getId() == recentDownloadingFiles.get(j).getId() && recentDownloadingFiles.get(j).getDialogId() == messageObjects.get(i).getDialogId()) {
+                if (messageObject.getId() == recentDownloadingFiles.get(j).getId() && recentDownloadingFiles.get(j).getDialogId() == messageObject.getDialogId()) {
                     recentDownloadingFiles.remove(j);
                     found = true;
                     break;
@@ -1794,30 +2147,58 @@ public class DownloadController extends BaseController implements NotificationCe
             }
             if (!found) {
                 for (int j = 0; j < downloadingFiles.size(); j++) {
-                    if (messageObjects.get(i).getId() == downloadingFiles.get(j).getId() && downloadingFiles.get(j).getDialogId() == messageObjects.get(i).getDialogId()) {
+                    if (messageObject.getId() == downloadingFiles.get(j).getId() && downloadingFiles.get(j).getDialogId() == messageObject.getDialogId()) {
                         downloadingFiles.remove(j);
                         found = true;
                         break;
                     }
                 }
             }
-            messageObjects.get(i).putInDownloadsStore = false;
-            FileLoader.getInstance(currentAccount).loadFile(messageObjects.get(i).getDocument(), messageObjects.get(i), FileLoader.PRIORITY_LOW, 0);
-            FileLoader.getInstance(currentAccount).cancelLoadFile(messageObjects.get(i).getDocument(), true);
+            messageObject.putInDownloadsStore = false;
+            TLRPC.Document primaryDoc = messageObject.getDocument();
+            if (primaryDoc != null && primaryDoc.id != 0) {
+                downloadedAltMessageKeys.remove(primaryDoc.id);
+            }
+            if (primaryDoc != null) {
+                FileLoader.getInstance(currentAccount).loadFile(primaryDoc, messageObject, FileLoader.PRIORITY_LOW, 0);
+            }
+            cancelMessageDownloads(messageObject, true);
         }
+        refreshTrackedDownloadDocIds();
         getNotificationCenter().postNotificationName(NotificationCenter.onDownloadingFilesChanged);
         getMessagesStorage().getStorageQueue().postRunnable(() -> {
             try {
                 SQLitePreparedStatement state = getMessagesStorage().getDatabase().executeFast("DELETE FROM downloading_documents WHERE hash = ? AND id = ?");
                 for (int i = 0; i < messageObjects.size(); i++) {
-                    state.requery();
-                    state.bindInteger(1, messageObjects.get(i).getDocument().dc_id);
-                    state.bindLong(2, messageObjects.get(i).getDocument().id);
-                    state.step();
+                    MessageObject msg = messageObjects.get(i);
+                    if (msg == null) {
+                        continue;
+                    }
+                    TLRPC.Document primaryDoc = msg.getDocument();
+                    if (primaryDoc != null) {
+                        state.requery();
+                        state.bindInteger(1, primaryDoc.dc_id);
+                        state.bindLong(2, primaryDoc.id);
+                        state.step();
+                    }
 
                     try {
-                        File file = FileLoader.getInstance(currentAccount).getPathToMessage(messageObjects.get(i).messageOwner);
-                        file.delete();
+                        File file = FileLoader.getInstance(currentAccount).getPathToMessage(msg.messageOwner);
+                        if (file != null) {
+                            file.delete();
+                        }
+                        ArrayList<TLRPC.Document> playableAlts = collectPlayableAltDocuments(msg);
+                        for (int j = 0; j < playableAlts.size(); j++) {
+                            TLRPC.Document altDoc = playableAlts.get(j);
+                            File alt1 = FileLoader.getInstance(currentAccount).getPathToAttach(altDoc, false);
+                            if (alt1 != null) {
+                                alt1.delete();
+                            }
+                            File alt2 = FileLoader.getInstance(currentAccount).getPathToAttach(altDoc, true);
+                            if (alt2 != null) {
+                                alt2.delete();
+                            }
+                        }
                     } catch (Exception e) {
                         FileLog.e(e);
                     }

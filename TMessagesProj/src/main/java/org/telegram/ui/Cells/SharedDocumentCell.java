@@ -509,12 +509,16 @@ public class SharedDocumentCell extends FrameLayout implements Theme.Colorable, 
         if (message == null || message.getDocument() == null) {
             return;
         }
+        TLRPC.Document activeDocument = DownloadController.getInstance(currentAccount).getActiveDownloadDocument(message);
+        if (activeDocument == null) {
+            activeDocument = message.getDocument();
+        }
         long date = (long) message.messageOwner.date * 1000;
         String fileSize = null;
         if (downloadedSize == 0) {
-            fileSize = AndroidUtilities.formatFileSize(message.getDocument().size);
+            fileSize = AndroidUtilities.formatFileSize(activeDocument.size);
         } else {
-            fileSize = String.format(Locale.ENGLISH, "%s / %s", AndroidUtilities.formatFileSize(downloadedSize), AndroidUtilities.formatFileSize(message.getDocument().size));
+            fileSize = String.format(Locale.ENGLISH, "%s / %s", AndroidUtilities.formatFileSize(downloadedSize), AndroidUtilities.formatFileSize(activeDocument.size));
         }
         if (viewType == VIEW_TYPE_GLOBAL_SEARCH) {
             CharSequence fromName = FilteredSearchView.createFromInfoString(message, true, 2, dateTextView.getPaint());
@@ -540,7 +544,11 @@ public class SharedDocumentCell extends FrameLayout implements Theme.Colorable, 
         }
         if (message != null && message.messageOwner.media != null) {
             loaded = false;
-            if (message.attachPathExists || message.mediaExists || !drawDownloadIcon) {
+            DownloadController downloadController = DownloadController.getInstance(currentAccount);
+            TLRPC.Document activeDocument = downloadController.getActiveDownloadDocument(message);
+            String fileName = FileLoader.getAttachFileName(activeDocument != null ? activeDocument : message.getDocument());
+            boolean isActivelyLoading = !TextUtils.isEmpty(fileName) && FileLoader.getInstance(currentAccount).isLoadingFile(fileName);
+            if (!isActivelyLoading && (message.attachPathExists || message.mediaExists || downloadController.hasCachedAltFileFlag(message) || !drawDownloadIcon)) {
                 statusImageView.setVisibility(INVISIBLE);
                 progressView.setVisibility(INVISIBLE);
 
@@ -554,9 +562,8 @@ public class SharedDocumentCell extends FrameLayout implements Theme.Colorable, 
                 loaded = true;
                 DownloadController.getInstance(currentAccount).removeLoadingFileObserver(this);
             } else {
-                String fileName = FileLoader.getAttachFileName(message.getDocument());
                 DownloadController.getInstance(currentAccount).addLoadingFileObserver(fileName, message, this);
-                loading = FileLoader.getInstance(currentAccount).isLoadingFile(fileName);
+                loading = isActivelyLoading;
                 statusImageView.setVisibility(VISIBLE);
                 statusDrawable.setCustomEndFrame(loading ? 15 : 0);
                 statusDrawable.setPlayInDirectionOfCustomEndFrame(true);

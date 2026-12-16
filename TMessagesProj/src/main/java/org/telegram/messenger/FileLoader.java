@@ -845,7 +845,12 @@ public class FileLoader extends BaseController {
             loadOperationPathsUI.put(fileName, new LoadOperationUIObject());
         }
 
-        if (document != null && parentObject instanceof MessageObject && ((MessageObject) parentObject).putInDownloadsStore && !((MessageObject) parentObject).isAnyKindOfSticker()) {
+        boolean trackInDownloadsStore = cacheType != 10
+                && document != null
+                && parentObject instanceof MessageObject
+                && ((MessageObject) parentObject).putInDownloadsStore
+                && DownloadController.isTrackableDocumentForMessage(document, (MessageObject) parentObject);
+        if (trackInDownloadsStore) {
             getDownloadController().startDownloadFile(document, (MessageObject) parentObject);
         }
 
@@ -855,6 +860,9 @@ public class FileLoader extends BaseController {
         priority = getPriorityValue(priority);
 
         if (operation != null) {
+            if (trackInDownloadsStore) {
+                operation.downloadStoreMessage = (MessageObject) parentObject;
+            }
             if (cacheType != 10 && operation.isPreloadVideoOperation()) {
                 operation.setIsPreloadVideoOperation(false);
             }
@@ -1012,19 +1020,26 @@ public class FileLoader extends BaseController {
                     checkDownloadQueue(operation, operation.getQueue(), 0);
                     return;
                 }
+                if (!operation.isPreloadVideoOperation()) {
+                    loadOperationPathsUI.remove(fileName);
+                }
                 FilePathDatabase.FileMeta fileMeta = getFileMetadataFromParent(currentAccount, parentObject);
                 if (fileMeta != null) {
                     getFileLoader().getFileDatabase().saveFileDialogId(finalFile, fileMeta);
                 }
-                if (parentObject instanceof MessageObject) {
-                    MessageObject messageObject = (MessageObject) parentObject;
-                    if (document != null && messageObject.putInDownloadsStore) {
-                        getDownloadController().onDownloadComplete(messageObject);
+                if (document != null && !operation.isPreloadVideoOperation() && !DownloadController.isAuxiliaryVideoDocument(document)) {
+                    MessageObject trackedMessage = operation.downloadStoreMessage != null
+                            ? operation.downloadStoreMessage
+                            : (parentObject instanceof MessageObject ? (MessageObject) parentObject : null);
+                    boolean matchesTrackedMessage = trackedMessage != null
+                            && trackedMessage.putInDownloadsStore
+                            && DownloadController.isDocumentForMessage(document, trackedMessage);
+                    if (matchesTrackedMessage || getDownloadController().hasTrackedDocument(document.id)) {
+                        getDownloadController().onDownloadComplete(matchesTrackedMessage ? trackedMessage : null, document);
                     }
                 }
 
                 if (!operation.isPreloadVideoOperation()) {
-                    loadOperationPathsUI.remove(fileName);
                     if (delegate != null) {
                         delegate.fileDidLoaded(fileName, finalFile, parentObject, finalType);
                     }
@@ -1041,8 +1056,15 @@ public class FileLoader extends BaseController {
                     delegate.fileDidFailedLoad(fileName, reason);
                 }
 
-                if (document != null && parentObject instanceof MessageObject && reason == 0) {
-                    getDownloadController().onDownloadFail((MessageObject) parentObject, reason);
+                if (document != null && reason == 0 && !DownloadController.isAuxiliaryVideoDocument(document)) {
+                    MessageObject trackedMessage = operation.downloadStoreMessage != null
+                            ? operation.downloadStoreMessage
+                            : (parentObject instanceof MessageObject ? (MessageObject) parentObject : null);
+                    boolean matchesTrackedMessage = trackedMessage != null
+                            && DownloadController.isDocumentForMessage(document, trackedMessage);
+                    if (matchesTrackedMessage || getDownloadController().hasTrackedDocument(document.id)) {
+                        getDownloadController().onDownloadFail(matchesTrackedMessage ? trackedMessage : null, document, reason);
+                    }
                 } else if (reason == -1) {
                     LaunchActivity.checkFreeDiscSpaceStatic(2);
                 }
@@ -1070,6 +1092,9 @@ public class FileLoader extends BaseController {
                 return getFileDatabase().isLocallyCreated(path);
             }
         };
+        if (trackInDownloadsStore) {
+            operation.downloadStoreMessage = (MessageObject) parentObject;
+        }
         operation.setDelegate(fileLoadOperationDelegate);
 
         loadOperationPaths.put(finalFileName, operation);
@@ -1182,7 +1207,17 @@ public class FileLoader extends BaseController {
     private static final FileLoadOperationStream pendingPlayerStream = () -> {};
 
     public void startVideoStream(TLRPC.Document document, Object parentObject) {
-        fileLoaderQueue.postRunnable(() -> loadFileInternal(document, null, null, null, null, parentObject, null, 0, FileStreamLoadOperation.getStreamPrioriy(document), pendingPlayerStream, 0, false, 0));
+        if (document == null) {
+            return;
+        }
+        String fileName = getAttachFileName(document);
+        Runnable runnable = () -> loadFileInternal(document, null, null, null, null, parentObject, null, 0, FileStreamLoadOperation.getStreamPrioriy(document), pendingPlayerStream, 0, false, 0);
+        if (!TextUtils.isEmpty(fileName) && !fileName.contains("" + Integer.MIN_VALUE)) {
+            LoadOperationUIObject uiObject = new FileLoader.LoadOperationUIObject();
+            uiObject.loadInternalRunnable = runnable;
+            loadOperationPathsUI.put(fileName, uiObject);
+        }
+        fileLoaderQueue.postRunnable(runnable);
     }
 
     protected FileLoadOperation loadStreamFile(final FileLoadOperationStream stream, final TLRPC.Document document, final ImageLocation location, final Object parentObject, final long offset, final boolean priority, int loadingPriority) {

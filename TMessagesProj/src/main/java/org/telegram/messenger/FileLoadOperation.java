@@ -240,6 +240,7 @@ public class FileLoadOperation {
     private boolean allowDisordererFileSave;
 
     public Object parentObject;
+    public volatile MessageObject downloadStoreMessage;
 
     private HashMap<Long, TLRPC.TL_fileHash> cdnHashes;
 

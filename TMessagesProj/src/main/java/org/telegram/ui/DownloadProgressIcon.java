@@ -174,7 +174,7 @@ public class DownloadProgressIcon extends View implements NotificationCenter.Not
         }
         currentListeners.clear();
         for (int i = 0; i < downloadController.downloadingFiles.size(); i++) {
-            String filename = downloadController.downloadingFiles.get(i).getFileName();
+            String filename = downloadController.getActiveDownloadFileName(downloadController.downloadingFiles.get(i));
             if (FileLoader.getInstance(currentAccount).isLoadingFile(filename)) {
                 ProgressObserver progressObserver = observerHashMap.get(filename);
                 if (progressObserver == null) {

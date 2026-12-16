@@ -138,6 +138,11 @@ public class SearchDownloadsContainer extends FrameLayout implements Notificatio
                 SharedDocumentCell cell = ((Cell) view).sharedDocumentCell;
                 MessageObject message = cell.getMessage();
                 TLRPC.Document document = message.getDocument();
+                DownloadController downloadController = DownloadController.getInstance(currentAccount);
+                TLRPC.Document activeDocument = downloadController.getActiveDownloadDocument(message);
+                if (activeDocument == null) {
+                    activeDocument = document;
+                }
                 if (cell.isLoaded()) {
                     if (message.isRoundVideo() || message.isVoice()) {
                         MediaController.getInstance().playMessage(message);
@@ -167,11 +172,11 @@ public class SearchDownloadsContainer extends FrameLayout implements Notificatio
                     AndroidUtilities.openDocument(message, parentActivity, parentFragment);
                 } else if (!cell.isLoading()) {
                     messageObject.putInDownloadsStore = true;
-                    AccountInstance.getInstance(UserConfig.selectedAccount).getFileLoader().loadFile(document, messageObject, FileLoader.PRIORITY_LOW, 0);
+                    AccountInstance.getInstance(UserConfig.selectedAccount).getFileLoader().loadFile(activeDocument, messageObject, FileLoader.PRIORITY_LOW, 0);
                     cell.updateFileExistIcon(true);
-                    DownloadController.getInstance(currentAccount).updateFilesLoadingPriority();
+                    downloadController.updateFilesLoadingPriority();
                 } else {
-                    AccountInstance.getInstance(UserConfig.selectedAccount).getFileLoader().cancelLoadFile(document);
+                    downloadController.cancelMessageDownloads(messageObject, false);
                     cell.updateFileExistIcon(true);
                 }
                 update(true);
@@ -257,15 +262,18 @@ public class SearchDownloadsContainer extends FrameLayout implements Notificatio
             FileLoader.getInstance(currentAccount).getCurrentLoadingFiles(currentLoadingFiles);
             FileLoader.getInstance(currentAccount).getRecentLoadingFiles(recentLoadingFiles);
 
+            DownloadController downloadController = DownloadController.getInstance(currentAccount);
             for (int i = 0; i < currentLoadingFiles.size(); i++) {
-                if (FileLoader.getInstance(currentAccount).getPathToMessage(currentLoadingFiles.get(i).messageOwner).exists()) {
-                    moveToRecent.add(currentLoadingFiles.get(i));
+                MessageObject item = currentLoadingFiles.get(i);
+                if (!downloadController.isMessageDownloadingFile(item) && downloadController.hasMessageDownloadedFile(item)) {
+                    moveToRecent.add(item);
                 }
             }
 
             for (int i = 0; i < recentLoadingFiles.size(); i++) {
-                if (!FileLoader.getInstance(currentAccount).getPathToMessage(recentLoadingFiles.get(i).messageOwner).exists()) {
-                    removeFromRecent.add(recentLoadingFiles.get(i));
+                MessageObject item = recentLoadingFiles.get(i);
+                if (!downloadController.hasMessageDownloadedFile(item)) {
+                    removeFromRecent.add(item);
                 }
             }
 
@@ -492,8 +500,9 @@ public class SearchDownloadsContainer extends FrameLayout implements Notificatio
             rowCount += currentLoadingFiles.size();
             downloadingFilesEndRow = rowCount;
 
+            DownloadController downloadController = DownloadController.getInstance(currentAccount);
             for (int i = 0; i < currentLoadingFiles.size(); i++) {
-                if (FileLoader.getInstance(currentAccount).isLoadingFile(currentLoadingFiles.get(i).getFileName())) {
+                if (downloadController.isMessageDownloadingFile(currentLoadingFiles.get(i))) {
                     hasCurrentDownload = true;
                     break;
                 }
@@ -551,13 +560,19 @@ public class SearchDownloadsContainer extends FrameLayout implements Notificatio
                         graySectionCell.setText(header, hasCurrentDownload ? LocaleController.getString(R.string.PauseAll) : LocaleController.getString(R.string.ResumeAll), new OnClickListener() {
                             @Override
                             public void onClick(View view) {
+                                DownloadController dc = DownloadController.getInstance(currentAccount);
                                 for (int i = 0; i < currentLoadingFiles.size(); i++) {
                                     MessageObject messageObject = currentLoadingFiles.get(i);
                                     if (hasCurrentDownload) {
-                                        AccountInstance.getInstance(UserConfig.selectedAccount).getFileLoader().cancelLoadFile(messageObject.getDocument());
+                                        dc.cancelMessageDownloads(messageObject, false);
                                     } else {
-                                        AccountInstance.getInstance(UserConfig.selectedAccount).getFileLoader().loadFile(messageObject.getDocument(), messageObject, FileLoader.PRIORITY_LOW, 0);
-                                        DownloadController.getInstance(currentAccount).updateFilesLoadingPriority();
+                                        messageObject.putInDownloadsStore = true;
+                                        TLRPC.Document doc = dc.getActiveDownloadDocument(messageObject);
+                                        if (doc == null) {
+                                            doc = messageObject.getDocument();
+                                        }
+                                        AccountInstance.getInstance(UserConfig.selectedAccount).getFileLoader().loadFile(doc, messageObject, FileLoader.PRIORITY_LOW, 0);
+                                        dc.updateFilesLoadingPriority();
                                     }
                                 }
                                 update(true);

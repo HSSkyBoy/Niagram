@@ -10683,7 +10683,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         }
         boolean showDownloads = false;
         for (int i = 0; i < getDownloadController().downloadingFiles.size(); i++) {
-            if (getFileLoader().isLoadingFile(getDownloadController().downloadingFiles.get(i).getFileName())) {
+            if (getDownloadController().isMessageDownloadingFile(getDownloadController().downloadingFiles.get(i))) {
                 showDownloads = true;
                 break;
             }

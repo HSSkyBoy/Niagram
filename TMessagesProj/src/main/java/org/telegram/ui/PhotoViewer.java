@@ -348,6 +348,7 @@ import kotlin.Unit;
 import top.nkbe.niagram.NekoXConfig;
 import top.nkbe.niagram.filters.AyuFilter;
 import top.nkbe.niagram.helpers.ChatsHelper;
+import top.nkbe.niagram.helpers.DownloadTrackingPolicyHelper;
 import top.nkbe.niagram.helpers.PhotoViewerMediaFilterHelper;
 import top.nkbe.niagram.llm.LlmConfig;
 import top.nkbe.niagram.translate.Translator;
@@ -5802,7 +5803,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                         return;
                     }
                     currentMessageObject.putInDownloadsStore = false;
-                    FileLoader.getInstance(currentAccount).cancelLoadFile(currentMessageObject.getDocument());
+                    DownloadController.getInstance(currentAccount).cancelMessageDownloads(currentMessageObject, false);
                     releasePlayer(false);
                     bottomLayout.setTag(1);
                     bottomLayout.setVisibility(View.VISIBLE);
@@ -10893,6 +10894,78 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         preparePlayer(videoUrises, uri, playWhenReady, preview, null, livePhoto, 0);
     }
 
+    private TLRPC.Document resolveTargetVideoDownloadDocument() {
+        if (currentMessageObject == null) {
+            return null;
+        }
+        if (videoPlayer != null) {
+            TLRPC.Document playingDoc = videoPlayer.getCurrentDocument();
+            if (playingDoc != null && !DownloadController.isAuxiliaryVideoDocument(playingDoc)) {
+                return playingDoc;
+            }
+        }
+        DownloadController dc = DownloadController.getInstance(currentAccount);
+        TLRPC.Document activeDoc = dc.getActiveDownloadDocument(currentMessageObject);
+        if (activeDoc != null && FileLoader.getInstance(currentAccount).isLoadingFile(FileLoader.getAttachFileName(activeDoc))) {
+            return activeDoc;
+        }
+        if (currentPlayingVideoQualityFiles != null && !currentPlayingVideoQualityFiles.isEmpty()) {
+            VideoPlayer.Quality saved = VideoPlayer.getSavedQuality(currentPlayingVideoQualityFiles, currentMessageObject);
+            if (saved != null && saved.getDownloadDocument() != null && !DownloadController.isAuxiliaryVideoDocument(saved.getDownloadDocument())) {
+                return saved.getDownloadDocument();
+            }
+            TLRPC.Document fallbackDoc = null;
+            for (int i = 0; i < currentPlayingVideoQualityFiles.size(); i++) {
+                VideoPlayer.Quality q = currentPlayingVideoQualityFiles.get(i);
+                TLRPC.Document candidate = q != null ? q.getDownloadDocument() : null;
+                if (candidate != null && !DownloadController.isAuxiliaryVideoDocument(candidate)) {
+                    if (q.original) {
+                        return candidate;
+                    }
+                    if (fallbackDoc == null) {
+                        fallbackDoc = candidate;
+                    }
+                }
+            }
+            if (fallbackDoc != null) {
+                return fallbackDoc;
+            }
+        }
+        return currentMessageObject.getDocument();
+    }
+
+    private void ensureVideoDownloadContinuesOnExit() {
+        if (currentMessageObject == null) {
+            return;
+        }
+        DownloadController dc = DownloadController.getInstance(currentAccount);
+        boolean anyPlayableLoading = dc.isMessageDownloadingFile(currentMessageObject);
+        boolean wasStreaming = (videoPlayer != null && videoPlayer.isStreaming())
+                || currentPlayingVideoQualityFiles != null
+                || (currentPlayingVideoFile != null && "tg".equalsIgnoreCase(currentPlayingVideoFile.getScheme()));
+        boolean anyPlayableCached = (currentPlayingVideoFile != null && "file".equalsIgnoreCase(currentPlayingVideoFile.getScheme()))
+                || (videoPlayer != null && videoPlayer.getFile() != null)
+                || dc.hasCachedAltFileFlag(currentMessageObject);
+        TLRPC.Document targetDoc = resolveTargetVideoDownloadDocument();
+        if (anyPlayableLoading) {
+            if (currentMessageObject.putInDownloadsStore || DownloadController.markOpenedMediaForDownloadsStore(currentMessageObject)) {
+                TLRPC.Document activeDoc = dc.getActiveDownloadDocument(currentMessageObject);
+                dc.startDownloadFile(activeDoc != null ? activeDoc : targetDoc, currentMessageObject);
+            }
+        } else if (DownloadTrackingPolicyHelper.shouldStartFallbackDownloadOnViewerExit(
+                currentMessageObject.putInDownloadsStore,
+                currentMessageObject.isVideo(),
+                currentMessageObject.mediaExists,
+                currentMessageObject.attachPathExists,
+                false,
+                anyPlayableCached,
+                wasStreaming,
+                targetDoc != null && !DownloadController.isAuxiliaryVideoDocument(targetDoc)
+        )) {
+            FileLoader.getInstance(currentAccount).loadFile(targetDoc, currentMessageObject, FileLoader.PRIORITY_NORMAL, 0);
+        }
+    }
+
     private void markCurrentVideoInDownloadsStore(boolean startTrackingNow) {
         if (currentMessageObject == null || !DownloadController.markOpenedMediaForDownloadsStore(currentMessageObject)) {
             return;
@@ -10900,15 +10973,23 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         if (!startTrackingNow) {
             return;
         }
-        TLRPC.Document doc = currentMessageObject.getDocument();
-        if (doc == null || currentMessageObject.mediaExists || currentMessageObject.attachPathExists) {
+        if (currentMessageObject.mediaExists || currentMessageObject.attachPathExists) {
             return;
         }
+        if (currentPlayingVideoFile != null && "file".equalsIgnoreCase(currentPlayingVideoFile.getScheme())) {
+            return;
+        }
+        TLRPC.Document doc = resolveTargetVideoDownloadDocument();
+        if (doc == null || DownloadController.isAuxiliaryVideoDocument(doc)) {
+            return;
+        }
+        DownloadController dc = DownloadController.getInstance(currentAccount);
         boolean isStreaming = currentPlayingVideoQualityFiles != null
                 || (currentPlayingVideoFile != null && "tg".equalsIgnoreCase(currentPlayingVideoFile.getScheme()));
-        String fileName = !TextUtils.isEmpty(currentFileNames[0]) ? currentFileNames[0] : FileLoader.getAttachFileName(doc);
-        if (isStreaming || FileLoader.getInstance(currentAccount).isLoadingFile(fileName)) {
-            DownloadController.getInstance(currentAccount).startDownloadFile(doc, currentMessageObject);
+        boolean isLoading = dc.isMessageDownloadingFile(currentMessageObject)
+                || (!TextUtils.isEmpty(currentFileNames[0]) && FileLoader.getInstance(currentAccount).isLoadingFile(currentFileNames[0]));
+        if (isStreaming || isLoading) {
+            dc.startDownloadFile(doc, currentMessageObject);
         }
     }
 
@@ -11478,6 +11559,9 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
     }
 
     private void releasePlayer(boolean onClose) {
+        if (onClose && !doneButtonPressed) {
+            ensureVideoDownloadContinuesOnExit();
+        }
         playerCaptionsQualityUri = null;
         AndroidUtilities.cancelRunOnUIThread(retryPlayerCaptionsVideo);
         if (playerCaptions != null) {
@@ -16473,6 +16557,10 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
             currentMessageObject = newMessageObject;
             if (newMessageObject != null) {
                 newMessageObject.openedInViewer = true;
+                DownloadController dc = DownloadController.getInstance(currentAccount);
+                if (dc.isMessageDownloadingFile(newMessageObject) && DownloadController.markOpenedMediaForDownloadsStore(newMessageObject)) {
+                    dc.startDownloadFile(dc.getActiveDownloadDocument(newMessageObject), newMessageObject);
+                }
             }
             isLivePhoto = newMessageObject.isLivePhoto();
             isVideo = newMessageObject.isVideo();
@@ -19096,6 +19184,9 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         if (isInline) {
             isInline = false;
             animationInProgress = 0;
+            if (!doneButtonPressed) {
+                ensureVideoDownloadContinuesOnExit();
+            }
             onPhotoClosed(object);
             containerView.setScaleX(1.0f);
             containerView.setScaleY(1.0f);
@@ -19497,7 +19588,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
             releasePlayer(true);
         }
         if (currentMessageObject != null && !currentMessageObject.putInDownloadsStore) {
-            FileLoader.getInstance(currentAccount).cancelLoadFile(currentMessageObject.getDocument());
+            DownloadController.getInstance(currentAccount).cancelMessageDownloads(currentMessageObject, false);
         }
         isVisible = false;
         isVisibleOrAnimating = false;
@@ -20283,9 +20374,10 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
 
     private void switchToNextIndex(int add, boolean init) {
         if (currentMessageObject != null) {
+            ensureVideoDownloadContinuesOnExit();
             releasePlayer(false);
             if (!currentMessageObject.putInDownloadsStore) {
-                FileLoader.getInstance(currentAccount).cancelLoadFile(currentMessageObject.getDocument());
+                DownloadController.getInstance(currentAccount).cancelMessageDownloads(currentMessageObject, false);
             }
         } else if (currentPageBlock != null) {
             final TLObject media = pageBlocksAdapter.getMedia(currentIndex);
@@ -21531,12 +21623,13 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         if (uri == null && videoUrises == null) {
             if (download) {
                 if (currentMessageObject != null) {
-                    if (!FileLoader.getInstance(currentAccount).isLoadingFile(currentFileNames[0])) {
+                    DownloadController dc = DownloadController.getInstance(currentAccount);
+                    if (!FileLoader.getInstance(currentAccount).isLoadingFile(currentFileNames[0]) && !dc.isMessageDownloadingFile(currentMessageObject)) {
                         DownloadController.markOpenedMediaForDownloadsStore(currentMessageObject);
                         FileLoader.getInstance(currentAccount).loadFile(currentMessageObject.getDocument(), currentMessageObject, FileLoader.PRIORITY_NORMAL, 0);
                     } else {
                         currentMessageObject.putInDownloadsStore = false;
-                        FileLoader.getInstance(currentAccount).cancelLoadFile(currentMessageObject.getDocument());
+                        dc.cancelMessageDownloads(currentMessageObject, false);
                     }
                 } else if (currentBotInlineResult != null) {
                     if (currentBotInlineResult.document != null) {
