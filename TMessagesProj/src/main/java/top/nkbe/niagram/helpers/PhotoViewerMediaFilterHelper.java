@@ -78,4 +78,32 @@ public final class PhotoViewerMediaFilterHelper {
         }
         return Math.max(0, keptBeforeOrAt - 1);
     }
+
+    /**
+     * Resolves the current item index after {@code prependedCount} older messages are inserted at
+     * index 0, verifying identity so pagination does not drift onto another video.
+     */
+    public static int resolvePrependedTargetIndex(
+            int previousIndex,
+            int prependedCount,
+            long[] dialogIds,
+            int[] messageIds,
+            long targetDialogId,
+            int targetMessageId,
+            boolean preferDialogMatch) {
+        if (messageIds == null || messageIds.length == 0) {
+            return 0;
+        }
+        int shifted = previousIndex >= 0 ? previousIndex + Math.max(0, prependedCount) : -1;
+        if (shifted >= 0 && shifted < messageIds.length && messageIds[shifted] == targetMessageId) {
+            if (!preferDialogMatch || dialogIds == null || shifted >= dialogIds.length || dialogIds[shifted] == targetDialogId) {
+                return shifted;
+            }
+        }
+        int matched = findMessageIndex(dialogIds, messageIds, targetDialogId, targetMessageId, preferDialogMatch);
+        if (matched >= 0) {
+            return matched;
+        }
+        return shifted >= 0 ? Math.min(shifted, messageIds.length - 1) : 0;
+    }
 }

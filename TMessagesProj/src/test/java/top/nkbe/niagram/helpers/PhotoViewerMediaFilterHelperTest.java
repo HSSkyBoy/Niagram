@@ -58,4 +58,20 @@ public class PhotoViewerMediaFilterHelperTest {
         boolean[] keepOnlyTarget = {false, false, false, true};
         assertEquals(0, PhotoViewerMediaFilterHelper.resolveOpeningIndex(3, keepOnlyTarget));
     }
+
+    @Test
+    public void resolvePrependedTargetIndex_preservesCurrentMediaAfterPrepend() {
+        long[] dialogIds = {-10L, -10L, -10L, -10L};
+        int[] messageIds = {90, 91, 101, 102};
+
+        assertEquals(3, PhotoViewerMediaFilterHelper.resolvePrependedTargetIndex(
+                1, 2, dialogIds, messageIds, -10L, 102, false));
+        assertEquals(3, PhotoViewerMediaFilterHelper.resolvePrependedTargetIndex(
+                -1, 2, dialogIds, messageIds, -10L, 102, false));
+
+        long[] mergedDialogs = {1L, 2L, 1L, 2L};
+        int[] mergedIds = {50, 50, 102, 102};
+        assertEquals(3, PhotoViewerMediaFilterHelper.resolvePrependedTargetIndex(
+                0, 2, mergedDialogs, mergedIds, 2L, 102, true));
+    }
 }

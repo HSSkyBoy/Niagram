@@ -4565,6 +4565,12 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                         if (!endReached[loadIndex]) {
                             loadingMoreImages = true;
                             MediaDataController.getInstance(currentAccount).loadMedia(loadIndex == 0 ? currentDialogId : mergeDialogId, 40, loadFromMaxId, 0, sharedMediaType, topicId, 1, classGuid, 0, currentFilterTag, null);
+                        } else {
+                            needSearchImageInArr = false;
+                            imagesArrTemp.clear();
+                            for (int a = 0; a < 2; a++) {
+                                imagesByIdsTemp[a].clear();
+                            }
                         }
                     }
                 } else {
@@ -4600,9 +4606,26 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                         }
                     } else {
                         if (added != 0) {
+                            MessageObject anchor = currentMessageObject;
                             int index = currentIndex;
                             currentIndex = -1;
-                            setImageIndex(index + added);
+                            int nextIndex;
+                            if (anchor != null && !imagesArr.isEmpty()) {
+                                final int count = imagesArr.size();
+                                final long[] dialogIds = new long[count];
+                                final int[] messageIds = new int[count];
+                                for (int i = 0; i < count; i++) {
+                                    MessageObject m = imagesArr.get(i);
+                                    dialogIds[i] = m.getDialogId();
+                                    messageIds[i] = m.getId();
+                                }
+                                nextIndex = PhotoViewerMediaFilterHelper.resolvePrependedTargetIndex(
+                                        index, added, dialogIds, messageIds,
+                                        anchor.getDialogId(), anchor.getId(), mergeDialogId != 0);
+                            } else {
+                                nextIndex = index + added;
+                            }
+                            setImageIndex(nextIndex);
                         } else {
                             totalImagesCount = imagesArr.size();
                             totalImagesCountMerge = 0;
@@ -14675,6 +14698,8 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         needCaptionLayout = false;
         containerView.setTag(1);
         playerAutoStarted = false;
+        playerWasPlaying = false;
+        dontAutoPlay = false;
         isCurrentVideo = false;
         shownControlsByEnd = false;
         imagesArr.clear();

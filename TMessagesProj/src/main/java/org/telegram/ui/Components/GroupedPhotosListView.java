@@ -93,10 +93,37 @@ public class GroupedPhotosListView extends View implements GestureDetector.OnGes
         backgroundPaint.setColor(0x7f000000);
     }
 
+    private void resetMotionState() {
+        currentGroupId = 0;
+        currentImage = 0;
+        nextImage = 0;
+        animateToItem = -1;
+        animateToItemFast = false;
+        animateAllLine = false;
+        moving = false;
+        scrolling = false;
+        stopedScrolling = false;
+        nextPhotoScrolling = -1;
+        ignoreChanges = false;
+        drawDx = 0;
+        animateToDX = 0;
+        animateToDXStart = 0;
+        moveLineProgress = 1.0f;
+        currentItemProgress = 1.0f;
+        nextItemProgress = 0.0f;
+        if (scroll != null && !scroll.isFinished()) {
+            scroll.abortAnimation();
+        }
+    }
+
     public void clear() {
         currentPhotos.clear();
         currentObjects.clear();
-        imagesToDraw.clear();
+        if (!imagesToDraw.isEmpty()) {
+            unusedReceivers.addAll(imagesToDraw);
+            imagesToDraw.clear();
+        }
+        resetMotionState();
     }
 
     public void fillList() {
@@ -860,9 +887,18 @@ public class GroupedPhotosListView extends View implements GestureDetector.OnGes
     }
 
     public void reset() {
+        if (showAnimator != null) {
+            showAnimator.cancel();
+            showAnimator = null;
+        }
+        if (hideAnimator != null) {
+            hideAnimator.cancel();
+            hideAnimator = null;
+        }
         hasPhotos = false;
         if (animationsEnabled) {
             drawAlpha = 0f;
         }
+        resetMotionState();
     }
 }
