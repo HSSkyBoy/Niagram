@@ -57,12 +57,12 @@ object UrlCleaner {
     private val YOUTUBE_HOSTS = setOf("youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com", "youtu.be")
     private val BILIBILI_HOSTS = setOf("bilibili.com", "www.bilibili.com", "m.bilibili.com", "b23.tv")
     private val TIKTOK_HOSTS = setOf("tiktok.com", "www.tiktok.com", "m.tiktok.com", "douyin.com", "www.douyin.com")
-    private val REDDIT_HOSTS = setOf("reddit.com", "www.reddit.com", "old.reddit.com", "new.reddit.com")
+    private val REDDIT_HOSTS = setOf("reddit.com", "www.reddit.com", "old.reddit.com", "new.reddit.com", "vxreddit.com")
     private val SPOTIFY_HOSTS = setOf("spotify.com", "open.spotify.com")
     private val TAOBAO_HOSTS = setOf("taobao.com", "tmall.com", "jd.com", "aliexpress.com")
     private val XIAOHONGSHU_HOSTS = setOf("xiaohongshu.com", "www.xiaohongshu.com", "xhslink.com")
     private val WEIBO_HOSTS = setOf("weibo.com", "www.weibo.com", "weibo.cn", "m.weibo.cn")
-    private val INSTAGRAM_HOSTS = setOf("instagram.com", "www.instagram.com")
+    private val INSTAGRAM_HOSTS = setOf("instagram.com", "www.instagram.com", "oginstagram.com")
 
     @JvmStatic
     fun clean(url: String?): String {

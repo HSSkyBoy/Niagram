@@ -169,7 +169,11 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
     private final AbstractConfigCell sendCommentAfterForwardRow = cellGroup.appendCell(new ConfigCellTextCheck(NyaConfig.sendCommentAfterForward));
     private final AbstractConfigCell showForwardTextEditRow = cellGroup.appendCell(new ConfigCellTextCheck(NyaConfig.INSTANCE.getShowForwardTextEdit()));
     private final AbstractConfigCell useChatAttachMediaMenuRow = cellGroup.appendCell(new ConfigCellTextCheck(NyaConfig.useChatAttachMediaMenu, getString(R.string.UseChatAttachEnterMenuNotice)));
-    private final AbstractConfigCell fixLinkPreviewRow = cellGroup.appendCell(new ConfigCellTextCheck(NyaConfig.INSTANCE.getFixLinkPreview(), "x.com -> fixupx.com"));
+    private final AbstractConfigCell embedFixerRow = cellGroup.appendCell(new ConfigCellTextCheck(NyaConfig.INSTANCE.getEmbedFixerEnabled(), getString(R.string.EmbedFixerNotice)));
+    private final AbstractConfigCell embedFixerXRow = cellGroup.appendCell(new ConfigCellTextCheck(NyaConfig.INSTANCE.getEmbedFixerX(), "x.com / twitter.com → fxtwitter.com"));
+    private final AbstractConfigCell embedFixerInstagramRow = cellGroup.appendCell(new ConfigCellTextCheck(NyaConfig.INSTANCE.getEmbedFixerInstagram(), "instagram.com → oginstagram.com"));
+    private final AbstractConfigCell embedFixerPixivRow = cellGroup.appendCell(new ConfigCellTextCheck(NyaConfig.INSTANCE.getEmbedFixerPixiv(), "pixiv.net → phixiv.net"));
+    private final AbstractConfigCell embedFixerRedditRow = cellGroup.appendCell(new ConfigCellTextCheck(NyaConfig.INSTANCE.getEmbedFixerReddit(), getString(R.string.EmbedFixerRedditNotice)));
     private final AbstractConfigCell cleanTrackingParamsRow = cellGroup.appendCell(new ConfigCellTextCheck(NyaConfig.INSTANCE.getCleanTrackingParams(), getString(R.string.CleanTrackingParamsNotice)));
     private final AbstractConfigCell disableLinkPreviewByDefaultRow = cellGroup.appendCell(new ConfigCellTextCheck(NyaConfig.disableLinkPreviewByDefault));
     private final AbstractConfigCell deleteChatForBothSidesRow = cellGroup.appendCell(new ConfigCellTextCheck(NyaConfig.INSTANCE.getDeleteChatForBothSides()));
@@ -594,6 +598,7 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
         }
         checkSkipOpenLinkConfirmRows();
         checkConfirmAVRows();
+        checkEmbedFixerRows();
         if (!NyaConfig.INSTANCE.getIosInputAppearance().Bool()) {
             cellGroup.rows.remove(compactInputSizeRow);
         }
@@ -650,6 +655,8 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
                 checkSkipOpenLinkConfirmRows();
             } else if (key.equals(NyaConfig.useChatAttachMediaMenu.getKey())) {
                 checkConfirmAVRows();
+            } else if (key.equals(NyaConfig.INSTANCE.getEmbedFixerEnabled().getKey())) {
+                checkEmbedFixerRows();
             } else if (key.equals(NyaConfig.INSTANCE.getShowEditedIcon().getKey())) {
                 if ((boolean) newValue) {
                     if (cellGroup.rows.contains(customEditedMessageRow)) {
@@ -1206,6 +1213,45 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
             if (rowIndex != -1) {
                 cellGroup.rows.remove(confirmAVRow);
                 listAdapter.notifyItemRemoved(rowIndex);
+            }
+        }
+        addRowsToMap(cellGroup);
+    }
+
+    private void checkEmbedFixerRows() {
+        boolean enabled = NyaConfig.INSTANCE.getEmbedFixerEnabled().Bool();
+        AbstractConfigCell[] childRows = new AbstractConfigCell[]{
+                embedFixerXRow,
+                embedFixerInstagramRow,
+                embedFixerPixivRow,
+                embedFixerRedditRow
+        };
+        if (listAdapter == null) {
+            if (!enabled) {
+                for (AbstractConfigCell row : childRows) {
+                    cellGroup.rows.remove(row);
+                }
+            }
+            return;
+        }
+        if (enabled) {
+            int insertIndex = cellGroup.rows.indexOf(embedFixerRow);
+            if (insertIndex != -1) {
+                for (int i = 0; i < childRows.length; i++) {
+                    AbstractConfigCell row = childRows[i];
+                    if (!cellGroup.rows.contains(row)) {
+                        cellGroup.rows.add(insertIndex + 1 + i, row);
+                        listAdapter.notifyItemInserted(insertIndex + 1 + i);
+                    }
+                }
+            }
+        } else {
+            for (AbstractConfigCell row : childRows) {
+                int rowIndex = cellGroup.rows.indexOf(row);
+                if (rowIndex != -1) {
+                    cellGroup.rows.remove(row);
+                    listAdapter.notifyItemRemoved(rowIndex);
+                }
             }
         }
         addRowsToMap(cellGroup);

@@ -514,6 +514,13 @@
     <string name="UnblockAllChannelsWarn">Are you sure you want to unblock **all channels**?</string>
     <string name="BlockChannelsUnavailable">Some channels are temporarily unavailable.</string>
     <string name="FixLinkPreview">Fix Link Preview</string>
+    <string name="EmbedFixerEnabled">URL Preview Enhancer</string>
+    <string name="EmbedFixerNotice">Fetch link previews through third-party proxy domains while keeping the original link text unchanged. Falls back to the original preview on failure.</string>
+    <string name="EmbedFixerX">X (Twitter)</string>
+    <string name="EmbedFixerInstagram">Instagram</string>
+    <string name="EmbedFixerPixiv">Pixiv</string>
+    <string name="EmbedFixerReddit">Reddit</string>
+    <string name="EmbedFixerRedditNotice">reddit.com → vxreddit.com (experimental, no description)</string>
     <string name="CleanTrackingParams">Clean Link Tracking Parameters</string>
     <string name="CleanTrackingParamsNotice">Automatically strip tracking parameters (UTM, si, fbclid, etc.) when opening or copying links.</string>
     <string name="NoQuoteForwardShort">No Quote</string>

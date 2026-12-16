@@ -499,6 +499,13 @@
     <string name="UnblockAllChannelsWarn">您確定要解除封鎖**所有頻道**嗎？</string>
     <string name="BlockChannelsUnavailable">某些頻道暫時無法顯示。</string>
     <string name="FixLinkPreview">修復連結預覽</string>
+    <string name="EmbedFixerEnabled">URL 預覽增強</string>
+    <string name="EmbedFixerNotice">僅改寫預覽抓取位址，保留原連結文字不變；預覽請求會經過第三方代理服務，抓取失敗時自動退回原預覽。</string>
+    <string name="EmbedFixerX">X (Twitter)</string>
+    <string name="EmbedFixerInstagram">Instagram</string>
+    <string name="EmbedFixerPixiv">Pixiv</string>
+    <string name="EmbedFixerReddit">Reddit</string>
+    <string name="EmbedFixerRedditNotice">reddit.com → vxreddit.com（實驗性，不含簡介）</string>
     <string name="CleanTrackingParams">自動清理連結追蹤參數</string>
     <string name="CleanTrackingParamsNotice">開啟或複製連結時，自動移除追蹤參數（如 UTM、si、fbclid 等）。</string>
     <string name="NoQuoteForwardShort">無引用</string>

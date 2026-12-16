@@ -415,13 +415,13 @@ import top.nkbe.niagram.filters.RegexFilterEditActivity;
 import org.telegram.ui.RestrictedLanguagesSelectActivity;
 import top.nkbe.niagram.helpers.ChatHeaderConfigHelper;
 import top.nkbe.niagram.helpers.ChatsHelper;
+import top.nkbe.niagram.helpers.EmbedFixerHelper;
 import top.nkbe.niagram.helpers.GlassConfigHelper;
 import top.nkbe.niagram.helpers.MessageHelper;
 import top.nkbe.niagram.helpers.TranslationLanguageHelper;
 import top.nkbe.niagram.helpers.ReactionLatencyHelper;
 import top.nkbe.niagram.helpers.TranscribeHelper;
 import top.nkbe.niagram.helpers.remote.EmojiHelper;
-import top.nkbe.niagram.helpers.remote.PagePreviewRulesHelper;
 import top.nkbe.niagram.llm.LlmConfig;
 import top.nkbe.niagram.menu.copy.CopyPopupWrapper;
 import top.nkbe.niagram.menu.forward.ForwardPopupWrapper;
@@ -1000,6 +1000,10 @@ public class ChatActivity extends BaseFragment implements
     public TLRPC.WebPage foundWebPage;
     private ArrayList<CharSequence> foundUrls;
     private String pendingLinkSearchString;
+    private long embedFixerPendingWebPageId;
+    private String embedFixerPendingFixerMessage;
+    private String embedFixerPendingFallbackMessage;
+    private String embedFixerPendingOriginalUrl;
     private Runnable pendingWebPageTimeoutRunnable;
     private Runnable waitingForCharaterEnterRunnable;
     private Runnable onChatMessagesLoaded;
@@ -16125,6 +16129,13 @@ public class ChatActivity extends BaseFragment implements
         }
     }
 
+    private void clearEmbedFixerPending() {
+        embedFixerPendingWebPageId = 0;
+        embedFixerPendingFixerMessage = null;
+        embedFixerPendingFallbackMessage = null;
+        embedFixerPendingOriginalUrl = null;
+    }
+
     private void editResetMediaManual() {
         if (editingMessageObject != null && editingMessageObject.messageOwner != null && editingMessageObject.messageOwner.media != null) {
             editingMessageObject.messageOwner.media.manual = false;
@@ -16158,6 +16169,7 @@ public class ChatActivity extends BaseFragment implements
         disableLinkPreview = disabled;
         if (disableLinkPreview) {
             cancelSearchLinks();
+            clearEmbedFixerPending();
             foundWebPage = null;
             if (chatActivityEnterView != null) {
                 chatActivityEnterView.setWebPage(null, false);
@@ -16208,6 +16220,7 @@ public class ChatActivity extends BaseFragment implements
                 }
             }
             pendingLinkSearchString = null;
+            clearEmbedFixerPending();
             foundUrls = null;
             foundWebPage = null;
             if (chatActivityEnterView != null) {
@@ -16264,6 +16277,7 @@ public class ChatActivity extends BaseFragment implements
                 foundUrls = urls;
                 if (urls == null) {
                     AndroidUtilities.runOnUIThread(() -> {
+                        clearEmbedFixerPending();
                         foundWebPage = null;
                         fallbackFieldPanel();
                     });
@@ -16275,6 +16289,7 @@ public class ChatActivity extends BaseFragment implements
                 String text = charSequence.toString().toLowerCase();
                 if (charSequence.length() < 13 || !text.contains("http://") && !text.contains("https://")) {
                     AndroidUtilities.runOnUIThread(() -> {
+                        clearEmbedFixerPending();
                         foundWebPage = null;
                         fallbackFieldPanel();
                     });
@@ -16304,19 +16319,19 @@ public class ChatActivity extends BaseFragment implements
                 return;
             }
 
-            final TL_account.getWebPagePreview req = new TL_account.getWebPagePreview();
-            if (textToCheck instanceof String) {
-                req.message = (String) textToCheck;
-            } else {
-                req.message = textToCheck.toString();
-            }
-            // na: page preview rules
-            if (NyaConfig.INSTANCE.getFixLinkPreview().Bool()) {
+            final String originalTextToCheck = textToCheck instanceof String
+                    ? (String) textToCheck
+                    : textToCheck.toString();
+            EmbedFixerHelper.PreviewFixerPlan fixerPlan = null;
+            if (currentEncryptedChat == null && EmbedFixerHelper.isEnabled()) {
                 try {
-                    req.message = PagePreviewRulesHelper.getInstance().doRegex(textToCheck);
+                    fixerPlan = EmbedFixerHelper.resolvePreviewFixer(urls, charSequence);
                 } catch (Exception ignored) {
                 }
             }
+            final EmbedFixerHelper.PreviewFixerPlan resolvedPlan = fixerPlan;
+            final TL_account.getWebPagePreview req = new TL_account.getWebPagePreview();
+            req.message = resolvedPlan != null ? resolvedPlan.fixerUrl : originalTextToCheck;
             if (foundWebPage != null && req.message.equals(foundWebPage.displayedText)) {
                 return;
             }
@@ -16325,20 +16340,34 @@ public class ChatActivity extends BaseFragment implements
                 if (waitingForWebpageId != myId) {
                     return;
                 }
-                if (success) {
+                if (success && (webpage instanceof TLRPC.TL_webPage || webpage instanceof TLRPC.TL_webPagePending)) {
                     foundWebPage = webpage;
-                    foundWebPage.display_url = req.message;
-                    if (foundWebPage instanceof TLRPC.TL_webPage || foundWebPage instanceof TLRPC.TL_webPagePending) {
-                        if (foundWebPage instanceof TLRPC.TL_webPagePending) {
-                            pendingLinkSearchString = req.message;
+                    foundWebPage.display_url = resolvedPlan != null ? resolvedPlan.originalUrl : req.message;
+                    foundWebPage.displayedText = req.message;
+                    if (foundWebPage instanceof TLRPC.TL_webPagePending) {
+                        pendingLinkSearchString = resolvedPlan != null ? resolvedPlan.originalUrl : req.message;
+                        if (resolvedPlan != null) {
+                            embedFixerPendingWebPageId = foundWebPage.id;
+                            embedFixerPendingFixerMessage = req.message;
+                            embedFixerPendingFallbackMessage = originalTextToCheck;
+                            embedFixerPendingOriginalUrl = resolvedPlan.originalUrl;
+                        } else {
+                            clearEmbedFixerPending();
                         }
-                        if (currentEncryptedChat != null && foundWebPage instanceof TLRPC.TL_webPagePending) {
-                            foundWebPage.url = req.message;
-                        }
-                        if (messagePreviewParams != null) {
-                            messagePreviewParams.updateLink(currentAccount, null, chatActivityEnterView.getFieldText(), replyingMessageObject == threadMessageObject ? null : replyingMessageObject, replyingQuote, editingMessageObject);
-                        }
-                        showFieldPanelForWebPage(true, foundWebPage, false);
+                    } else {
+                        clearEmbedFixerPending();
+                    }
+                    if (currentEncryptedChat != null && foundWebPage instanceof TLRPC.TL_webPagePending) {
+                        foundWebPage.url = req.message;
+                    }
+                    if (messagePreviewParams != null) {
+                        messagePreviewParams.updateLink(currentAccount, null, chatActivityEnterView.getFieldText(), replyingMessageObject == threadMessageObject ? null : replyingMessageObject, replyingQuote, editingMessageObject);
+                    }
+                    showFieldPanelForWebPage(true, foundWebPage, false);
+                } else {
+                    clearEmbedFixerPending();
+                    if (resolvedPlan != null && !TextUtils.isEmpty(originalTextToCheck) && !originalTextToCheck.equals(req.message)) {
+                        requestFallbackWebPagePreview(originalTextToCheck, myId);
                     } else {
                         if (foundWebPage != null) {
                             foundWebPage = null;
@@ -16346,14 +16375,52 @@ public class ChatActivity extends BaseFragment implements
                                 messagePreviewParams.updateLink(currentAccount, null, chatActivityEnterView.getFieldText(), replyingMessageObject == threadMessageObject ? null : replyingMessageObject, replyingQuote, editingMessageObject);
                             }
                             fallbackFieldPanel();
+                        } else if (!success) {
+                            foundWebPage = null;
+                            fallbackFieldPanel();
                         }
                     }
-                } else {
-                    foundWebPage = null;
-                    fallbackFieldPanel();
                 }
             }));
         });
+    }
+
+    private void requestFallbackWebPagePreview(final String fallbackMessage, final int requestId) {
+        if (foundWebPage != null) {
+            foundWebPage = null;
+            if (messagePreviewParams != null && chatActivityEnterView != null) {
+                messagePreviewParams.updateLink(currentAccount, null, chatActivityEnterView.getFieldText(), replyingMessageObject == threadMessageObject ? null : replyingMessageObject, replyingQuote, editingMessageObject);
+            }
+            fallbackFieldPanel();
+        }
+        final TL_account.getWebPagePreview fallbackReq = new TL_account.getWebPagePreview();
+        fallbackReq.message = fallbackMessage;
+        requestLinkPreviewCached(fallbackReq, (success, webpage) -> AndroidUtilities.runOnUIThread(() -> {
+            if (waitingForWebpageId != requestId) {
+                return;
+            }
+            if (success && (webpage instanceof TLRPC.TL_webPage || webpage instanceof TLRPC.TL_webPagePending)) {
+                foundWebPage = webpage;
+                foundWebPage.display_url = fallbackReq.message;
+                foundWebPage.displayedText = fallbackReq.message;
+                if (foundWebPage instanceof TLRPC.TL_webPagePending) {
+                    pendingLinkSearchString = fallbackReq.message;
+                }
+                if (currentEncryptedChat != null && foundWebPage instanceof TLRPC.TL_webPagePending) {
+                    foundWebPage.url = fallbackReq.message;
+                }
+                if (messagePreviewParams != null && chatActivityEnterView != null) {
+                    messagePreviewParams.updateLink(currentAccount, null, chatActivityEnterView.getFieldText(), replyingMessageObject == threadMessageObject ? null : replyingMessageObject, replyingQuote, editingMessageObject);
+                }
+                showFieldPanelForWebPage(true, foundWebPage, false);
+            } else {
+                foundWebPage = null;
+                if (messagePreviewParams != null && chatActivityEnterView != null) {
+                    messagePreviewParams.updateLink(currentAccount, null, chatActivityEnterView.getFieldText(), replyingMessageObject == threadMessageObject ? null : replyingMessageObject, replyingQuote, editingMessageObject);
+                }
+                fallbackFieldPanel();
+            }
+        }));
     }
 
     private HashMap<String, TLRPC.WebPage> lastLinkPreviewResults;
@@ -26622,7 +26689,19 @@ public class ChatActivity extends BaseFragment implements
                 for (int a = 0; a < hashMap.size(); a++) {
                     TLRPC.WebPage webPage = hashMap.valueAt(a);
                     if (webPage.id == foundWebPage.id) {
+                        final boolean isFixerPending = embedFixerPendingWebPageId != 0 && embedFixerPendingWebPageId == webPage.id;
+                        final String pendingFixerMsg = embedFixerPendingFixerMessage;
+                        final String pendingFallbackMsg = embedFixerPendingFallbackMessage;
+                        final String pendingOriginalUrl = embedFixerPendingOriginalUrl;
+                        clearEmbedFixerPending();
                         if (webPage instanceof TLRPC.TL_webPageEmpty) {
+                            if (isFixerPending && !TextUtils.isEmpty(pendingFallbackMsg)) {
+                                if (lastLinkPreviewResults != null && !TextUtils.isEmpty(pendingFixerMsg)) {
+                                    lastLinkPreviewResults.put(pendingFixerMsg, webPage);
+                                }
+                                requestFallbackWebPagePreview(pendingFallbackMsg, waitingForWebpageId);
+                                break;
+                            }
                             foundWebPage = null;
                             if (messagePreviewParams != null) {
                                 messagePreviewParams.updateLink(currentAccount, foundWebPage, chatActivityEnterView.getFieldText(), replyingMessageObject == threadMessageObject ? null : replyingMessageObject, replyingQuote, editingMessageObject);
@@ -26632,6 +26711,17 @@ public class ChatActivity extends BaseFragment implements
                             }
                             fallbackFieldPanel();
                         } else {
+                            if (isFixerPending) {
+                                if (!TextUtils.isEmpty(pendingOriginalUrl)) {
+                                    webPage.display_url = pendingOriginalUrl;
+                                }
+                                if (!TextUtils.isEmpty(pendingFixerMsg)) {
+                                    webPage.displayedText = pendingFixerMsg;
+                                    if (lastLinkPreviewResults != null) {
+                                        lastLinkPreviewResults.put(pendingFixerMsg, webPage);
+                                    }
+                                }
+                            }
                             foundWebPage = webPage;
                             if (messagePreviewParams != null) {
                                 messagePreviewParams.updateLink(currentAccount, foundWebPage, chatActivityEnterView.getFieldText(), replyingMessageObject == threadMessageObject ? null : replyingMessageObject, replyingQuote, editingMessageObject);

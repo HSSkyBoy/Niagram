@@ -239,6 +239,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import kotlin.Unit;
 import top.nkbe.niagram.helpers.ChatsHelper;
+import top.nkbe.niagram.helpers.EmbedFixerHelper;
 import top.nkbe.niagram.helpers.LinkPreviewStateHelper;
 import top.nkbe.niagram.llm.LlmConfig;
 import top.nkbe.niagram.utils.AndroidUtil;
@@ -12994,13 +12995,18 @@ public class ChatActivityEnterView extends FrameLayout implements
             editingMessageObject.editingMessage = message[0];
             editingMessageObject.editingMessageEntities = entities;
             editingMessageObject.editingMessageSearchWebPage = messageWebPageSearch;
+            boolean keepFixerSearch = messageWebPageSearch
+                    && !DialogObject.isEncryptedDialog(dialog_id)
+                    && (editingMessageObject.type == MessageObject.TYPE_TEXT || editingMessageObject.type == MessageObject.TYPE_EMOJIS)
+                    && message[0] != null
+                    && EmbedFixerHelper.resolveFastSendFixerUrl(message[0].toString(), entities) != null;
             if (parentFragment != null && parentFragment.getCurrentChat() != null && (editingMessageObject.type == MessageObject.TYPE_TEXT || editingMessageObject.type == MessageObject.TYPE_EMOJIS) && !ChatObject.canSendEmbed(parentFragment.getCurrentChat())) {
                 editingMessageObject.editingMessageSearchWebPage = false;
                 editingMessageObject.messageOwner.flags &=~ 512;
                 editingMessageObject.messageOwner.media = null;
             } else if (parentFragment != null && parentFragment.messagePreviewParams != null) {
                 if (parentFragment.foundWebPage instanceof TLRPC.TL_webPagePending) {
-                    editingMessageObject.editingMessageSearchWebPage = false;
+                    editingMessageObject.editingMessageSearchWebPage = keepFixerSearch;
                     if (editingMessageObject.type == MessageObject.TYPE_TEXT || editingMessageObject.type == MessageObject.TYPE_EMOJIS) {
                         editingMessageObject.messageOwner.media = new TLRPC.TL_messageMediaEmpty();
                         editingMessageObject.messageOwner.flags |= 512;
@@ -13011,7 +13017,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                     editingMessageObject.messageOwner.media = new TLRPC.TL_messageMediaWebPage();
                     editingMessageObject.messageOwner.media.webpage = parentFragment.messagePreviewParams.webpage;
                 } else {
-                    editingMessageObject.editingMessageSearchWebPage = false;
+                    editingMessageObject.editingMessageSearchWebPage = keepFixerSearch;
                     if (editingMessageObject.type == MessageObject.TYPE_TEXT || editingMessageObject.type == MessageObject.TYPE_EMOJIS) {
                         editingMessageObject.messageOwner.flags |= 512;
                         editingMessageObject.messageOwner.media = new TLRPC.TL_messageMediaEmpty();
@@ -13023,7 +13029,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                     editingMessageObject.messageOwner.media.force_large_media = !parentFragment.messagePreviewParams.webpageSmall;
                 }
             } else {
-                editingMessageObject.editingMessageSearchWebPage = false;
+                editingMessageObject.editingMessageSearchWebPage = keepFixerSearch;
                 if (editingMessageObject.type == MessageObject.TYPE_TEXT || editingMessageObject.type == MessageObject.TYPE_EMOJIS) {
                     editingMessageObject.messageOwner.flags |= 512;
                     editingMessageObject.messageOwner.media = new TLRPC.TL_messageMediaEmpty();

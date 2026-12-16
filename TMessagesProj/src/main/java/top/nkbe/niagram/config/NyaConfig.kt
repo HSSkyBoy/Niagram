@@ -1944,6 +1944,36 @@ object NyaConfig {
             ConfigItem.configTypeBool,
             true
         )
+    val embedFixerEnabled =
+        addConfig(
+            "EmbedFixerEnabled",
+            ConfigItem.configTypeBool,
+            true
+        )
+    val embedFixerX =
+        addConfig(
+            "EmbedFixerX",
+            ConfigItem.configTypeBool,
+            true
+        )
+    val embedFixerInstagram =
+        addConfig(
+            "EmbedFixerInstagram",
+            ConfigItem.configTypeBool,
+            true
+        )
+    val embedFixerPixiv =
+        addConfig(
+            "EmbedFixerPixiv",
+            ConfigItem.configTypeBool,
+            true
+        )
+    val embedFixerReddit =
+        addConfig(
+            "EmbedFixerReddit",
+            ConfigItem.configTypeBool,
+            false
+        )
     val cleanTrackingParams =
         addConfig(
             "CleanTrackingParams",

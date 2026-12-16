@@ -20,6 +20,8 @@ import org.telegram.ui.Components.MessagePreviewView;
 
 import java.util.ArrayList;
 
+import top.nkbe.niagram.helpers.EmbedFixerHelper;
+
 public class MessagePreviewParams {
 
     private static ArrayList<MessageObject> singletonArrayList(MessageObject obj) {
@@ -353,7 +355,8 @@ public class MessagePreviewParams {
             URLSpan[] urlSpans = spanned.getSpans(0, spanned.length(), URLSpan.class);
 
             for (int i = 0; i < urlSpans.length; ++i) {
-                if (areUrlsEqual(urlSpans[i].getURL(), webpage.url)) {
+                String candidateUrl = urlSpans[i].getURL();
+                if (areUrlsEqual(candidateUrl, webpage.url) || EmbedFixerHelper.isFixerEquivalentUrl(candidateUrl, webpage.url)) {
                     currentLink = urlSpans[i];
                     break;
                 }
@@ -373,7 +376,8 @@ public class MessagePreviewParams {
                 URLSpan[] urlSpans = spanned.getSpans(0, spanned.length(), URLSpan.class);
 
                 for (int i = 0; i < urlSpans.length; ++i) {
-                    if (areUrlsEqual(urlSpans[i].getURL(), url)) {
+                    String candidateUrl = urlSpans[i].getURL();
+                    if (areUrlsEqual(candidateUrl, url) || EmbedFixerHelper.isFixerEquivalentUrl(candidateUrl, url)) {
                         return true;
                     }
                 }

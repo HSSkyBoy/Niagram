@@ -278,7 +278,6 @@ import kotlin.text.StringsKt;
 import top.nkbe.niagram.helpers.MonetHelper;
 import top.nkbe.niagram.helpers.SettingsHelper;
 import top.nkbe.niagram.helpers.remote.EmojiHelper;
-import top.nkbe.niagram.helpers.remote.PagePreviewRulesHelper;
 import top.nkbe.niagram.helpers.remote.UpdateCheckPolicy;
 import top.nkbe.niagram.helpers.remote.UpdateHelper;
 import top.nkbe.niagram.settings.NekoSettingsActivity;
@@ -788,7 +787,6 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
 
         Utilities.globalQueue.postRunnable(() -> {
             EmojiHelper.getInstance().checkEmojiPacks();
-            PagePreviewRulesHelper.getInstance().checkPagePreviewRules();
         });
         BackupAgent.requestBackup();
 

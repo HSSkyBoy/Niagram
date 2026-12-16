@@ -135,6 +135,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
+import top.nkbe.niagram.helpers.EmbedFixerHelper;
 import top.nkbe.niagram.utils.StringUtils;
 import top.nkbe.niagram.config.NyaConfig;
 
@@ -3363,12 +3364,28 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                 } else if (type == 1) {
                     if ((newMsg.media == null || newMsg.media instanceof TLRPC.TL_messageMediaEmpty || newMsg.media != null && newMsg.media.webpage instanceof TLRPC.TL_webPageEmpty) && !messageObject.editingMessageSearchWebPage) {
                         inputMedia = new TLRPC.TL_inputMediaEmpty();
-                    } else if (newMsg != null && newMsg.media != null && newMsg.media.webpage != null) {
+                    } else if (newMsg != null && newMsg.media != null && newMsg.media.webpage != null && !(newMsg.media.webpage instanceof TLRPC.TL_webPageEmpty) && !(newMsg.media.webpage instanceof TLRPC.TL_webPagePending)) {
                         TLRPC.TL_inputMediaWebPage inputWebpage = new TLRPC.TL_inputMediaWebPage();
                         inputWebpage.url = newMsg.media.webpage.url;
                         inputWebpage.force_small_media = newMsg.media.force_small_media;
                         inputWebpage.force_large_media = newMsg.media.force_large_media;
                         inputMedia = inputWebpage;
+                    } else if (messageObject.editingMessageSearchWebPage
+                            && (messageObject.type == MessageObject.TYPE_TEXT || messageObject.type == MessageObject.TYPE_EMOJIS)
+                            && !DialogObject.isEncryptedDialog(peer)
+                            && (!DialogObject.isChatDialog(peer) || ChatObject.canSendEmbed(getMessagesController().getChat(-peer)))
+                            && EmbedFixerHelper.isEnabled()
+                            && messageObject.editingMessage != null) {
+                        String fixerUrl = EmbedFixerHelper.resolveFastSendFixerUrl(
+                                messageObject.editingMessage.toString(),
+                                messageObject.editingMessageEntities
+                        );
+                        if (!TextUtils.isEmpty(fixerUrl)) {
+                            TLRPC.TL_inputMediaWebPage inputWebpage = new TLRPC.TL_inputMediaWebPage();
+                            inputWebpage.url = fixerUrl;
+                            inputWebpage.optional = true;
+                            inputMedia = inputWebpage;
+                        }
                     }
                 } else if (type == 2) {
                     TLRPC.TL_inputMediaUploadedPhoto uploadedPhoto = new TLRPC.TL_inputMediaUploadedPhoto();
@@ -5532,7 +5549,19 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
 
             if (type == 0 || type == 9 && message != null && encryptedChat != null) {
                 if (encryptedChat == null) {
-                    if (mediaWebPage != null) {
+                    TLRPC.TL_inputMediaWebPage synthesizedInputWebPage = null;
+                    if (mediaWebPage == null && searchLinks && type == 0 && message != null && caption == null && richMessage == null
+                            && !((params != null && params.containsKey("fwd_id")) || MessageObject.isForwardedMessage(newMsg))
+                            && (!DialogObject.isChatDialog(peer) || ChatObject.canSendEmbed(getMessagesController().getChat(-peer)))
+                            && EmbedFixerHelper.isEnabled()) {
+                        String fixerUrl = EmbedFixerHelper.resolveFastSendFixerUrl(message, entities);
+                        if (!TextUtils.isEmpty(fixerUrl)) {
+                            synthesizedInputWebPage = new TLRPC.TL_inputMediaWebPage();
+                            synthesizedInputWebPage.url = fixerUrl;
+                            synthesizedInputWebPage.optional = true;
+                        }
+                    }
+                    if (mediaWebPage != null || synthesizedInputWebPage != null) {
                         TLRPC.TL_messages_sendMedia reqSend = new TLRPC.TL_messages_sendMedia();
                         reqSend.ephemeralReceiverBotId = ephemeralReceiverBotId;
                         reqSend.message = message;
@@ -5544,12 +5573,16 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                             reqSend.flags |= 2097152;
                             reqSend.allow_paid_stars = payStars;
                         }
-                        TLRPC.TL_inputMediaWebPage inputWebPage = new TLRPC.TL_inputMediaWebPage();
-                        inputWebPage.url = mediaWebPage.webpage.url;
-                        inputWebPage.force_large_media = mediaWebPage.force_large_media;
-                        inputWebPage.force_small_media = mediaWebPage.force_small_media;
-                        inputWebPage.optional = true;
-                        reqSend.media = inputWebPage;
+                        if (mediaWebPage != null) {
+                            TLRPC.TL_inputMediaWebPage inputWebPage = new TLRPC.TL_inputMediaWebPage();
+                            inputWebPage.url = mediaWebPage.webpage != null ? mediaWebPage.webpage.url : "";
+                            inputWebPage.force_large_media = mediaWebPage.force_large_media;
+                            inputWebPage.force_small_media = mediaWebPage.force_small_media;
+                            inputWebPage.optional = true;
+                            reqSend.media = inputWebPage;
+                        } else {
+                            reqSend.media = synthesizedInputWebPage;
+                        }
                         if (replyToStoryItem != null) {
                             reqSend.reply_to = createReplyInput(replyToStoryItem);
                             reqSend.flags |= 1;
