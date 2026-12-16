@@ -19,6 +19,7 @@ import top.nkbe.niagram.settings.BaseNekoSettingsActivity;
 import top.nkbe.niagram.settings.BaseNekoXSettingsActivity;
 import top.nkbe.niagram.settings.GhostModeActivity;
 import top.nkbe.niagram.settings.NekoAboutActivity;
+import top.nkbe.niagram.settings.NekoAppearanceSettingsActivity;
 import top.nkbe.niagram.settings.NekoChatSettingsActivity;
 import top.nkbe.niagram.settings.NekoEmojiSettingsActivity;
 import top.nkbe.niagram.settings.NekoExperimentalSettingsActivity;
@@ -54,6 +55,10 @@ public class SettingsHelper {
             switch (segments.get(1)) {
                 case "about":
                     fragment = new NekoAboutActivity();
+                    break;
+                case "appearance":
+                case "a":
+                    fragment = nekox_fragment = new NekoAppearanceSettingsActivity();
                     break;
                 case "chat":
                 case "chats":
@@ -136,6 +141,7 @@ public class SettingsHelper {
         ArrayList<SettingsSearchResult> items = new ArrayList<>();
         ArrayList<BaseNekoXSettingsActivity> fragments = new ArrayList<>();
         fragments.add(new NekoGeneralSettingsActivity());
+        fragments.add(new NekoAppearanceSettingsActivity());
         fragments.add(new NekoChatSettingsActivity());
         fragments.add(new SpyModeActivity());
         fragments.add(new NekoExperimentalSettingsActivity());

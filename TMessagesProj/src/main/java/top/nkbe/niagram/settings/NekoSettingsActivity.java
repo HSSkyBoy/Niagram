@@ -87,6 +87,7 @@ public class NekoSettingsActivity extends BaseNekoSettingsActivity {
 
     private int categoriesHeaderRow;
     private int generalRow;
+    private int appearanceRow;
     private int translatorRow;
     private int chatRow;
     private int ghostRow;
@@ -118,6 +119,7 @@ public class NekoSettingsActivity extends BaseNekoSettingsActivity {
         if (!TextUtils.isEmpty(searchQuery)) {
             categoriesHeaderRow = -1;
             generalRow = -1;
+            appearanceRow = -1;
             chatRow = -1;
             ghostRow = -1;
             spyRow = -1;
@@ -158,6 +160,7 @@ public class NekoSettingsActivity extends BaseNekoSettingsActivity {
 
         categoriesHeaderRow = addRow();
         generalRow = addRow();
+        appearanceRow = addRow();
         chatRow = addRow();
         ghostRow = addRow();
         spyRow = addRow();
@@ -213,6 +216,7 @@ public class NekoSettingsActivity extends BaseNekoSettingsActivity {
         String categoriesTitle = getString(R.string.Categories);
         ArrayList<SettingsSearchResult> indexed = new ArrayList<>();
         indexed.add(new SettingsSearchResult(-1001, getString(R.string.General), nTitle, categoriesTitle, R.drawable.msg_theme, () -> presentFragment(new NekoGeneralSettingsActivity())));
+        indexed.add(new SettingsSearchResult(-1009, getString(R.string.Appearance), nTitle, categoriesTitle, R.drawable.msg_palette, () -> presentFragment(new NekoAppearanceSettingsActivity())));
         indexed.add(new SettingsSearchResult(-1002, getString(R.string.Chat), nTitle, categoriesTitle, R.drawable.msg_discussion, () -> presentFragment(new NekoChatSettingsActivity())));
         indexed.add(new SettingsSearchResult(-1003, getString(R.string.GhostMode), nTitle, categoriesTitle, R.drawable.ayu_ghost_solar, () -> presentFragment(new GhostModeActivity())));
         indexed.add(new SettingsSearchResult(-1004, getString(R.string.SpyMode), nTitle, categoriesTitle, R.drawable.spy_mode_solar, () -> presentFragment(new SpyModeActivity())));
@@ -343,6 +347,8 @@ public class NekoSettingsActivity extends BaseNekoSettingsActivity {
             presentFragment(new NekoChatSettingsActivity());
         } else if (position == generalRow) {
             presentFragment(new NekoGeneralSettingsActivity());
+        } else if (position == appearanceRow) {
+            presentFragment(new NekoAppearanceSettingsActivity());
         } else if (position == ghostRow) {
             presentFragment(new GhostModeActivity());
         } else if (position == spyRow) {
@@ -513,6 +519,8 @@ public class NekoSettingsActivity extends BaseNekoSettingsActivity {
                     TextCell textCell = (TextCell) holder.itemView;
                     if (position == generalRow) {
                         bindColorfulRow(textCell, getString(R.string.General), R.drawable.msg_theme, 0xFF3CCFFF, 0xFF007AFF, true);
+                    } else if (position == appearanceRow) {
+                        bindColorfulRow(textCell, getString(R.string.Appearance), R.drawable.msg_palette, 0xFFFF6B9D, 0xFFE83B78, true);
                     } else if (position == chatRow) {
                         bindColorfulRow(textCell, getString(R.string.Chat), R.drawable.msg_discussion, 0xFF55CA47, 0xFF27B434, true);
                     } else if (position == ghostRow) {
@@ -553,7 +561,7 @@ public class NekoSettingsActivity extends BaseNekoSettingsActivity {
                 return TYPE_SEARCH_RESULT;
             } else if (position == categoriesEndRow || position == nSettingsEndRow) {
                 return TYPE_SHADOW;
-            } else if (position == chatRow || position == generalRow || position == ghostRow || position == spyRow || position == passcodeRow || position == experimentRow || position == translatorRow ||
+            } else if (position == chatRow || position == generalRow || position == appearanceRow || position == ghostRow || position == spyRow || position == passcodeRow || position == experimentRow || position == translatorRow ||
                     position == importSettingsRow || position == exportSettingsRow || position == resetSettingsRow || position == appRestartRow ||
                     position == aboutRow) {
                 return TYPE_TEXT;
