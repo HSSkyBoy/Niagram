@@ -164,7 +164,9 @@ public class Emoji {
                 } else {
                     try {
                         final EmojiPack emojiPack = EmojiPack.getInstance();
-                        bitmap = emojiPack.getEmoji(page, page2);
+                        if (emojiPack != null) {
+                            bitmap = emojiPack.getEmoji(page, page2);
+                        }
                     } catch (Exception e) {
                         FileLog.e(e);
                     }

@@ -56,12 +56,16 @@ public final class EmojiPack {
         private static EmojiPack open() {
             try {
                 return new EmojiPack();
-            } catch (IOException e) {
-                throw new IllegalStateException("Unable to open emoji.pack", e);
+            } catch (Throwable e) {
+                // Never fail class initialization: degrade to "no emoji bitmaps" instead of
+                // ExceptionInInitializerError / NoClassDefFoundError on every later access.
+                FileLog.e("Unable to open emoji.pack", e);
+                return null;
             }
         }
     }
 
+    /** @return pack instance, or null if emoji.pack could not be opened. */
     public static EmojiPack getInstance() {
         return Holder.INSTANCE;
     }
