@@ -79,15 +79,18 @@ public class NativeLoader {
 
             destLocalFile.setReadable(true, false);
             destLocalFile.setExecutable(true, false);
-            destLocalFile.setWritable(true);
+            destLocalFile.setWritable(false);
+            destLocalFile.setReadOnly();
 
             try {
                 System.load(destLocalFile.getAbsolutePath());
                 nativeLoaded = true;
+                return true;
             } catch (Error e) {
                 FileLog.e(e);
+                destLocalFile.delete();
             }
-            return true;
+            return false;
         } catch (Exception e) {
             FileLog.e(e);
         } finally {
@@ -148,19 +151,25 @@ public class NativeLoader {
             destDir.mkdirs();
 
             File destLocalFile = new File(destDir, LOCALE_LIB_SO_NAME);
+            File sourceApk = new File(context.getApplicationInfo().sourceDir);
             if (destLocalFile.exists()) {
-                try {
-                    if (BuildVars.LOGS_ENABLED) {
-                        FileLog.d("Load local lib");
+                if (sourceApk.exists() && destLocalFile.lastModified() < sourceApk.lastModified()) {
+                    destLocalFile.delete();
+                } else {
+                    try {
+                        if (BuildVars.LOGS_ENABLED) {
+                            FileLog.d("Load local lib");
+                        }
+                        destLocalFile.setReadOnly();
+                        System.load(destLocalFile.getAbsolutePath());
+                        nativeLoaded = true;
+                        return;
+                    } catch (Error e) {
+                        log.append(e).append("\n");
+                        FileLog.e(e);
                     }
-                    System.load(destLocalFile.getAbsolutePath());
-                    nativeLoaded = true;
-                    return;
-                } catch (Error e) {
-                    log.append(e).append("\n");
-                    FileLog.e(e);
+                    destLocalFile.delete();
                 }
-                destLocalFile.delete();
             }
 
             if (BuildVars.LOGS_ENABLED) {
@@ -189,22 +198,25 @@ public class NativeLoader {
         String folder;
         try {
             String str = Build.CPU_ABI;
-            if (Build.CPU_ABI.equalsIgnoreCase("x86_64")) {
+            if (Build.SUPPORTED_ABIS != null && Build.SUPPORTED_ABIS.length > 0 && Build.SUPPORTED_ABIS[0] != null) {
+                str = Build.SUPPORTED_ABIS[0];
+            }
+            if (str.equalsIgnoreCase("x86_64")) {
                 folder = "x86_64";
-            } else if (Build.CPU_ABI.equalsIgnoreCase("arm64-v8a")) {
+            } else if (str.equalsIgnoreCase("arm64-v8a")) {
                 folder = "arm64-v8a";
-            } else if (Build.CPU_ABI.equalsIgnoreCase("armeabi-v7a")) {
+            } else if (str.equalsIgnoreCase("armeabi-v7a")) {
                 folder = "armeabi-v7a";
-            } else if (Build.CPU_ABI.equalsIgnoreCase("armeabi")) {
+            } else if (str.equalsIgnoreCase("armeabi")) {
                 folder = "armeabi";
-            } else if (Build.CPU_ABI.equalsIgnoreCase("x86")) {
+            } else if (str.equalsIgnoreCase("x86")) {
                 folder = "x86";
-            } else if (Build.CPU_ABI.equalsIgnoreCase("mips")) {
+            } else if (str.equalsIgnoreCase("mips")) {
                 folder = "mips";
             } else {
                 folder = "armeabi";
                 if (BuildVars.LOGS_ENABLED) {
-                    FileLog.e("Unsupported arch: " + Build.CPU_ABI);
+                    FileLog.e("Unsupported arch: " + str);
                 }
             }
         } catch (Exception e) {

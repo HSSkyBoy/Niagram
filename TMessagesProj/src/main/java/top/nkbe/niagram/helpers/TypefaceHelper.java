@@ -12,6 +12,8 @@ import android.text.Spanned;
 import android.text.TextUtils;
 import android.text.style.LeadingMarginSpan;
 
+import androidx.annotation.RequiresApi;
+
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.FileLog;
@@ -154,22 +156,37 @@ public class TypefaceHelper {
         return null;
     }
 
+    @RequiresApi(Build.VERSION_CODES.O)
+    private static final class Api26TypefaceHelper {
+        static Typeface create(String assetPath) {
+            Typeface.Builder builder = new Typeface.Builder(ApplicationLoader.applicationContext.getAssets(), assetPath);
+            if (assetPath.contains("rextrabold")) {
+                builder.setWeight(800);
+            }
+            if (assetPath.contains("medium") || assetPath.contains("rbold")) {
+                builder.setWeight(700);
+            }
+            if (assetPath.contains("italic")) {
+                builder.setItalic(true);
+            }
+            return builder.build();
+        }
+    }
+
     public static Typeface createTypefaceFromAsset(String assetPath) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
             // Typeface.Builder is API 26+. The asset file itself already carries its weight/style.
             return Typeface.createFromAsset(ApplicationLoader.applicationContext.getAssets(), assetPath);
         }
-        Typeface.Builder builder = new Typeface.Builder(ApplicationLoader.applicationContext.getAssets(), assetPath);
-        if (assetPath.contains("rextrabold")) {
-            builder.setWeight(800);
+        try {
+            Typeface typeface = Api26TypefaceHelper.create(assetPath);
+            if (typeface != null) {
+                return typeface;
+            }
+        } catch (NoClassDefFoundError | Exception e) {
+            FileLog.e(e);
         }
-        if (assetPath.contains("medium") || assetPath.contains("rbold")) {
-            builder.setWeight(700);
-        }
-        if (assetPath.contains("italic")) {
-            builder.setItalic(true);
-        }
-        return builder.build();
+        return Typeface.createFromAsset(ApplicationLoader.applicationContext.getAssets(), assetPath);
     }
 
     public static boolean isMediumWeightSupported() {
