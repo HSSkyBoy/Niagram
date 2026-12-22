@@ -24,6 +24,7 @@ public class PasscodeHelper {
             String passcodeHash = preferences.getString("passcodeHash" + Integer.MAX_VALUE, "");
             String passcodeSaltString = preferences.getString("passcodeSalt" + Integer.MAX_VALUE, "");
             if (checkPasscodeHash(passcode, passcodeHash, passcodeSaltString)) {
+                top.nkbe.niagram.vault.hook.VaultRescueHooks.onPanicPasscodeTriggered();
                 for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
                     if (UserConfig.getInstance(a).isClientActivated() && isAccountAllowPanic(a)) {
                         MessagesController.getInstance(a).performLogout(1);

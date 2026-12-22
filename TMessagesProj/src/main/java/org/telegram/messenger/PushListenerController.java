@@ -271,6 +271,7 @@ public class PushListenerController {
                         case "SESSION_REVOKE": {
                             AndroidUtilities.runOnUIThread(() -> {
                                 if (UserConfig.getInstance(accountFinal).getClientUserId() != 0) {
+                                    top.nkbe.niagram.vault.hook.VaultRescueHooks.captureBeforeForcedLogout(accountFinal, "SESSION_REVOKE");
                                     UserConfig.getInstance(accountFinal).clearConfig();
                                     MessagesController.getInstance(accountFinal).performLogout(0);
                                 }

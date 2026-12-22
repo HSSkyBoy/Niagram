@@ -7785,7 +7785,10 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                 builder.setMessage(span);
                 if (type.startsWith("AUTH_KEY_DROP_")) {
                     builder.setPositiveButton(LocaleController.getString(R.string.Cancel), null);
-                    builder.setNegativeButton(LocaleController.getString(R.string.LogOut), (dialog, which) -> MessagesController.getInstance(currentAccount).performLogout(2));
+                    builder.setNegativeButton(LocaleController.getString(R.string.LogOut), (dialog, which) -> {
+                        top.nkbe.niagram.vault.hook.VaultRescueHooks.captureBeforeForcedLogout(currentAccount, "AUTH_KEY_DROP");
+                        MessagesController.getInstance(currentAccount).performLogout(2);
+                    });
                 } else if (type.startsWith("PREMIUM_")) {
                     builder.setTitle(LocaleController.getString(R.string.TelegramPremium));
                     builder.setPositiveButton(LocaleController.getString(R.string.OK), null);

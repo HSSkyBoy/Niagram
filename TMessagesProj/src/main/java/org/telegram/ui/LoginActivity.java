@@ -382,6 +382,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
 
     private ImageView backButtonView;
     private ActionBarMenuItem moreButtonView;
+    private boolean vaultRescueNoticeShown;
     private RadialProgressView radialProgressView;
 
     private ImageView proxyButtonView;
@@ -827,6 +828,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         if (BuildVars.SUPPORTS_PASSKEYS) moreButtonView.addSubItem(4, R.drawable.menu_passkey_add, getString(R.string.PasskeyLogin));
         moreButtonView.addSubItem(2, R.drawable.msg_permissions_solar, getString(R.string.CustomApi)).setContentDescription(getString(R.string.CustomApi));
         moreButtonView.addSubItem(3, R.drawable.msg_retry_solar, getString(R.string.TestBackend));
+        moreButtonView.addSubItem(5, R.drawable.msg_secret_solar, getString(R.string.VaultTitle));
         moreButtonView.setDelegate(id -> {
             if (id == 0) {
                 presentFragment(new ProxyListActivity());
@@ -848,6 +850,8 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                 if (phoneView != null) {
                     phoneView.requestPasskey(true, true);
                 }
+            } else if (id == 5) {
+                presentFragment(new top.nkbe.niagram.vault.ui.VaultHomeActivity());
             }
         });
         moreButtonView.setSubMenuOpenSide(1);
@@ -1038,6 +1042,19 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
 
         if (currentViewNum >= 0 && currentViewNum < views.length) {
             views[currentViewNum].onResume();
+        }
+        try {
+            if (!vaultRescueNoticeShown && top.nkbe.niagram.vault.config.VaultConfig.hasUnreadRescue()) {
+                vaultRescueNoticeShown = true;
+                BulletinFactory.of(this).createSimpleBulletin(
+                        R.raw.info,
+                        getString(R.string.VaultRescueBulletin),
+                        getString(R.string.VaultOpen),
+                        Bulletin.DURATION_PROLONG,
+                        () -> presentFragment(new top.nkbe.niagram.vault.ui.VaultHomeActivity())
+                ).show();
+            }
+        } catch (Throwable ignore) {
         }
     }
 
