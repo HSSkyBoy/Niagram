@@ -97,6 +97,7 @@ public class NekoSettingsActivity extends BaseNekoSettingsActivity {
     private int categoriesEndRow;
 
     private int managementHeaderRow;
+    private int vaultRow;
     private int importSettingsRow;
     private int exportSettingsRow;
     private int resetSettingsRow;
@@ -129,6 +130,7 @@ public class NekoSettingsActivity extends BaseNekoSettingsActivity {
             categoriesEndRow = -1;
 
             managementHeaderRow = -1;
+            vaultRow = -1;
             exportSettingsRow = -1;
             importSettingsRow = -1;
             resetSettingsRow = -1;
@@ -174,6 +176,7 @@ public class NekoSettingsActivity extends BaseNekoSettingsActivity {
         categoriesEndRow = addRow();
 
         managementHeaderRow = addRow();
+        vaultRow = addRow();
         exportSettingsRow = addRow();
         importSettingsRow = addRow();
         resetSettingsRow = addRow();
@@ -226,6 +229,7 @@ public class NekoSettingsActivity extends BaseNekoSettingsActivity {
         }
         indexed.add(new SettingsSearchResult(-1007, getString(R.string.Experimental), nTitle, categoriesTitle, R.drawable.msg_fave, () -> presentFragment(new NekoExperimentalSettingsActivity())));
         indexed.add(new SettingsSearchResult(-1008, getString(R.string.About), nTitle, null, R.drawable.msg_info, () -> presentFragment(new NekoAboutActivity())));
+        indexed.add(new SettingsSearchResult(-1010, getString(R.string.VaultTitle), nTitle, getString(R.string.SettingsManagement), R.drawable.msg_secret_solar, () -> presentFragment(new top.nkbe.niagram.vault.ui.VaultHomeActivity())));
 
         indexed.addAll(SettingsHelper.onCreateSearchArray(fragment -> AndroidUtilities.runOnUIThread(() -> {
             try {
@@ -382,6 +386,8 @@ public class NekoSettingsActivity extends BaseNekoSettingsActivity {
                         NyaConfig.getPreferences().edit().clear().commit();
                         AppRestartHelper.triggerRebirth(getParentActivity(), new Intent(getParentActivity(), LaunchActivity.class));
                     });
+        } else if (position == vaultRow) {
+            presentFragment(new top.nkbe.niagram.vault.ui.VaultHomeActivity());
         } else if (position == exportSettingsRow) {
             SettingsBackupHelper.backupSettings(getParentActivity(), resourceProvider);
         } else if (position == appRestartRow) {
@@ -533,6 +539,8 @@ public class NekoSettingsActivity extends BaseNekoSettingsActivity {
                         bindColorfulRow(textCell, getString(R.string.PasscodeNeko), R.drawable.msg_permissions, 0xFFF5586C, 0xFFD9384D, true);
                     } else if (position == experimentRow) {
                         bindColorfulRow(textCell, getString(R.string.Experimental), R.drawable.msg_fave, 0xFFF58D32, 0xFFE36217, false);
+                    } else if (position == vaultRow) {
+                        bindColorfulRow(textCell, getString(R.string.VaultTitle), R.drawable.msg_secret_solar, 0xFF3FA7F5, 0xFF285CE8, true);
                     } else if (position == exportSettingsRow) {
                         bindColorfulRow(textCell, getString(R.string.BackupSettings), R.drawable.export_solar, 0xFF2ABFA4, 0xFF169E87, true);
                     } else if (position == importSettingsRow) {
@@ -562,7 +570,7 @@ public class NekoSettingsActivity extends BaseNekoSettingsActivity {
             } else if (position == categoriesEndRow || position == nSettingsEndRow) {
                 return TYPE_SHADOW;
             } else if (position == chatRow || position == generalRow || position == appearanceRow || position == ghostRow || position == spyRow || position == passcodeRow || position == experimentRow || position == translatorRow ||
-                    position == importSettingsRow || position == exportSettingsRow || position == resetSettingsRow || position == appRestartRow ||
+                    position == vaultRow || position == importSettingsRow || position == exportSettingsRow || position == resetSettingsRow || position == appRestartRow ||
                     position == aboutRow) {
                 return TYPE_TEXT;
             }
