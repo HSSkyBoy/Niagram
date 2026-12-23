@@ -128,6 +128,7 @@ import java.util.HashSet;
 import java.util.List;
 
 import top.nkbe.niagram.config.NyaConfig;
+import top.nkbe.niagram.helpers.ProtectedContentPolicyHelper;
 
 public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.NotificationCenterDelegate, DownloadController.FileDownloadProgressListener {
     public static final int PLAY_ONCE = 3;
@@ -2639,7 +2640,8 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
                 onReorderTouch = null;
             }
             ThemeBind.backgroundColor(cell, Theme.key_dialogBackground, resourcesProvider);
-            cell.setMessageObject(messageObject, isMyList(), isMyList() || noforwards || messageObject.getId() <= 0 ? null : btn -> showOptions(cell, messageObject), needDivider, onReorderTouch);
+            boolean blockNoForwards = ProtectedContentPolicyHelper.shouldBlockNoForwards(noforwards, NyaConfig.INSTANCE.getAllowCopyProtectedContent().Bool());
+            cell.setMessageObject(messageObject, isMyList(), isMyList() || blockNoForwards || messageObject.getId() <= 0 ? null : btn -> showOptions(cell, messageObject), needDivider, onReorderTouch);
         }
 
         @Override
@@ -3034,18 +3036,23 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
                 }, false);
             });
         } else {
+            final boolean blockNoForwards = ProtectedContentPolicyHelper.shouldBlockNoForwards(noforwards, NyaConfig.INSTANCE.getAllowCopyProtectedContent().Bool());
             ItemOptions o2 = buildSaveOptions(o, messageObject);
 
             o.addIf(!noforwards, R.drawable.msg_stories_save, getString(R.string.AudioSaveTo), () -> o.openSwipeback(o2));
             if (!noforwards && o.getLast() != null)
                 o.getLast().setRightIcon(R.drawable.msg_arrowright);
+            o.addIf(noforwards && !blockNoForwards, R.drawable.menu_download_round, getString(R.string.AudioSaveToMusicFolder), () -> {
+                o.dismiss();
+                saveToMusic(messageObject);
+            });
 
             o.addGap();
             o.addIf(!noforwards, R.drawable.msg_forward, getString(R.string.Forward), () -> {
                 o.dismiss();
                 forward(messageObject);
             });
-            o.addIf(!noforwards, R.drawable.msg_share, getString(R.string.ShareFile), () -> {
+            o.addIf(!blockNoForwards, R.drawable.msg_share, getString(R.string.ShareFile), () -> {
                 o.dismiss();
                 share(messageObject);
             });

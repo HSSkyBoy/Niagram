@@ -418,6 +418,7 @@ import top.nkbe.niagram.helpers.ChatsHelper;
 import top.nkbe.niagram.helpers.EmbedFixerHelper;
 import top.nkbe.niagram.helpers.GlassConfigHelper;
 import top.nkbe.niagram.helpers.MessageHelper;
+import top.nkbe.niagram.helpers.ProtectedContentPolicyHelper;
 import top.nkbe.niagram.helpers.TranslationLanguageHelper;
 import top.nkbe.niagram.helpers.ReactionLatencyHelper;
 import top.nkbe.niagram.helpers.TranscribeHelper;
@@ -14063,7 +14064,16 @@ public class ChatActivity extends BaseFragment implements
     }
 
     private boolean canSaveSelectedMessage(MessageObject messageObject) {
-        return !isPeerNoForwards() && !(messageObject.messageOwner != null && messageObject.messageOwner.noforwards) && !messageObject.isRoundOnce() && !messageObject.isVoiceOnce();
+        if (messageObject == null) {
+            return false;
+        }
+        return ProtectedContentPolicyHelper.canSaveSelectedMessage(
+            isPeerNoForwards(),
+            messageObject.messageOwner != null && messageObject.messageOwner.noforwards,
+            messageObject.isRoundOnce(),
+            messageObject.isVoiceOnce(),
+            NyaConfig.INSTANCE.getAllowCopyProtectedContent().Bool()
+        );
     }
 
     private boolean hasSelectedNoforwardsMessage() {
@@ -34593,7 +34603,7 @@ public class ChatActivity extends BaseFragment implements
         }
         allowPin = allowPin && message.getId() > 0 && (message.messageOwner.action == null || message.messageOwner.action instanceof TLRPC.TL_messageActionEmpty) && !message.isExpiredStory() && message.type != MessageObject.TYPE_STORY_MENTION;
         boolean noforwards = isPeerNoForwards() || message.messageOwner.noforwards || getDialogId() == UserObject.VERIFY;
-        boolean noforwardsOverride = false;
+        boolean noforwardsOverride = ProtectedContentPolicyHelper.shouldBlockNoForwards(noforwards, NyaConfig.INSTANCE.getAllowCopyProtectedContent().Bool());
         boolean noforwardsOrPaidMedia = noforwardsOverride || message.type == MessageObject.TYPE_PAID_MEDIA;
         boolean allowUnpin = message.getDialogId() != mergeDialogId && allowPin && (pinnedMessageObjects.containsKey(message.getId()) || groupedMessages != null && !groupedMessages.messages.isEmpty() && pinnedMessageObjects.containsKey(groupedMessages.messages.get(0).getId())) && !message.isExpiredStory();
         boolean allowEdit = message.canEditMessage(currentChat) && !chatActivityEnterView.hasAudioToSend() && message.getDialogId() != mergeDialogId && message.type != MessageObject.TYPE_STORY && message.type != MessageObject.TYPE_POLL;
@@ -40996,7 +41006,7 @@ public class ChatActivity extends BaseFragment implements
             return;
         }
         boolean noforwards = isPeerNoForwards() || (messageObject != null && messageObject.messageOwner != null && messageObject.messageOwner.noforwards);
-        boolean noforwardsOverride = false;
+        boolean noforwardsOverride = ProtectedContentPolicyHelper.shouldBlockNoForwards(noforwards, NyaConfig.INSTANCE.getAllowCopyProtectedContent().Bool());
         if (url instanceof URLSpanMono) {
             if (!noforwardsOverride || getDialogId() == UserObject.VERIFY) {
                 ((URLSpanMono) url).copyToClipboard();
@@ -44051,12 +44061,14 @@ public class ChatActivity extends BaseFragment implements
         @Override
         public boolean canSaveRichDocument(ChatMessageCell cell) {
             final MessageObject messageObject = cell == null ? null : cell.getMessageObject();
-            return messageObject != null
-                && messageObject.messageOwner != null
-                && chatMode != MODE_SCHEDULED
-                && !isPeerNoForwards()
-                && !messageObject.messageOwner.noforwards
-                && messageObject.type != MessageObject.TYPE_PAID_MEDIA;
+            return ProtectedContentPolicyHelper.canSaveRichDocument(
+                messageObject != null && messageObject.messageOwner != null,
+                chatMode == MODE_SCHEDULED,
+                isPeerNoForwards(),
+                messageObject != null && messageObject.messageOwner != null && messageObject.messageOwner.noforwards,
+                messageObject != null && messageObject.type == MessageObject.TYPE_PAID_MEDIA,
+                NyaConfig.INSTANCE.getAllowCopyProtectedContent().Bool()
+            );
         }
 
         @Override
@@ -50979,7 +50991,7 @@ public class ChatActivity extends BaseFragment implements
         }
         allowPin = allowPin && message.getId() > 0 && (message.messageOwner.action == null || message.messageOwner.action instanceof TLRPC.TL_messageActionEmpty) && !message.isExpiredStory() && message.type != MessageObject.TYPE_STORY_MENTION;
         boolean noforwards = isPeerNoForwards() || message.messageOwner.noforwards || getDialogId() == UserObject.VERIFY;
-        boolean noforwardsOverride = false;
+        boolean noforwardsOverride = ProtectedContentPolicyHelper.shouldBlockNoForwards(noforwards, NyaConfig.INSTANCE.getAllowCopyProtectedContent().Bool());
         boolean noforwardsOrPaidMedia = noforwardsOverride || message.type == MessageObject.TYPE_PAID_MEDIA;
         boolean allowUnpin = !isEphemeral && message.getDialogId() != mergeDialogId && allowPin && (pinnedMessageObjects.containsKey(message.getId()) || groupedMessages != null && !groupedMessages.messages.isEmpty() && pinnedMessageObjects.containsKey(groupedMessages.messages.get(0).getId())) && !message.isExpiredStory();
         boolean allowEdit = !isEphemeral && message.canEditMessage(currentChat) && !chatActivityEnterView.hasAudioToSend() && message.getDialogId() != mergeDialogId && message.type != MessageObject.TYPE_STORY && message.type != MessageObject.TYPE_POLL;

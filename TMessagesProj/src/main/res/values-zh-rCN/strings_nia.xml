@@ -187,7 +187,7 @@
     <string name="AllowScreenCapture">允许屏幕截图 / 录屏</string>
     <string name="AllowScreenCaptureNotice">解除 FLAG_SECURE 限制，让私密聊天、阅后即焚媒体与密码锁界面等任何地方都能截图和录屏。</string>
     <string name="AllowCopyProtectedContent">允许复制受保护内容</string>
-    <string name="AllowCopyProtectedContentNotice">解除频道和群组“禁止保存内容 (noforwards)”的限制，允许复制文字、保存图片与视频，以及复读消息。</string>
+    <string name="AllowCopyProtectedContentNotice">解除频道和群组“禁止保存内容 (noforwards)”的限制，允许复制文字、保存图片、视频与文件，以及复读消息。</string>
     <string name="SaveTTLMedia">保存阅后即焚媒体</string>
     <string name="SaveTTLMediaNotice">不受限制地保存、分享和查看阅后即焚的图片与视频，避免其自动销毁。</string>
     <string name="CompactChatInput">紧凑模式</string>

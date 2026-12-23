@@ -188,7 +188,7 @@
     <string name="AllowScreenCapture">Allow Screen Capture</string>
     <string name="AllowScreenCaptureNotice">Remove the FLAG_SECURE restriction so screenshots and screen recordings work everywhere, including secret chats, self-destructing media, and passcode screens.</string>
     <string name="AllowCopyProtectedContent">Allow Copying Protected Content</string>
-    <string name="AllowCopyProtectedContentNotice">Allow copying text, saving photos and videos, and reposting messages from channels and groups that restrict saving (noforwards).</string>
+    <string name="AllowCopyProtectedContentNotice">Allow copying text, saving photos, videos, and files, and reposting messages from channels and groups that restrict saving (noforwards).</string>
     <string name="SaveTTLMedia">Save Self-Destructing Media</string>
     <string name="SaveTTLMediaNotice">Save, share, and view self-destructing photos and videos without restrictions.</string>
     <string name="CompactChatInput">Compact Mode</string>
