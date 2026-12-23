@@ -350,6 +350,7 @@ import top.nkbe.niagram.filters.AyuFilter;
 import top.nkbe.niagram.helpers.ChatsHelper;
 import top.nkbe.niagram.helpers.DownloadTrackingPolicyHelper;
 import top.nkbe.niagram.helpers.PhotoViewerMediaFilterHelper;
+import top.nkbe.niagram.helpers.ProtectedContentPolicyHelper;
 import top.nkbe.niagram.llm.LlmConfig;
 import top.nkbe.niagram.translate.Translator;
 import top.nkbe.niagram.translate.TranslatorKt;
@@ -15406,7 +15407,10 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                     menuItem.hideSubItem(gallery_menu_translate);
                     menuItem.hideSubItem(gallery_menu_hide_translation);
                 }
-                allowShare = !noforwards;
+                boolean isTTL = newMessageObject.messageOwner.ttl != 0 && newMessageObject.messageOwner.ttl < 60 * 60;
+                boolean blockTTL = isTTL && !NyaConfig.INSTANCE.getSaveTTLMedia().Bool();
+                boolean blockNoForwards = ProtectedContentPolicyHelper.shouldBlockNoForwards(noforwards, NyaConfig.INSTANCE.getAllowCopyProtectedContent().Bool());
+                allowShare = !blockNoForwards;
                 if (newMessageObject.isNewGif() && allowShare && !DialogObject.isEncryptedDialog(newMessageObject.getDialogId())) {
                     menuItem.showSubItem(gallery_menu_savegif);
                 }
@@ -15415,9 +15419,6 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                 } else {
                     menuItem.hideSubItem(gallery_menu_delete);
                 }
-                boolean isTTL = newMessageObject.messageOwner.ttl != 0 && newMessageObject.messageOwner.ttl < 60 * 60;
-                boolean blockTTL = isTTL && !top.nkbe.niagram.config.NyaConfig.INSTANCE.getSaveTTLMedia().Bool();
-                boolean blockNoForwards = noforwards && !top.nkbe.niagram.config.NyaConfig.INSTANCE.getAllowCopyProtectedContent().Bool();
                 boolean canPaint = !isLivePhoto && (newMessageObject.getDocument() == null || newMessageObject.canPreviewDocument() || newMessageObject.getMimeType().startsWith("video/")) && !(isEmbedVideo || blockTTL || blockNoForwards) && canSendMediaToParentChatActivity() && !opennedFromMedia;
                 if (isEmbedVideo) {
                     menuItem.showSubItem(gallery_menu_openin);
@@ -15500,7 +15501,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                 if (!newMessageObject.canDeleteMessage(parentChatActivity != null && parentChatActivity.isInScheduleMode(), null)) {
                     menuItem.hideSubItem(gallery_menu_delete);
                 }
-                allowShare = !noforwards;
+                allowShare = !ProtectedContentPolicyHelper.shouldBlockNoForwards(noforwards, NyaConfig.INSTANCE.getAllowCopyProtectedContent().Bool());
             }
             if (newMessageObject.isSponsored()) {
                 if (countView != null) {
@@ -15727,7 +15728,8 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
             }
             actionBarContainer.setSubtitle(subtitle, animated);
             final boolean noforwards = avatarsDialogId != 0 && MessagesController.getInstance(currentAccount).isPeerNoForwards(avatarsDialogId);
-            if (noforwards && !top.nkbe.niagram.config.NyaConfig.INSTANCE.getAllowCopyProtectedContent().Bool()) {
+            final boolean blockNoForwards = ProtectedContentPolicyHelper.shouldBlockNoForwards(noforwards, NyaConfig.INSTANCE.getAllowCopyProtectedContent().Bool());
+            if (blockNoForwards) {
                 galleryButton.setVisibility(View.GONE);
                 galleryGap.setVisibility(View.GONE);
             } else {
@@ -15742,7 +15744,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                 menuItem.hideSubItem(gallery_menu_set_photo);
             }
             menuItem.showSubItem(gallery_menu_scan);
-            allowShare = !noforwards;
+            allowShare = !blockNoForwards;
             menuItem.showSubItem(gallery_menu_share);
             menuItem.checkHideMenuItem();
             groupedPhotosListView.fillList();
@@ -16036,7 +16038,9 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
             }
             menuItem.hideSubItem(gallery_menu_translate);
             menuItem.hideSubItem(gallery_menu_hide_translation);
-            allowShare = !MessagesController.getInstance(currentAccount).isPeerNoForwards(currentDialogId) && (currentMessageObject == null || !currentMessageObject.hasRevealedExtendedMedia()) && !isPageBlocksNoForwards(pageBlocksAdapter);
+            final boolean pageNoForwards = MessagesController.getInstance(currentAccount).isPeerNoForwards(currentDialogId) || isPageBlocksNoForwards(pageBlocksAdapter);
+            final boolean blockPageNoForwards = ProtectedContentPolicyHelper.shouldBlockNoForwards(pageNoForwards, NyaConfig.INSTANCE.getAllowCopyProtectedContent().Bool());
+            allowShare = !blockPageNoForwards && (currentMessageObject == null || !currentMessageObject.hasRevealedExtendedMedia());
             TL_iv.PageBlock pageBlock = pageBlocksAdapter.get(switchingToIndex);
             caption = pageBlocksAdapter.getCaption(switchingToIndex);
             isVideo = pageBlocksAdapter.isVideo(switchingToIndex);

@@ -31,6 +31,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import top.nkbe.niagram.ayu.utils.AyuFileLocation;
+import top.nkbe.niagram.config.NyaConfig;
+import top.nkbe.niagram.helpers.ProtectedContentPolicyHelper;
 
 public class FileLoader extends BaseController {
 
@@ -1140,7 +1142,7 @@ public class FileLoader extends BaseController {
             }*/
             if (parentObject instanceof MessageObject) {
                 messageObject = (MessageObject) parentObject;
-                if (messageObject.isRoundVideo() || messageObject.isVoice() || messageObject.isAnyKindOfSticker() || messageObject.messageOwner.noforwards) {
+                if (messageObject.isRoundVideo() || messageObject.isVoice() || messageObject.isAnyKindOfSticker() || ProtectedContentPolicyHelper.shouldBlockNoForwards(messageObject.messageOwner.noforwards, NyaConfig.INSTANCE.getAllowCopyProtectedContent().Bool())) {
                     return false;
                 }
             } else {

@@ -46,6 +46,9 @@ import org.telegram.ui.PremiumPreviewFragment;
 
 import java.util.ArrayList;
 
+import top.nkbe.niagram.config.NyaConfig;
+import top.nkbe.niagram.helpers.ProtectedContentPolicyHelper;
+
 @SuppressLint("ViewConstructor")
 public class SearchDownloadsContainer extends FrameLayout implements NotificationCenter.NotificationCenterDelegate {
 
@@ -150,15 +153,18 @@ public class SearchDownloadsContainer extends FrameLayout implements Notificatio
                     }
                     boolean openInPhotoViewer = message.canPreviewDocument();
                     if (!openInPhotoViewer) {
-                        boolean noforwards = message.messageOwner != null && message.messageOwner.noforwards;
+                        boolean messageNoForwards = message.messageOwner != null && message.messageOwner.noforwards;
                         TLRPC.Chat chatTo = messageObject.messageOwner.peer_id.channel_id != 0 ? MessagesController.getInstance(UserConfig.selectedAccount).getChat(messageObject.messageOwner.peer_id.channel_id) : null;
                         if (chatTo == null) {
                             chatTo = messageObject.messageOwner.peer_id.chat_id != 0 ? MessagesController.getInstance(UserConfig.selectedAccount).getChat(messageObject.messageOwner.peer_id.chat_id) : null;
                         }
-                        if (chatTo != null) {
-                            noforwards = chatTo.noforwards;
-                        }
-                        openInPhotoViewer = openInPhotoViewer || noforwards;
+                        boolean chatNoForwards = chatTo != null && chatTo.noforwards;
+                        openInPhotoViewer = ProtectedContentPolicyHelper.shouldForceOpenInPhotoViewer(
+                            false,
+                            messageNoForwards,
+                            chatNoForwards,
+                            NyaConfig.INSTANCE.getAllowCopyProtectedContent().Bool()
+                        );
                     }
                     if (openInPhotoViewer) {
                         PhotoViewer.getInstance().setParentActivity(parentFragment);
