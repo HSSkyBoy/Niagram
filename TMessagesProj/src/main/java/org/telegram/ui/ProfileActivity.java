@@ -10463,13 +10463,13 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             if (userId != 0) {
                 TLRPC.User user = getMessagesController().getUser(userId);
                 if (user != null && chatFull.id == user.linked_community_id) {
-                    updateListAnimated(true);
+                    updateListAnimated(false);
                 }
                 if (fromChatId != 0 && chatFull.id == fromChatId && fromChatJoined == 0) {
                     int joined = ProfileDateHelper.findMemberJoinDateInChatFull(chatFull, userId);
                     if (joined != 0) {
                         fromChatJoined = joined;
-                        updateListAnimated(true);
+                        updateListAnimated(false);
                     }
                 }
             }
@@ -11917,6 +11917,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private void updateOnlineCount(boolean notify) {
         onlineCount = 0;
         int currentTime = getConnectionsManager().getCurrentTime();
+        if (sortedUsers == null) {
+            return;
+        }
         sortedUsers.clear();
         if (chatInfo instanceof TLRPC.TL_chatFull || chatInfo instanceof TLRPC.TL_channelFull && chatInfo.participants_count <= 200 && chatInfo.participants != null) {
             final ArrayList<Integer> sortNum = new ArrayList<>();
@@ -18977,7 +18980,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     int joinDate = ProfileDateHelper.extractChannelParticipantJoinDate(res.participant);
                     if (joinDate != 0 && fromChatJoined == 0) {
                         fromChatJoined = joinDate;
-                        updateListAnimated(true);
+                        updateListAnimated(false);
                     }
                 }
             }));
