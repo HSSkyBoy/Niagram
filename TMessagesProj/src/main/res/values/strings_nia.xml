@@ -50,8 +50,9 @@
     <string name="DoActionsInCommonGroups">Applied in common groups</string>
     <string name="ShowFullAbout">Always Expand Chat Description</string>
     <string name="ShowGroupMemberJoinDate">Show Group Member Join Date</string>
-    <string name="ShowGroupMemberJoinDateNotice">Show when a member joined the group in member menu and profile.</string>
+    <string name="ShowGroupMemberJoinDateNotice">Show when a member joined the group in member menu and profile, and your own join date in groups and channels.</string>
     <string name="GroupMemberJoinDate">Joined Group</string>
+    <string name="ChannelJoinDate">Joined Channel</string>
     <string name="AutoReactionDetect">Detect Auto-Reaction Clients</string>
     <string name="AutoReactionDetectNotice">Tracks how quickly group members react to messages and flags members who react instantly. Everything stays on this device.</string>
     <string name="AutoReactionSuspected">Suspected Auto-Reaction (%1$s)</string>
@@ -1050,4 +1051,7 @@
     <string name="RegistrationDateApproximately">~ %1$s</string>
     <string name="RegistrationDateRange">~ %1$s-%2$s</string>
     <string name="RegistrationDateNotLaterThan">No later than %1$s</string>
+    <string name="ChatCreationDateExact">Created %1$s</string>
+    <string name="ChatCreationDateMigrated">Upgraded %1$s</string>
+    <string name="ChatCreationDateEarliestVisible">Earliest visible %1$s</string>
 </resources>

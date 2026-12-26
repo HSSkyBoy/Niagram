@@ -737,8 +737,12 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private int usernameRow;
     private int idDcRow;
     private int groupMemberJoinDateRow = -1;
+    private int chatJoinDateRow = -1;
     private long fromChatId;
     private int fromChatJoined;
+    private int selfChatJoined;
+    private int fromChatJoinDateReqId;
+    private boolean fromChatJoinDateRequested;
     private int restrictionReasonRow;
     private int notificationsDividerRow;
     private int notificationsRow;
@@ -2597,6 +2601,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         openSimilar = arguments.getBoolean("similar", false);
         isTopic = topicId != 0;
         banFromGroup = arguments.getLong("ban_chat_id", 0);
+        if (fromChatId == 0 && banFromGroup != 0) {
+            fromChatId = banFromGroup;
+        }
         reportReactionMessageId = arguments.getInt("report_reaction_message_id", 0);
         reportReactionFromDialogId = arguments.getLong("report_reaction_from_dialog_id", 0);
         showAddToContacts = arguments.getBoolean("show_add_to_contacts", true);
@@ -2640,6 +2647,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             getNotificationCenter().addWeakObserver(this, NotificationCenter.userInfoDidLoad);
             getNotificationCenter().addWeakObserver(this, NotificationCenter.privacyRulesUpdated);
             NotificationCenter.getGlobalInstance().addWeakObserver(this, NotificationCenter.reloadInterface);
+            if (fromChatId != 0) {
+                getNotificationCenter().addWeakObserver(this, NotificationCenter.chatInfoDidLoad);
+                loadFromChatJoinDateIfNeeded();
+            }
 
             userBlocked = getMessagesController().blockePeers.indexOfKey(userId) >= 0;
             if (user.bot) {
@@ -2920,8 +2931,13 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             getNotificationCenter().removeObserver(this, NotificationCenter.botInfoDidLoad);
             getNotificationCenter().removeObserver(this, NotificationCenter.userInfoDidLoad);
             getNotificationCenter().removeObserver(this, NotificationCenter.privacyRulesUpdated);
+            getNotificationCenter().removeObserver(this, NotificationCenter.chatInfoDidLoad);
             NotificationCenter.getGlobalInstance().removeObserver(this, NotificationCenter.reloadInterface);
             getMessagesController().cancelLoadFullUser(userId);
+            if (fromChatJoinDateReqId != 0) {
+                getConnectionsManager().cancelRequest(fromChatJoinDateReqId, true);
+                fromChatJoinDateReqId = 0;
+            }
         } else if (chatId != 0) {
             NotificationCenter.getGlobalInstance().removeObserver(this, NotificationCenter.uploadStoryEnd);
             getNotificationCenter().removeObserver(this, NotificationCenter.chatWasBoostedByUser);
@@ -8192,7 +8208,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     canRestrict = false;
                 }
                 editingAdmin = channelParticipant instanceof TLRPC.TL_channelParticipantAdmin;
-                joined = channelParticipant.date;
+                joined = ProfileDateHelper.extractChannelParticipantJoinDate(channelParticipant);
             } else {
                 channelParticipant = null;
                 rank = participant.rank;
@@ -8203,7 +8219,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 canEditTag = ChatObject.canManageTags(currentChat) && (!isAdmin || !isOwner && participant.inviter_id == getUserConfig().getClientUserId() || self) || self && ChatObject.canManageMyTag(currentChat);
                 canRestrict = currentChat.creator;
                 editingAdmin = participant instanceof TLRPC.TL_chatParticipantAdmin;
-                joined = participant.date;
+                joined = ProfileDateHelper.extractChatParticipantJoinDate(participant);
             }
             if (self) {
                 canEditAdmin = false;
@@ -8282,6 +8298,13 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             }
             Bundle args = new Bundle();
             args.putLong("user_id", participant.user_id);
+            if (currentChat != null) {
+                args.putLong("from_chat_id", currentChat.id);
+                int joined = ProfileDateHelper.extractChatParticipantJoinDate(participant);
+                if (joined != 0) {
+                    args.putInt("from_chat_joined", joined);
+                }
+            }
             args.putBoolean("preload_messages", true);
             presentFragment(new ProfileActivity(args));
         }
@@ -8621,6 +8644,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             return true;
         } else if (position == groupMemberJoinDateRow) {
             AndroidUtilities.addToClipboard(LocaleController.formatJoined(fromChatJoined));
+            BulletinFactory.of(this).createCopyBulletin(getString(R.string.TextCopied)).show();
+            return true;
+        } else if (position == chatJoinDateRow) {
+            AndroidUtilities.addToClipboard(LocaleController.formatJoined(selfChatJoined));
             BulletinFactory.of(this).createCopyBulletin(getString(R.string.TextCopied)).show();
             return true;
         } else if (position == channelInfoRow || position == userInfoRow || position == locationRow || position == bioRow) {
@@ -10438,6 +10465,13 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 if (user != null && chatFull.id == user.linked_community_id) {
                     updateListAnimated(true);
                 }
+                if (fromChatId != 0 && chatFull.id == fromChatId && fromChatJoined == 0) {
+                    int joined = ProfileDateHelper.findMemberJoinDateInChatFull(chatFull, userId);
+                    if (joined != 0) {
+                        fromChatJoined = joined;
+                        updateListAnimated(true);
+                    }
+                }
             }
             if (currentChat != null && chatFull.id == currentChat.linked_community_id) {
                 updateListAnimated(true);
@@ -12078,6 +12112,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         setUsernameRow = -1;
         idDcRow = -1;
         groupMemberJoinDateRow = -1;
+        chatJoinDateRow = -1;
         bioRow = -1;
         channelRow = -1;
         channelDividerRow = -1;
@@ -12365,17 +12400,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 if (NyaConfig.INSTANCE.getIdDcType().Int() != 0) {
                     idDcRow = rowCount++;
                 }
-                if (fromChatJoined == 0 && fromChatId != 0 && userId != 0) {
-                    TLRPC.ChatFull chatFull = getMessagesController().getChatFull(fromChatId);
-                    if (chatFull != null && chatFull.participants != null && chatFull.participants.participants != null) {
-                        for (TLRPC.ChatParticipant cp : chatFull.participants.participants) {
-                            if (cp != null && cp.user_id == userId) {
-                                fromChatJoined = cp.date;
-                                break;
-                            }
-                        }
-                    }
-                }
+                loadFromChatJoinDateIfNeeded();
                 if (fromChatJoined != 0 && NyaConfig.INSTANCE.getShowGroupMemberJoinDate().Bool()) {
                     groupMemberJoinDateRow = rowCount++;
                 }
@@ -12567,6 +12592,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             }
             if (NyaConfig.INSTANCE.getIdDcType().Int() != 0) {
                 idDcRow = rowCount++;
+            }
+            selfChatJoined = ProfileDateHelper.resolveSelfChatJoinDate(currentChat, chatInfo, getUserConfig().getClientUserId());
+            if (selfChatJoined != 0 && NyaConfig.INSTANCE.getShowGroupMemberJoinDate().Bool()) {
+                chatJoinDateRow = rowCount++;
             }
             if (actionsView == null) {
                 if (infoHeaderRow != -1) {
@@ -15224,6 +15253,13 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         detailCell.setTextAndValue(id + "", dc != 0 ? String.format(Locale.US, "DC%d %s, %s", dc, getDCName(dc), getDCLocation(dc)) : "DC " + getString(R.string.NumberUnknown), isUserSelf);
                     } else if (position == groupMemberJoinDateRow) {
                         detailCell.setTextAndValue(LocaleController.formatJoined(fromChatJoined), getString(R.string.GroupMemberJoinDate), position == infoEndRow);
+                    } else if (position == chatJoinDateRow) {
+                        boolean isBroadcastChannel = currentChat != null && ChatObject.isChannelAndNotMegaGroup(currentChat);
+                        detailCell.setTextAndValue(
+                                LocaleController.formatJoined(selfChatJoined),
+                                getString(isBroadcastChannel ? R.string.ChannelJoinDate : R.string.GroupMemberJoinDate),
+                                false
+                        );
                     } else if (position == restrictionReasonRow) {
                         ArrayList<TLRPC.RestrictionReason> reasons = new ArrayList<>();
                         if (userId != 0) {
@@ -15998,7 +16034,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         position == clearLogsRow || position == switchBackendRow || position == setAvatarRow ||
                         position == addToGroupButtonRow || position == premiumRow || position == premiumGiftingRow ||
                         position == businessRow || position == liteModeRow || position == birthdayRow || position == channelRow ||
-                        position == starsRow || position == tonRow || position == linkedCommunityRow || position == idDcRow || position == groupMemberJoinDateRow || position == nekoRow;
+                        position == starsRow || position == tonRow || position == linkedCommunityRow || position == idDcRow || position == groupMemberJoinDateRow || position == chatJoinDateRow || position == nekoRow;
             }
             if (holder.itemView instanceof UserCell) {
                 UserCell userCell = (UserCell) holder.itemView;
@@ -16026,7 +16062,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             if (position == infoHeaderRow || position == membersHeaderRow || position == settingsSectionRow2 ||
                     position == numberSectionRow || position == helpHeaderRow || position == debugHeaderRow || position == botPermissionsHeader) {
                 return VIEW_TYPE_HEADER;
-            } else if (position == phoneRow || position == locationRow || position == numberRow || position == birthdayRow || position == restrictionReasonRow || position == idDcRow || position == groupMemberJoinDateRow) {
+            } else if (position == phoneRow || position == locationRow || position == numberRow || position == birthdayRow || position == restrictionReasonRow || position == idDcRow || position == groupMemberJoinDateRow || position == chatJoinDateRow) {
                 return VIEW_TYPE_TEXT_DETAIL;
             } else if (position == usernameRow || position == setUsernameRow) {
                 return VIEW_TYPE_TEXT_DETAIL_MULTILINE;
@@ -17384,6 +17420,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             put(++pointer, setUsernameRow, sparseIntArray);
             put(++pointer, idDcRow, sparseIntArray);
             put(++pointer, groupMemberJoinDateRow, sparseIntArray);
+            put(++pointer, chatJoinDateRow, sparseIntArray);
             put(++pointer, bioRow, sparseIntArray);
             put(++pointer, phoneSuggestionRow, sparseIntArray);
             put(++pointer, phoneSuggestionSectionRow, sparseIntArray);
@@ -18894,6 +18931,62 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         return dc;
     }
 
+    private void loadFromChatJoinDateIfNeeded() {
+        if (fromChatJoined != 0 || fromChatId == 0 || userId == 0 || fromChatJoinDateRequested
+                || !NyaConfig.INSTANCE.getShowGroupMemberJoinDate().Bool()) {
+            return;
+        }
+        TLRPC.ChatFull fromChatFull = getMessagesController().getChatFull(fromChatId);
+        int cached = ProfileDateHelper.findMemberJoinDateInChatFull(fromChatFull, userId);
+        if (cached != 0) {
+            fromChatJoined = cached;
+            return;
+        }
+        TLRPC.Chat fromChat = getMessagesController().getChat(fromChatId);
+        if (userId == getUserConfig().getClientUserId()) {
+            int selfJoined = ProfileDateHelper.resolveSelfChatJoinDate(fromChat, fromChatFull, userId);
+            if (selfJoined != 0) {
+                fromChatJoined = selfJoined;
+                return;
+            }
+        }
+        if (fromChat == null
+                || fromChat instanceof TLRPC.TL_chatEmpty
+                || fromChat instanceof TLRPC.TL_chatForbidden
+                || fromChat instanceof TLRPC.TL_channelForbidden
+                || fromChat instanceof TLRPC.TL_communityForbidden) {
+            return;
+        }
+        if (ChatObject.isChannel(fromChat)) {
+            TLRPC.InputChannel inputChannel = getMessagesController().getInputChannel(fromChat);
+            TLRPC.InputPeer inputPeer = getMessagesController().getInputPeer(userId);
+            if (inputChannel == null || inputChannel instanceof TLRPC.TL_inputChannelEmpty
+                    || inputPeer == null || inputPeer instanceof TLRPC.TL_inputPeerEmpty) {
+                return;
+            }
+            fromChatJoinDateRequested = true;
+            TLRPC.TL_channels_getParticipant req = new TLRPC.TL_channels_getParticipant();
+            req.channel = inputChannel;
+            req.participant = inputPeer;
+            fromChatJoinDateReqId = getConnectionsManager().sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
+                fromChatJoinDateReqId = 0;
+                if (isFinished || isFinishing()) {
+                    return;
+                }
+                if (response instanceof TLRPC.TL_channels_channelParticipant res) {
+                    int joinDate = ProfileDateHelper.extractChannelParticipantJoinDate(res.participant);
+                    if (joinDate != 0 && fromChatJoined == 0) {
+                        fromChatJoined = joinDate;
+                        updateListAnimated(true);
+                    }
+                }
+            }));
+        } else if (fromChatFull == null) {
+            fromChatJoinDateRequested = true;
+            getMessagesController().loadFullChat(fromChatId, classGuid, true);
+        }
+    }
+
     private void showIdDcBottomSheet() {
         long id = getId(true);
         long idForLink = getId(false);
@@ -18902,9 +18995,13 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         final top.nkbe.niagram.ui.cells.HeaderCell titleCell;
         final ProfileDateHelper.InMemoryEvidence inMemory;
         final ProfileDateHelper.Estimate initialEstimate;
+        final TLRPC.Chat targetChat;
+        final ProfileDateHelper.ChatCreationDate immediateChatCreation;
         final String initialSubtitle;
         final long nowSec = System.currentTimeMillis() / 1000L;
         if (userId != 0) {
+            targetChat = null;
+            immediateChatCreation = null;
             inMemory = ProfileDateHelper.collectInMemoryEvidence(currentAccount, userId, userInfo, fromChatJoined);
             initialEstimate = ProfileDateHelper.resolve(userId, inMemory.registrationMonth(), 0L, inMemory.earliestObservedSec(), nowSec);
             initialSubtitle = ProfileDateHelper.formatEstimate(initialEstimate);
@@ -18912,8 +19009,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         } else {
             inMemory = null;
             initialEstimate = null;
-            initialSubtitle = null;
-            titleCell = builder.addTitle(id + "");
+            targetChat = currentChat != null ? currentChat : getMessagesController().getChat(chatId);
+            immediateChatCreation = ProfileDateHelper.resolveImmediateChatCreationDate(targetChat);
+            initialSubtitle = ProfileDateHelper.formatChatCreationDate(immediateChatCreation);
+            titleCell = initialSubtitle != null ? builder.addTitle(id + "", initialSubtitle) : builder.addTitle(id + "");
         }
         builder.addItem(getString(R.string.Copy), R.drawable.msg_copy, __ -> {
             AlertUtil.copyAndAlert(id + "", this);
@@ -18971,6 +19070,27 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     titleCell.setText2(updatedSubtitle);
                 }
             });
+        } else if (chatId != 0
+                && titleCell != null
+                && immediateChatCreation == null
+                && targetChat != null
+                && ChatObject.isChannel(targetChat)) {
+            Runnable cancelCreationLoad = ProfileDateHelper.loadChatCreationDateAsync(
+                    currentAccount,
+                    targetChat,
+                    chatInfo,
+                    creationDate -> {
+                        if (!sheet.isShowing() || !titleCell.isAttachedToWindow()) {
+                            return;
+                        }
+                        String updatedSubtitle = ProfileDateHelper.formatChatCreationDate(creationDate);
+                        if (updatedSubtitle != null && !TextUtils.equals(updatedSubtitle, initialSubtitle)) {
+                            titleCell.setBigTitle(true);
+                            titleCell.setText2(updatedSubtitle);
+                        }
+                    }
+            );
+            sheet.setOnDismissListener(dialog -> cancelCreationLoad.run());
         }
     }
 

@@ -45,6 +45,7 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import org.telegram.messenger.AndroidUtilities;
 import top.nkbe.niagram.config.NyaConfig;
+import top.nkbe.niagram.helpers.ProfileDateHelper;
 import org.telegram.messenger.AnimationNotificationsLocker;
 import org.telegram.messenger.BotWebViewVibrationEffect;
 import org.telegram.messenger.ChatObject;
@@ -1397,6 +1398,18 @@ public class ChatUsersActivity extends BaseFragment implements NotificationCente
                         Bundle args = new Bundle();
                         if (peerId > 0) {
                             args.putLong("user_id", peerId);
+                            if (currentChat != null) {
+                                args.putLong("from_chat_id", currentChat.id);
+                                int joined = 0;
+                                if (participant instanceof TLRPC.ChannelParticipant cp) {
+                                    joined = ProfileDateHelper.extractChannelParticipantJoinDate(cp);
+                                } else if (participant instanceof TLRPC.ChatParticipant cp) {
+                                    joined = ProfileDateHelper.extractChatParticipantJoinDate(cp);
+                                }
+                                if (joined != 0) {
+                                    args.putInt("from_chat_joined", joined);
+                                }
+                            }
                         } else {
                             args.putLong("chat_id", -peerId);
                         }
@@ -1913,7 +1926,7 @@ public class ChatUsersActivity extends BaseFragment implements NotificationCente
             adminRights = channelParticipant.admin_rights;
             date = channelParticipant.date;
             rank = channelParticipant.rank;
-            joined = channelParticipant.date;
+            joined = ProfileDateHelper.extractChannelParticipantJoinDate(channelParticipant);
         } else if (participant instanceof TLRPC.ChatParticipant) {
             TLRPC.ChatParticipant chatParticipant = (TLRPC.ChatParticipant) participant;
             peerId = chatParticipant.user_id;
@@ -1922,7 +1935,7 @@ public class ChatUsersActivity extends BaseFragment implements NotificationCente
             bannedRights = null;
             adminRights = null;
             rank = "";
-            joined = chatParticipant.date;
+            joined = ProfileDateHelper.extractChatParticipantJoinDate(chatParticipant);
         } else {
             peerId = 0;
             canEdit = false;

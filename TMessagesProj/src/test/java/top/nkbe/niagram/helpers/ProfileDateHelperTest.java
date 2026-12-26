@@ -2,6 +2,7 @@ package top.nkbe.niagram.helpers;
 
 import org.junit.BeforeClass;
 import org.junit.Test;
+import org.telegram.tgnet.TLRPC;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -9,8 +10,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.text.SimpleDateFormat;
+import java.util.Arrays;
 import java.util.Calendar;
+import java.util.Collections;
 import java.util.Date;
+import java.util.List;
 import java.util.Locale;
 import java.util.TimeZone;
 
@@ -409,5 +413,280 @@ public class ProfileDateHelperTest {
                 new ProfileDateHelper.Estimate(ProfileDateHelper.Source.SIGNUP_EVENT, ProfileDateHelper.Bound.EXACT_DAY,
                         utcSec(2023, 8, 15, 0, 0, 0), utcSec(2023, 8, 15, 0, 0, 0), utcSec(2023, 8, 15, 0, 0, 0), false),
                 numericTwFormatter));
+    }
+
+    @Test
+    public void extractChannelParticipantJoinDateFiltersInvalidTypesAndDates() {
+        int validDate = (int) utcSec(2024, 5, 10, 8, 0, 0);
+
+        TLRPC.TL_channelParticipant regular = new TLRPC.TL_channelParticipant();
+        regular.date = validDate;
+        assertEquals(validDate, ProfileDateHelper.extractChannelParticipantJoinDate(regular));
+
+        TLRPC.TL_channelParticipantSelf self = new TLRPC.TL_channelParticipantSelf();
+        self.date = validDate;
+        assertEquals(validDate, ProfileDateHelper.extractChannelParticipantJoinDate(self));
+
+        TLRPC.TL_channelParticipantAdmin admin = new TLRPC.TL_channelParticipantAdmin();
+        admin.date = validDate;
+        assertEquals(validDate, ProfileDateHelper.extractChannelParticipantJoinDate(admin));
+
+        TLRPC.TL_channelParticipantCreator creator = new TLRPC.TL_channelParticipantCreator();
+        creator.date = validDate;
+        assertEquals(0, ProfileDateHelper.extractChannelParticipantJoinDate(creator));
+
+        TLRPC.TL_channelParticipantLeft left = new TLRPC.TL_channelParticipantLeft();
+        left.date = validDate;
+        assertEquals(0, ProfileDateHelper.extractChannelParticipantJoinDate(left));
+
+        TLRPC.TL_channelParticipantBanned banned = new TLRPC.TL_channelParticipantBanned();
+        banned.date = validDate;
+        assertEquals(0, ProfileDateHelper.extractChannelParticipantJoinDate(banned));
+
+        TLRPC.TL_channelParticipant preLaunch = new TLRPC.TL_channelParticipant();
+        preLaunch.date = (int) (ProfileDateHelper.TELEGRAM_LAUNCH_SEC - 10);
+        assertEquals(0, ProfileDateHelper.extractChannelParticipantJoinDate(preLaunch));
+
+        TLRPC.TL_channelParticipant zero = new TLRPC.TL_channelParticipant();
+        zero.date = 0;
+        assertEquals(0, ProfileDateHelper.extractChannelParticipantJoinDate(zero));
+
+        assertEquals(0, ProfileDateHelper.extractChannelParticipantJoinDate(null));
+    }
+
+    @Test
+    public void extractChatParticipantAndChatFullLookupRespectCreatorAndDelegation() {
+        int memberDate = (int) utcSec(2023, 2, 14, 12, 0, 0);
+        int adminDate = (int) utcSec(2023, 3, 1, 12, 0, 0);
+        int channelMemberDate = (int) utcSec(2025, 1, 20, 12, 0, 0);
+
+        TLRPC.TL_chatParticipantCreator creator = new TLRPC.TL_chatParticipantCreator();
+        creator.user_id = 100L;
+        creator.date = memberDate;
+        assertEquals(0, ProfileDateHelper.extractChatParticipantJoinDate(creator));
+
+        TLRPC.TL_chatParticipant member = new TLRPC.TL_chatParticipant();
+        member.user_id = 200L;
+        member.date = memberDate;
+        assertEquals(memberDate, ProfileDateHelper.extractChatParticipantJoinDate(member));
+
+        TLRPC.TL_chatParticipantAdmin admin = new TLRPC.TL_chatParticipantAdmin();
+        admin.user_id = 300L;
+        admin.date = adminDate;
+        assertEquals(adminDate, ProfileDateHelper.extractChatParticipantJoinDate(admin));
+
+        TLRPC.TL_chatChannelParticipant wrappedBanned = new TLRPC.TL_chatChannelParticipant();
+        wrappedBanned.user_id = 400L;
+        wrappedBanned.date = channelMemberDate;
+        TLRPC.TL_channelParticipantBanned bannedInner = new TLRPC.TL_channelParticipantBanned();
+        bannedInner.date = channelMemberDate;
+        wrappedBanned.channelParticipant = bannedInner;
+        assertEquals(0, ProfileDateHelper.extractChatParticipantJoinDate(wrappedBanned));
+
+        TLRPC.TL_chatChannelParticipant wrappedRegular = new TLRPC.TL_chatChannelParticipant();
+        wrappedRegular.user_id = 500L;
+        TLRPC.TL_channelParticipant inner = new TLRPC.TL_channelParticipant();
+        inner.date = channelMemberDate;
+        wrappedRegular.channelParticipant = inner;
+        assertEquals(channelMemberDate, ProfileDateHelper.extractChatParticipantJoinDate(wrappedRegular));
+
+        TLRPC.TL_chatFull full = new TLRPC.TL_chatFull();
+        full.participants = new TLRPC.TL_chatParticipants();
+        full.participants.participants.add(creator);
+        full.participants.participants.add(member);
+        full.participants.participants.add(admin);
+        full.participants.participants.add(wrappedBanned);
+        full.participants.participants.add(wrappedRegular);
+
+        assertEquals(0, ProfileDateHelper.findMemberJoinDateInChatFull(full, 100L));
+        assertEquals(memberDate, ProfileDateHelper.findMemberJoinDateInChatFull(full, 200L));
+        assertEquals(adminDate, ProfileDateHelper.findMemberJoinDateInChatFull(full, 300L));
+        assertEquals(0, ProfileDateHelper.findMemberJoinDateInChatFull(full, 400L));
+        assertEquals(channelMemberDate, ProfileDateHelper.findMemberJoinDateInChatFull(full, 500L));
+        assertEquals(0, ProfileDateHelper.findMemberJoinDateInChatFull(full, 999L));
+        assertEquals(0, ProfileDateHelper.findMemberJoinDateInChatFull(null, 200L));
+    }
+
+    @Test
+    public void resolveSelfChatJoinDateMatchesMtProtoSemantics() {
+        int createdDate = (int) utcSec(2021, 6, 1, 0, 0, 0);
+        int joinedDate = (int) utcSec(2024, 9, 15, 0, 0, 0);
+
+        TLRPC.TL_channel joinedChannel = new TLRPC.TL_channel();
+        joinedChannel.left = false;
+        joinedChannel.date = joinedDate;
+        assertEquals(joinedDate, ProfileDateHelper.resolveSelfChatJoinDate(joinedChannel, null, 42L));
+
+        TLRPC.TL_channel leftChannel = new TLRPC.TL_channel();
+        leftChannel.left = true;
+        leftChannel.date = createdDate;
+        assertEquals(0, ProfileDateHelper.resolveSelfChatJoinDate(leftChannel, null, 42L));
+
+        TLRPC.TL_channel kickedChannel = new TLRPC.TL_channel();
+        kickedChannel.kicked = true;
+        kickedChannel.date = joinedDate;
+        assertEquals(0, ProfileDateHelper.resolveSelfChatJoinDate(kickedChannel, null, 42L));
+
+        TLRPC.TL_channel deactivatedChannel = new TLRPC.TL_channel();
+        deactivatedChannel.deactivated = true;
+        deactivatedChannel.date = joinedDate;
+        assertEquals(0, ProfileDateHelper.resolveSelfChatJoinDate(deactivatedChannel, null, 42L));
+
+        TLRPC.TL_channelForbidden forbidden = new TLRPC.TL_channelForbidden();
+        forbidden.date = joinedDate;
+        assertEquals(0, ProfileDateHelper.resolveSelfChatJoinDate(forbidden, null, 42L));
+
+        TLRPC.TL_chat basicChat = new TLRPC.TL_chat();
+        basicChat.date = createdDate;
+        assertEquals(0, ProfileDateHelper.resolveSelfChatJoinDate(basicChat, null, 42L));
+
+        TLRPC.TL_chatFull full = new TLRPC.TL_chatFull();
+        full.participants = new TLRPC.TL_chatParticipants();
+        TLRPC.TL_chatParticipant selfMember = new TLRPC.TL_chatParticipant();
+        selfMember.user_id = 42L;
+        selfMember.date = joinedDate;
+        full.participants.participants.add(selfMember);
+        assertEquals(joinedDate, ProfileDateHelper.resolveSelfChatJoinDate(basicChat, full, 42L));
+
+        TLRPC.TL_chatFull creatorFull = new TLRPC.TL_chatFull();
+        creatorFull.participants = new TLRPC.TL_chatParticipants();
+        TLRPC.TL_chatParticipantCreator selfCreator = new TLRPC.TL_chatParticipantCreator();
+        selfCreator.user_id = 42L;
+        selfCreator.date = createdDate;
+        creatorFull.participants.participants.add(selfCreator);
+        assertEquals(0, ProfileDateHelper.resolveSelfChatJoinDate(basicChat, creatorFull, 42L));
+    }
+
+    @Test
+    public void resolveImmediateChatCreationDateNeverUsesJoinedChannelDate() {
+        int createdDate = (int) utcSec(2020, 4, 10, 0, 0, 0);
+        int joinedDate = (int) utcSec(2025, 8, 20, 0, 0, 0);
+
+        TLRPC.TL_chat basicChat = new TLRPC.TL_chat();
+        basicChat.date = createdDate;
+        assertEquals(
+                new ProfileDateHelper.ChatCreationDate(ProfileDateHelper.ChatCreationKind.CREATED, createdDate),
+                ProfileDateHelper.resolveImmediateChatCreationDate(basicChat)
+        );
+
+        TLRPC.TL_channel leftChannel = new TLRPC.TL_channel();
+        leftChannel.left = true;
+        leftChannel.date = createdDate;
+        assertEquals(
+                new ProfileDateHelper.ChatCreationDate(ProfileDateHelper.ChatCreationKind.CREATED, createdDate),
+                ProfileDateHelper.resolveImmediateChatCreationDate(leftChannel)
+        );
+
+        TLRPC.TL_channel joinedChannel = new TLRPC.TL_channel();
+        joinedChannel.left = false;
+        joinedChannel.date = joinedDate;
+        assertNull(ProfileDateHelper.resolveImmediateChatCreationDate(joinedChannel));
+
+        assertNull(ProfileDateHelper.resolveImmediateChatCreationDate(new TLRPC.TL_chatForbidden()));
+    }
+
+    @Test
+    public void resolveCreationFromFirstMessageClassifiesServiceActions() {
+        int date = (int) utcSec(2022, 11, 5, 10, 0, 0);
+
+        TLRPC.TL_messageService createMsg = new TLRPC.TL_messageService();
+        createMsg.id = 1;
+        createMsg.date = date;
+        createMsg.action = new TLRPC.TL_messageActionChannelCreate();
+        assertEquals(
+                new ProfileDateHelper.ChatCreationDate(ProfileDateHelper.ChatCreationKind.CREATED, date),
+                ProfileDateHelper.resolveCreationFromFirstMessage(List.of(createMsg))
+        );
+
+        TLRPC.TL_messageService migrateMsg = new TLRPC.TL_messageService();
+        migrateMsg.id = 1;
+        migrateMsg.date = date;
+        migrateMsg.action = new TLRPC.TL_messageActionChannelMigrateFrom();
+        assertEquals(
+                new ProfileDateHelper.ChatCreationDate(ProfileDateHelper.ChatCreationKind.MIGRATED, date),
+                ProfileDateHelper.resolveCreationFromFirstMessage(List.of(migrateMsg))
+        );
+
+        TLRPC.TL_message regularMsg = new TLRPC.TL_message();
+        regularMsg.id = 1;
+        regularMsg.date = date;
+        assertEquals(
+                new ProfileDateHelper.ChatCreationDate(ProfileDateHelper.ChatCreationKind.EARLIEST_VISIBLE, date),
+                ProfileDateHelper.resolveCreationFromFirstMessage(List.of(regularMsg))
+        );
+
+        TLRPC.TL_messageEmpty emptyMsg = new TLRPC.TL_messageEmpty();
+        emptyMsg.id = 1;
+        emptyMsg.date = date;
+        assertNull(ProfileDateHelper.resolveCreationFromFirstMessage(List.of(emptyMsg)));
+
+        TLRPC.TL_message nonFirst = new TLRPC.TL_message();
+        nonFirst.id = 2;
+        nonFirst.date = date;
+        assertNull(ProfileDateHelper.resolveCreationFromFirstMessage(List.of(nonFirst)));
+        assertNull(ProfileDateHelper.resolveCreationFromFirstMessage(Collections.emptyList()));
+    }
+
+    @Test
+    public void resolveCreationFromEarliestHistoryPicksOldestValidMessage() {
+        int oldest = (int) utcSec(2021, 1, 10, 0, 0, 0);
+        int newer = (int) utcSec(2023, 6, 10, 0, 0, 0);
+
+        TLRPC.TL_messageEmpty empty = new TLRPC.TL_messageEmpty();
+        empty.id = 2;
+        empty.date = (int) utcSec(2019, 1, 1, 0, 0, 0);
+
+        TLRPC.TL_message msgNewer = new TLRPC.TL_message();
+        msgNewer.id = 5;
+        msgNewer.date = newer;
+
+        TLRPC.TL_message msgOldest = new TLRPC.TL_message();
+        msgOldest.id = 3;
+        msgOldest.date = oldest;
+
+        assertEquals(
+                new ProfileDateHelper.ChatCreationDate(ProfileDateHelper.ChatCreationKind.EARLIEST_VISIBLE, oldest),
+                ProfileDateHelper.resolveCreationFromEarliestHistory(Arrays.asList(null, empty, msgNewer, msgOldest))
+        );
+
+        assertNull(ProfileDateHelper.resolveCreationFromEarliestHistory(Collections.emptyList()));
+        assertNull(ProfileDateHelper.resolveCreationFromEarliestHistory(List.of(empty)));
+    }
+
+    @Test
+    public void formatChatCreationDateUsesFormatterForAllKinds() {
+        long day = utcSec(2024, 3, 7, 15, 30, 0);
+        ProfileDateHelper.ChatCreationFormatter formatter = new ProfileDateHelper.ChatCreationFormatter() {
+            @Override
+            public String formatDay(long epochSec) {
+                return ProfileDateHelper.formatNumericYearMonthDay(epochSec);
+            }
+
+            @Override
+            public String formatCreated(String date) {
+                return "建立於 " + date;
+            }
+
+            @Override
+            public String formatMigrated(String date) {
+                return "升級於 " + date;
+            }
+
+            @Override
+            public String formatEarliestVisible(String date) {
+                return "最早可見訊息 " + date;
+            }
+        };
+
+        assertEquals("建立於 24/03/07", ProfileDateHelper.formatChatCreationDate(
+                new ProfileDateHelper.ChatCreationDate(ProfileDateHelper.ChatCreationKind.CREATED, day), formatter));
+        assertEquals("升級於 24/03/07", ProfileDateHelper.formatChatCreationDate(
+                new ProfileDateHelper.ChatCreationDate(ProfileDateHelper.ChatCreationKind.MIGRATED, day), formatter));
+        assertEquals("最早可見訊息 24/03/07", ProfileDateHelper.formatChatCreationDate(
+                new ProfileDateHelper.ChatCreationDate(ProfileDateHelper.ChatCreationKind.EARLIEST_VISIBLE, day), formatter));
+        assertNull(ProfileDateHelper.formatChatCreationDate(null, formatter));
+        assertNull(ProfileDateHelper.formatChatCreationDate(
+                new ProfileDateHelper.ChatCreationDate(ProfileDateHelper.ChatCreationKind.CREATED,
+                        ProfileDateHelper.TELEGRAM_LAUNCH_SEC - 1), formatter));
     }
 }

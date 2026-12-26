@@ -20,6 +20,7 @@ import org.telegram.messenger.MessagesStorage;
 import org.telegram.messenger.R;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.Utilities;
+import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.NativeByteBuffer;
 import org.telegram.tgnet.TLRPC;
 
@@ -33,6 +34,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.TimeZone;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 
 public class ProfileDateHelper {
     private static final String JSON_FILE = "id_date.json";
@@ -711,5 +715,331 @@ public class ProfileDateHelper {
             }
         }
         return new ChatEvidence(contactSignUp, earliestMessage);
+    }
+
+    private static final int MAX_CHAT_CREATION_CACHE_SIZE = 256;
+    private static final ConcurrentHashMap<String, ChatCreationDate> CHAT_CREATION_CACHE = new ConcurrentHashMap<>();
+
+    public enum ChatCreationKind {
+        CREATED,
+        MIGRATED,
+        EARLIEST_VISIBLE
+    }
+
+    public record ChatCreationDate(
+            ChatCreationKind kind,
+            long dateSec
+    ) {
+    }
+
+    public interface ChatCreationFormatter {
+        String formatDay(long epochSec);
+
+        String formatCreated(String date);
+
+        String formatMigrated(String date);
+
+        String formatEarliestVisible(String date);
+    }
+
+    private static final ChatCreationFormatter ANDROID_CHAT_CREATION_FORMATTER = new ChatCreationFormatter() {
+        @Override
+        public String formatDay(long epochSec) {
+            return formatNumericYearMonthDay(epochSec);
+        }
+
+        @Override
+        public String formatCreated(String date) {
+            return LocaleController.formatString(R.string.ChatCreationDateExact, date);
+        }
+
+        @Override
+        public String formatMigrated(String date) {
+            return LocaleController.formatString(R.string.ChatCreationDateMigrated, date);
+        }
+
+        @Override
+        public String formatEarliestVisible(String date) {
+            return LocaleController.formatString(R.string.ChatCreationDateEarliestVisible, date);
+        }
+    };
+
+    private static boolean isChannelChat(@Nullable TLRPC.Chat chat) {
+        return chat instanceof TLRPC.TL_channel
+                || chat instanceof TLRPC.TL_channelForbidden
+                || chat instanceof TLRPC.TL_community
+                || chat instanceof TLRPC.TL_communityForbidden;
+    }
+
+    private static boolean isUnavailableChat(@Nullable TLRPC.Chat chat) {
+        return chat == null
+                || chat instanceof TLRPC.TL_chatEmpty
+                || chat instanceof TLRPC.TL_chatForbidden
+                || chat instanceof TLRPC.TL_channelForbidden
+                || chat instanceof TLRPC.TL_communityForbidden;
+    }
+
+    public static int extractChannelParticipantJoinDate(@Nullable TLRPC.ChannelParticipant participant) {
+        if (participant == null
+                || participant instanceof TLRPC.TL_channelParticipantCreator
+                || participant instanceof TLRPC.TL_channelParticipantLeft
+                || participant instanceof TLRPC.TL_channelParticipantBanned) {
+            return 0;
+        }
+        return participant.date >= TELEGRAM_LAUNCH_SEC ? participant.date : 0;
+    }
+
+    public static int extractChatParticipantJoinDate(@Nullable TLRPC.ChatParticipant participant) {
+        if (participant == null || participant instanceof TLRPC.TL_chatParticipantCreator) {
+            return 0;
+        }
+        if (participant instanceof TLRPC.TL_chatChannelParticipant channelParticipant) {
+            return extractChannelParticipantJoinDate(channelParticipant.channelParticipant);
+        }
+        return participant.date >= TELEGRAM_LAUNCH_SEC ? participant.date : 0;
+    }
+
+    public static int findMemberJoinDateInChatFull(@Nullable TLRPC.ChatFull chatFull, long userId) {
+        if (chatFull == null || chatFull.participants == null || chatFull.participants.participants == null || userId == 0) {
+            return 0;
+        }
+        for (int i = 0; i < chatFull.participants.participants.size(); i++) {
+            TLRPC.ChatParticipant cp = chatFull.participants.participants.get(i);
+            if (cp != null && cp.user_id == userId) {
+                return extractChatParticipantJoinDate(cp);
+            }
+        }
+        return 0;
+    }
+
+    public static int resolveSelfChatJoinDate(@Nullable TLRPC.Chat chat, @Nullable TLRPC.ChatFull chatInfo, long selfUserId) {
+        if (isUnavailableChat(chat) || chat.kicked || chat.deactivated) {
+            return 0;
+        }
+        if (isChannelChat(chat)) {
+            if (chat.left) {
+                return 0;
+            }
+            return chat.date >= TELEGRAM_LAUNCH_SEC ? chat.date : 0;
+        }
+        return findMemberJoinDateInChatFull(chatInfo, selfUserId);
+    }
+
+    @Nullable
+    public static String formatChatCreationDate(@Nullable ChatCreationDate creationDate) {
+        return formatChatCreationDate(creationDate, ANDROID_CHAT_CREATION_FORMATTER);
+    }
+
+    @Nullable
+    public static String formatChatCreationDate(@Nullable ChatCreationDate creationDate, @Nullable ChatCreationFormatter formatter) {
+        if (creationDate == null || formatter == null || creationDate.dateSec() < TELEGRAM_LAUNCH_SEC) {
+            return null;
+        }
+        String day = formatter.formatDay(creationDate.dateSec());
+        return switch (creationDate.kind()) {
+            case CREATED -> formatter.formatCreated(day);
+            case MIGRATED -> formatter.formatMigrated(day);
+            case EARLIEST_VISIBLE -> formatter.formatEarliestVisible(day);
+        };
+    }
+
+    @Nullable
+    public static ChatCreationDate resolveImmediateChatCreationDate(@Nullable TLRPC.Chat chat) {
+        if (isUnavailableChat(chat)) {
+            return null;
+        }
+        if (!isChannelChat(chat)) {
+            return chat.date >= TELEGRAM_LAUNCH_SEC ? new ChatCreationDate(ChatCreationKind.CREATED, chat.date) : null;
+        }
+        if (chat.left) {
+            return chat.date >= TELEGRAM_LAUNCH_SEC ? new ChatCreationDate(ChatCreationKind.CREATED, chat.date) : null;
+        }
+        return null;
+    }
+
+    @Nullable
+    public static ChatCreationDate resolveCreationFromFirstMessage(@Nullable List<TLRPC.Message> messages) {
+        if (messages == null || messages.isEmpty()) {
+            return null;
+        }
+        for (int i = 0; i < messages.size(); i++) {
+            TLRPC.Message msg = messages.get(i);
+            if (msg == null || msg.id != 1 || msg instanceof TLRPC.TL_messageEmpty || msg.date < TELEGRAM_LAUNCH_SEC) {
+                continue;
+            }
+            if (msg instanceof TLRPC.TL_messageService) {
+                if (msg.action instanceof TLRPC.TL_messageActionChannelCreate) {
+                    return new ChatCreationDate(ChatCreationKind.CREATED, msg.date);
+                }
+                if (msg.action instanceof TLRPC.TL_messageActionChannelMigrateFrom) {
+                    return new ChatCreationDate(ChatCreationKind.MIGRATED, msg.date);
+                }
+            }
+            return new ChatCreationDate(ChatCreationKind.EARLIEST_VISIBLE, msg.date);
+        }
+        return null;
+    }
+
+    @Nullable
+    public static ChatCreationDate resolveCreationFromEarliestHistory(@Nullable List<TLRPC.Message> messages) {
+        if (messages == null || messages.isEmpty()) {
+            return null;
+        }
+        TLRPC.Message earliest = null;
+        for (int i = 0; i < messages.size(); i++) {
+            TLRPC.Message msg = messages.get(i);
+            if (msg == null || msg instanceof TLRPC.TL_messageEmpty || msg.date < TELEGRAM_LAUNCH_SEC) {
+                continue;
+            }
+            if (earliest == null || msg.date < earliest.date) {
+                earliest = msg;
+            }
+        }
+        if (earliest == null) {
+            return null;
+        }
+        if (earliest.id == 1 && earliest instanceof TLRPC.TL_messageService) {
+            if (earliest.action instanceof TLRPC.TL_messageActionChannelCreate) {
+                return new ChatCreationDate(ChatCreationKind.CREATED, earliest.date);
+            }
+            if (earliest.action instanceof TLRPC.TL_messageActionChannelMigrateFrom) {
+                return new ChatCreationDate(ChatCreationKind.MIGRATED, earliest.date);
+            }
+        }
+        return new ChatCreationDate(ChatCreationKind.EARLIEST_VISIBLE, earliest.date);
+    }
+
+    private static void cacheChatCreationIfImmutable(String cacheKey, @Nullable ChatCreationDate result) {
+        if (result == null || (result.kind() != ChatCreationKind.CREATED && result.kind() != ChatCreationKind.MIGRATED)) {
+            return;
+        }
+        if (CHAT_CREATION_CACHE.size() >= MAX_CHAT_CREATION_CACHE_SIZE && !CHAT_CREATION_CACHE.containsKey(cacheKey)) {
+            CHAT_CREATION_CACHE.clear();
+        }
+        CHAT_CREATION_CACHE.put(cacheKey, result);
+    }
+
+    public static Runnable loadChatCreationDateAsync(
+            int currentAccount,
+            @Nullable TLRPC.Chat chat,
+            @Nullable TLRPC.ChatFull chatInfo,
+            @Nullable Utilities.Callback<ChatCreationDate> callback
+    ) {
+        if (callback == null) {
+            return () -> {
+            };
+        }
+        ChatCreationDate immediate = resolveImmediateChatCreationDate(chat);
+        if (immediate != null) {
+            AndroidUtilities.runOnUIThread(() -> callback.run(immediate));
+            return () -> {
+            };
+        }
+        if (isUnavailableChat(chat) || !isChannelChat(chat)) {
+            AndroidUtilities.runOnUIThread(() -> callback.run(null));
+            return () -> {
+            };
+        }
+        final String cacheKey = currentAccount + ":" + chat.id;
+        ChatCreationDate cached = CHAT_CREATION_CACHE.get(cacheKey);
+        if (cached != null) {
+            AndroidUtilities.runOnUIThread(() -> callback.run(cached));
+            return () -> {
+            };
+        }
+
+        final AtomicBoolean cancelled = new AtomicBoolean(false);
+        final AtomicInteger activeReqId = new AtomicInteger(0);
+        final Runnable cancel = () -> {
+            cancelled.set(true);
+            int reqId = activeReqId.getAndSet(0);
+            if (reqId != 0) {
+                ConnectionsManager.getInstance(currentAccount).cancelRequest(reqId, true);
+            }
+        };
+
+        final Runnable fetchEarliestHistory = () -> {
+            if (cancelled.get()) {
+                return;
+            }
+            TLRPC.InputPeer peer = MessagesController.getInstance(currentAccount).getInputPeer(-chat.id);
+            if (peer == null || peer instanceof TLRPC.TL_inputPeerEmpty) {
+                AndroidUtilities.runOnUIThread(() -> {
+                    if (!cancelled.get()) {
+                        callback.run(null);
+                    }
+                });
+                return;
+            }
+            TLRPC.TL_messages_getHistory historyReq = new TLRPC.TL_messages_getHistory();
+            historyReq.peer = peer;
+            historyReq.offset_id = 1;
+            historyReq.add_offset = -1;
+            historyReq.limit = 1;
+            int reqId = ConnectionsManager.getInstance(currentAccount).sendRequest(historyReq, (response, error) -> {
+                activeReqId.set(0);
+                if (cancelled.get()) {
+                    return;
+                }
+                ChatCreationDate resolved = null;
+                if (response instanceof TLRPC.messages_Messages res) {
+                    resolved = resolveCreationFromEarliestHistory(res.messages);
+                }
+                cacheChatCreationIfImmutable(cacheKey, resolved);
+                final ChatCreationDate finalResult = resolved;
+                AndroidUtilities.runOnUIThread(() -> {
+                    if (!cancelled.get()) {
+                        callback.run(finalResult);
+                    }
+                });
+            });
+            if (cancelled.get()) {
+                ConnectionsManager.getInstance(currentAccount).cancelRequest(reqId, true);
+            } else {
+                activeReqId.set(reqId);
+            }
+        };
+
+        if (chatInfo != null && chatInfo.available_min_id > 1) {
+            fetchEarliestHistory.run();
+            return cancel;
+        }
+
+        TLRPC.InputChannel inputChannel = MessagesController.getInstance(currentAccount).getInputChannel(chat);
+        if (inputChannel == null || inputChannel instanceof TLRPC.TL_inputChannelEmpty) {
+            fetchEarliestHistory.run();
+            return cancel;
+        }
+
+        TLRPC.TL_channels_getMessages msgReq = new TLRPC.TL_channels_getMessages();
+        msgReq.channel = inputChannel;
+        msgReq.id.add(1);
+        int reqId = ConnectionsManager.getInstance(currentAccount).sendRequest(msgReq, (response, error) -> {
+            activeReqId.set(0);
+            if (cancelled.get()) {
+                return;
+            }
+            ChatCreationDate resolved = null;
+            if (response instanceof TLRPC.messages_Messages res) {
+                resolved = resolveCreationFromFirstMessage(res.messages);
+            }
+            if (resolved != null) {
+                cacheChatCreationIfImmutable(cacheKey, resolved);
+                final ChatCreationDate finalResult = resolved;
+                AndroidUtilities.runOnUIThread(() -> {
+                    if (!cancelled.get()) {
+                        callback.run(finalResult);
+                    }
+                });
+            } else {
+                fetchEarliestHistory.run();
+            }
+        });
+        if (cancelled.get()) {
+            ConnectionsManager.getInstance(currentAccount).cancelRequest(reqId, true);
+        } else {
+            activeReqId.set(reqId);
+        }
+        return cancel;
     }
 }

@@ -49,8 +49,9 @@
     <string name="DoActionsInCommonGroups">应用到共同群组</string>
     <string name="ShowFullAbout">总是展开聊天简介</string>
     <string name="ShowGroupMemberJoinDate">群组成员显示入群时间</string>
-    <string name="ShowGroupMemberJoinDateNotice">在群组成员菜单与个人资料页中显示成员加入群组的时间。</string>
+    <string name="ShowGroupMemberJoinDateNotice">在群组成员菜单与个人资料页中显示成员加入群组的时间，并在群组与频道资料页显示自己的加入时间。</string>
     <string name="GroupMemberJoinDate">入群时间</string>
+    <string name="ChannelJoinDate">加入时间</string>
     <string name="AutoReactionDetect">检测自动反应客户端</string>
     <string name="AutoReactionDetectNotice">记录群成员对消息做出反应的速度，并标记极速或连续秒回反应的成员。所有数据只保存在本机，不会上报任何内容。</string>
     <string name="AutoReactionSuspected">疑似自动反应（%1$s）</string>
@@ -1027,4 +1028,7 @@
     <string name="RegistrationDateApproximately">大约 %1$s</string>
     <string name="RegistrationDateRange">大约 %1$s-%2$s</string>
     <string name="RegistrationDateNotLaterThan">不晚于 %1$s</string>
+    <string name="ChatCreationDateExact">创建于 %1$s</string>
+    <string name="ChatCreationDateMigrated">升级于 %1$s</string>
+    <string name="ChatCreationDateEarliestVisible">最早可见消息 %1$s</string>
 </resources>
