@@ -1439,6 +1439,11 @@ public class VoIPService extends Service implements SensorEventListener, AudioMa
 		}
 	}
 
+	void sendScreenPlaybackAudio(byte[] frame) {
+        NativeInstance instance = tgVoip[CAPTURE_DEVICE_SCREEN];
+        if (instance != null && sharedInstance == this) instance.sendScreenPlaybackAudio(frame);
+    }
+
 	public void stopScreenCapture() {
 		if (groupCall == null || videoState[CAPTURE_DEVICE_SCREEN] != Instance.VIDEO_STATE_ACTIVE) {
 			return;

@@ -1277,6 +1277,15 @@ JNIEXPORT void JNICALL Java_org_telegram_messenger_voip_NativeInstance_stopNativ
 }
 
 extern "C"
+JNIEXPORT void JNICALL Java_org_telegram_messenger_voip_NativeInstance_sendScreenPlaybackAudioNative(JNIEnv *env, jobject obj, jbyteArray frame) {
+    auto *instance = getInstanceHolder(env, obj);
+    if (!instance || !instance->groupNativeInstance || !frame || env->GetArrayLength(frame) != 960) return;
+    std::vector<uint8_t> samples(960);
+    env->GetByteArrayRegion(frame, 0, 960, reinterpret_cast<jbyte *>(samples.data()));
+    if (!env->ExceptionCheck()) instance->groupNativeInstance->addExternalAudioSamples(std::move(samples));
+}
+
+extern "C"
 JNIEXPORT void JNICALL Java_org_telegram_messenger_voip_NativeInstance_stopGroupNative(JNIEnv *env, jobject obj) {
     InstanceHolder *instance = getInstanceHolder(env, obj);
     if (instance->groupNativeInstance == nullptr) {

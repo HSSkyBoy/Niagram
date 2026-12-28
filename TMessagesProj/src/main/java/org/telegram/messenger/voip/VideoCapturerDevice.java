@@ -263,6 +263,9 @@ public class VideoCapturerDevice {
         });
     }
 
+    // whether the sound the phone plays is shared along with the screen, as asked before sharing
+    public static boolean shareDeviceAudio;
+
     public static MediaProjection getMediaProjection() {
         if (instance[1] == null) {
             return null;

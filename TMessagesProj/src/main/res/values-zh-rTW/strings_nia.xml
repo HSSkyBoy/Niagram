@@ -1031,4 +1031,7 @@
     <string name="ChatCreationDateExact">建立於 %1$s</string>
     <string name="ChatCreationDateMigrated">升級於 %1$s</string>
     <string name="ChatCreationDateEarliestVisible">最早可見訊息 %1$s</string>
+    <string name="VoipShareScreenTitle">分享螢幕</string>
+    <string name="VoipShareScreenAudio">同時分享裝置音訊</string>
+    <string name="VoipShareScreenAudioInfo">影片、音樂及其他應用程式播放的聲音將隨螢幕畫面一起傳送至通話中。部分應用程式不允許分享其音訊。</string>
 </resources>

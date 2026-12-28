@@ -14,6 +14,26 @@ import org.webrtc.ScreenCapturerAndroid;
 final class ScreenCapturer extends ScreenCapturerAndroid {
 
     private final MediaProjection.Callback callback;
+    private ScreenPlaybackAudio playbackAudio;
+
+    private void stopPlaybackAudio() {
+        if (playbackAudio != null) {
+            playbackAudio.close();
+            playbackAudio = null;
+        }
+    }
+
+    @Override
+    public synchronized void stopCapture() {
+        stopPlaybackAudio();
+        super.stopCapture();
+    }
+
+    @Override
+    public synchronized void dispose() {
+        stopPlaybackAudio();
+        super.dispose();
+    }
 
     ScreenCapturer(Intent mediaProjectionPermissionResultData, MediaProjection.Callback callback) {
         super(mediaProjectionPermissionResultData, callback);
@@ -28,6 +48,10 @@ final class ScreenCapturer extends ScreenCapturerAndroid {
         }
         try {
             super.startCapture(width, height, ignoredFramerate);
+            VoIPService service = VoIPService.getSharedInstance();
+            if (VideoCapturerDevice.shareDeviceAudio && service != null && service.groupCall != null && getMediaProjection() != null) {
+                playbackAudio = ScreenPlaybackAudio.start(getMediaProjection(), service);
+            }
         } catch (Throwable e) {
             FileLog.e(e);
             callback.onStop();

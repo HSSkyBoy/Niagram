@@ -200,8 +200,16 @@ public class NativeInstance {
         return finalState;
     }
 
-    public void stopGroup() {
+    synchronized void sendScreenPlaybackAudio(byte[] frame) {
+        if (nativePtr != 0) sendScreenPlaybackAudioNative(frame);
+    }
+
+    private native void sendScreenPlaybackAudioNative(byte[] frame);
+
+    public synchronized void stopGroup() {
+        if (nativePtr == 0) return;
         stopGroupNative();
+        nativePtr = 0;
     }
 
     private static native long makeGroupNativeInstance(NativeInstance instance, String persistentStateFilePath, boolean highQuality, long videoCapturer, boolean screencast, boolean noiseSupression, boolean conference, int audioDeviceMode, boolean referenceEngine, String opusDnnWeightsPath, int dredFixedPacketLossPercent, boolean dredReceiveEnabled, short customBitrate);
