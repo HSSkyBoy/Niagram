@@ -14485,8 +14485,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         FragmentFloatingButton.setAnimatedVisibility(speedItem, factor);
     }
 
-    private void openDialogsSearch() {
-        if (fragmentSearchField == null) {
+    public void openDialogsSearch() {
+        if (fragmentSearchField == null || searching || !isSupportSearch()) {
             return;
         }
         showSearch(true, false, true);
@@ -14501,7 +14501,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
     private void checkUi_itemSearchVisibility() {
         final boolean movedToMenu = optionsItem != null && NyaConfig.INSTANCE.getMoveDialogsSearchToMenu().Bool();
-        final float factor0 = isSupportSearch() && !movedToMenu ? 1 : 0;
+        final boolean movedToBottomBar = hasMainTabs && !NyaConfig.INSTANCE.getHideBottomNavigationBar().Bool() && MainTabsHelper.isSearchButtonShown();
+        final float factor0 = isSupportSearch() && !movedToMenu && !movedToBottomBar ? 1 : 0;
         final float factor1 = animatorSearchButtonVisible.getFloatValue();
         final float factor2 = 1f - getRightSlidingProgress();
         final float factor3 = 1f - animatorDoneButtonVisible.getFloatValue();

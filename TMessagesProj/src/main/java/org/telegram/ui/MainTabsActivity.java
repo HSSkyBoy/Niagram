@@ -12,6 +12,9 @@ import android.content.Intent;
 import android.content.res.Configuration;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.PorterDuff;
+import android.graphics.PorterDuffColorFilter;
 import android.graphics.RectF;
 import android.graphics.drawable.ShapeDrawable;
 import android.os.Build;
@@ -28,6 +31,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.accessibility.AccessibilityEvent;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -55,6 +59,7 @@ import org.telegram.messenger.R;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
+import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.ActionBarMenuSubItem;
 import org.telegram.ui.ActionBar.BaseFragment;
@@ -72,7 +77,10 @@ import org.telegram.ui.Components.FolderDrawable;
 import org.telegram.ui.Components.HintsController;
 import org.telegram.ui.Components.ItemOptions;
 import org.telegram.ui.Components.LayoutHelper;
+import org.telegram.ui.Components.MediaActivity;
 import org.telegram.ui.Components.Premium.LimitReachedBottomSheet;
+import org.telegram.ui.Components.ScaleStateListAnimator;
+import org.telegram.ui.Components.SharedMediaLayout;
 import org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory;
 import org.telegram.ui.Components.blur3.BlurredBackgroundWithFadeDrawable;
 import org.telegram.ui.Components.blur3.RenderNodeWithHash;
@@ -156,8 +164,12 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
     private UpdateLayoutWrapper updateLayoutWrapper;
     private FrameLayout tabsViewWrapper;
+    private BottomBarContainer tabsBarContainer;
     private MainTabsLayout tabsView;
     private BlurredBackgroundDrawable tabsViewBackground;
+    private BottomSearchButton searchButton;
+    private ImageView searchButtonIcon;
+    private BlurredBackgroundDrawable searchButtonBackground;
     private View fadeView;
 
     public MainTabsActivity() {
@@ -296,6 +308,75 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     private static class FadeView extends View implements ItemOptions.ScrimOverlay {
         FadeView(Context context) {
             super(context);
+        }
+    }
+
+    private static class BottomSearchButton extends FrameLayout implements ItemOptions.ScrimOccluder {
+        BottomSearchButton(Context context) {
+            super(context);
+        }
+
+        @Override
+        public void getScrimOcclusions(Utilities.Callback<Path> shapes) {
+            if (getBackground() instanceof BlurredBackgroundDrawable) {
+                shapes.run(((BlurredBackgroundDrawable) getBackground()).getPath());
+            }
+        }
+    }
+
+    private class BottomBarContainer extends ViewGroup {
+        BottomBarContainer(Context context) {
+            super(context);
+            setClipChildren(false);
+            setClipToPadding(false);
+        }
+
+        @Override
+        protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+            final int maxWidth = MeasureSpec.getSize(widthMeasureSpec);
+            final int height = MeasureSpec.getSize(heightMeasureSpec);
+            final int heightSpec = MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY);
+            final boolean showSearch = searchButton != null && searchButton.getVisibility() != GONE;
+
+            if (!showSearch) {
+                tabsView.measure(MeasureSpec.makeMeasureSpec(maxWidth, MeasureSpec.AT_MOST), heightSpec);
+                setMeasuredDimension(tabsView.getMeasuredWidth(), height);
+            } else {
+                final int mainTabsMargin = MainTabsHelper.getMainTabsMargin();
+                final int visualGapDp = MainTabsHelper.isMainTabsHideTitleStyle() ? 6 : 8;
+                final int overlapPx = dp(Math.max(0, mainTabsMargin * 2 - visualGapDp));
+                final int searchOuterSize = height;
+                searchButton.measure(MeasureSpec.makeMeasureSpec(searchOuterSize, MeasureSpec.EXACTLY), heightSpec);
+                final int reservedSearchPx = Math.max(0, searchOuterSize - overlapPx);
+                final int tabsMaxWidth = Math.max(0, maxWidth - reservedSearchPx);
+                tabsView.measure(MeasureSpec.makeMeasureSpec(tabsMaxWidth, MeasureSpec.AT_MOST), heightSpec);
+                setMeasuredDimension(tabsView.getMeasuredWidth() + reservedSearchPx, height);
+            }
+        }
+
+        @Override
+        protected void onLayout(boolean changed, int l, int t, int r, int b) {
+            final int h = b - t;
+            final int tabsW = tabsView.getMeasuredWidth();
+            final boolean showSearch = searchButton != null && searchButton.getVisibility() != GONE;
+
+            if (!showSearch) {
+                tabsView.layout(0, 0, tabsW, h);
+            } else {
+                final int searchW = searchButton.getMeasuredWidth();
+                final int mainTabsMargin = MainTabsHelper.getMainTabsMargin();
+                final int visualGapDp = MainTabsHelper.isMainTabsHideTitleStyle() ? 6 : 8;
+                final int overlapPx = dp(Math.max(0, mainTabsMargin * 2 - visualGapDp));
+                if (LocaleController.isRTL) {
+                    searchButton.layout(0, 0, searchW, h);
+                    final int tabsLeft = Math.max(0, searchW - overlapPx);
+                    tabsView.layout(tabsLeft, 0, tabsLeft + tabsW, h);
+                } else {
+                    tabsView.layout(0, 0, tabsW, h);
+                    final int searchLeft = Math.max(0, tabsW - overlapPx);
+                    searchButton.layout(searchLeft, 0, searchLeft + searchW, h);
+                }
+            }
         }
     }
 
@@ -462,6 +543,24 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         tabsViewBackground.setPadding(dp(mainTabsMargin - 0.334f));
         tabsView.setBackground(tabsViewBackground);
 
+        searchButton = new BottomSearchButton(context);
+        searchButton.setContentDescription(getString(R.string.Search));
+        searchButtonBackground = iBlur3FactoryGlass.create(searchButton, BlurredBackgroundProviderImpl.mainTabs(resourceProvider));
+        searchButtonBackground.setRadius(dp(MainTabsHelper.getMainTabsHeight() / 2f));
+        searchButtonBackground.setPadding(dp(mainTabsMargin - 0.334f));
+        searchButton.setBackground(searchButtonBackground);
+        ScaleStateListAnimator.apply(searchButton, 0.08f, 1.5f);
+
+        searchButtonIcon = new ImageView(context);
+        searchButtonIcon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        searchButtonIcon.setImageResource(R.drawable.outline_header_search);
+        searchButtonIcon.setColorFilter(new PorterDuffColorFilter(Theme.getColor(Theme.key_glass_tabUnselected, resourceProvider), PorterDuff.Mode.SRC_IN));
+        final int iconSizeDp = compact ? 20 : 24;
+        searchButton.addView(searchButtonIcon, LayoutHelper.createFrame(iconSizeDp, iconSizeDp, Gravity.CENTER));
+        searchButton.setOnClickListener(v -> openBottomBarSearch());
+        searchButton.setOnLongClickListener(v -> openSavedMessagesFromSearch());
+        searchButton.setVisibility(MainTabsHelper.isSearchButtonShown() ? View.VISIBLE : View.GONE);
+
         BlurredBackgroundDrawableViewFactory iBlur3FactoryFade = new BlurredBackgroundDrawableViewFactory(iBlur3SourceColor);
         iBlur3FactoryFade.setSourceRootView(viewPositionWatcher, contentView);
 
@@ -474,9 +573,16 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
         final int alignGravity = MainTabsHelper.getAlignmentGravity();
         final int sideMarginDp = NyaConfig.INSTANCE.getMainTabsAlignment().Int() == MainTabsHelper.ALIGN_CENTER ? 0 : 4;
+        tabsBarContainer = new BottomBarContainer(context);
+        tabsBarContainer.setClipChildren(false);
+        tabsBarContainer.setClipToPadding(false);
+        tabsBarContainer.addView(tabsView);
+        tabsBarContainer.addView(searchButton);
+
         tabsViewWrapper = new FrameLayout(context);
         tabsViewWrapper.setOnClickListener(v -> {});
-        tabsViewWrapper.addView(tabsView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, MainTabsHelper.getMainTabsHeightWithMargins(), Gravity.BOTTOM | alignGravity, sideMarginDp, 0, sideMarginDp, 0));
+        tabsViewWrapper.setClipChildren(false);
+        tabsViewWrapper.addView(tabsBarContainer, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, MainTabsHelper.getMainTabsHeightWithMargins(), Gravity.BOTTOM | alignGravity, sideMarginDp, 0, sideMarginDp, 0));
         tabsViewWrapper.setClipToPadding(false);
         contentView.addView(tabsViewWrapper, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM));
 
@@ -493,6 +599,57 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         checkUi_fadeView();
         checkUnreadCount(false);
         return contentView;
+    }
+
+    private void openBottomBarSearch() {
+        if (viewPager == null || viewPager.isManualScrolling() || viewPager.isTouch()) {
+            return;
+        }
+        final int chatsPos = positionChats();
+        if (viewPager.getCurrentPosition() == chatsPos) {
+            if (dialogsActivity == null) {
+                final BaseFragment current = getCurrentVisibleFragment();
+                if (current instanceof DialogsActivity) {
+                    dialogsActivity = (DialogsActivity) current;
+                }
+            }
+            if (dialogsActivity != null) {
+                dialogsActivity.openDialogsSearch();
+            }
+        } else {
+            selectTab(chatsPos, true);
+            viewPager.scrollToPosition(chatsPos);
+            AndroidUtilities.runOnUIThread(() -> {
+                if (destroyed || viewPager == null) {
+                    return;
+                }
+                if (dialogsActivity == null) {
+                    final BaseFragment current = getCurrentVisibleFragment();
+                    if (current instanceof DialogsActivity) {
+                        dialogsActivity = (DialogsActivity) current;
+                    }
+                }
+                if (dialogsActivity != null) {
+                    dialogsActivity.openDialogsSearch();
+                }
+            }, 180);
+        }
+    }
+
+    private boolean openSavedMessagesFromSearch() {
+        if (MessagesController.getInstance(UserConfig.selectedAccount).savedViewAsChats) {
+            Bundle args = new Bundle();
+            args.putLong("dialog_id", UserConfig.getInstance(currentAccount).getClientUserId());
+            args.putInt("type", MediaActivity.TYPE_MEDIA);
+            args.putInt("start_from", SharedMediaLayout.TAB_SAVED_DIALOGS);
+            MediaActivity mediaActivity = new MediaActivity(args, null);
+            presentFragment(mediaActivity);
+        } else {
+            Bundle args = new Bundle();
+            args.putLong("user_id", UserConfig.getInstance(currentAccount).getClientUserId());
+            presentFragment(new ChatActivity(args));
+        }
+        return true;
     }
 
     private void checkUnreadCount(boolean animated) {
@@ -1258,6 +1415,14 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             tabsView.setViewVisible(tabs[INDEX_SETTINGS], MainTabsHelper.isSettingsTabShown(), animated);
             tabsView.setViewVisible(tabs[INDEX_PROFILE], MainTabsHelper.isProfileTabShown(), animated);
         }
+        if (searchButton != null) {
+            final boolean showSearch = !NyaConfig.INSTANCE.getHideBottomNavigationBar().Bool() && MainTabsHelper.isSearchButtonShown();
+            searchButton.setVisibility(showSearch ? View.VISIBLE : View.GONE);
+            checkUi_tabsPosition();
+            if (tabsBarContainer != null) {
+                tabsBarContainer.requestLayout();
+            }
+        }
     }
 
     private NotificationCenter.ObserversGroup observersGroup;
@@ -1334,6 +1499,11 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         }
         if (NyaConfig.INSTANCE.getHideBottomNavigationBar().Bool()) {
             tabsView.setVisibility(View.GONE);
+            if (searchButton != null) {
+                searchButton.setVisibility(View.GONE);
+                searchButton.setClickable(false);
+                searchButton.setEnabled(false);
+            }
             return;
         }
         final boolean isUpdateLayoutVisible = updateLayoutWrapper.isUpdateLayoutVisible();
@@ -1348,6 +1518,19 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         tabsView.setEnabled(factor > 1);
         tabsView.setAlpha(factor);
         tabsView.setVisibility(factor > 0 ? View.VISIBLE : View.GONE);
+        if (searchButton != null) {
+            final boolean showSearch = MainTabsHelper.isSearchButtonShown();
+            if (!showSearch) {
+                searchButton.setVisibility(View.GONE);
+                searchButton.setClickable(false);
+                searchButton.setEnabled(false);
+            } else {
+                searchButton.setAlpha(factor);
+                searchButton.setClickable(factor > 0.5f);
+                searchButton.setEnabled(factor > 0.5f);
+                searchButton.setVisibility(factor > 0 ? View.VISIBLE : View.INVISIBLE);
+            }
+        }
     }
 
     @Override
@@ -1523,12 +1706,21 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         if (tabsViewBackground != null) {
             tabsViewBackground.updateColors();
         }
+        if (searchButtonBackground != null) {
+            searchButtonBackground.updateColors();
+        }
         blur3_invalidateBlur();
         if (fadeView != null) {
             fadeView.invalidate();
         }
         if (tabsView != null) {
             tabsView.invalidate();
+        }
+        if (searchButtonIcon != null) {
+            searchButtonIcon.setColorFilter(new PorterDuffColorFilter(Theme.getColor(Theme.key_glass_tabUnselected, resourceProvider), PorterDuff.Mode.SRC_IN));
+        }
+        if (searchButton != null) {
+            searchButton.invalidate();
         }
         if (tabs != null) {
             for (GlassTabView tabView : tabs) {
@@ -1558,6 +1750,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         super.addThemeColorKeys(keys);
         keys.add(Theme.key_dialogBackground);
         keys.add(Theme.key_windowBackgroundWhite);
+        keys.add(Theme.key_glass_tabUnselected);
     }
 
     private boolean processLongClick(View button, int index) {

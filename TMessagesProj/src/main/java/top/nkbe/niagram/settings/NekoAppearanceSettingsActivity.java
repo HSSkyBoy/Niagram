@@ -89,6 +89,7 @@ public class NekoAppearanceSettingsActivity extends BaseNekoXSettingsActivity {
     private final AbstractConfigCell headerMainTabs = cellGroup.appendCell(new ConfigCellHeader(getString(R.string.MainTabsSettingsHeader)));
     private final AbstractConfigCell mainTabsSwitchesRow = cellGroup.appendCell(new ConfigCellCustom("MainTabsSwitches", ConfigCellCustom.CUSTOM_ITEM_MainTabsSwitches, false));
     private final AbstractConfigCell mainTabsShowTitlesRow = cellGroup.appendCell(new ConfigCellTextCheck(NyaConfig.INSTANCE.getMainTabsShowTitles()));
+    private final AbstractConfigCell mainTabsShowSearchRow = cellGroup.appendCell(new ConfigCellTextCheck(NyaConfig.INSTANCE.getMainTabsShowSearch(), getString(R.string.MainTabsShowSearchNotice)));
     private final AbstractConfigCell mainTabsButtonWidthRow = cellGroup.appendCell(new ConfigCellCustom("MainTabsButtonWidth", ConfigCellCustom.CUSTOM_ITEM_MainTabsButtonWidth, false));
     private final AbstractConfigCell mainTabsAlignmentRow = cellGroup.appendCell(new ConfigCellSelectBox(null, NyaConfig.INSTANCE.getMainTabsAlignment(), new String[]{
             getString(R.string.MainTabsAlignCenter),
@@ -231,6 +232,7 @@ public class NekoAppearanceSettingsActivity extends BaseNekoXSettingsActivity {
                 NyaConfig.INSTANCE.getMainTabsHideTitles().setConfigBool(!(boolean) newValue);
                 reloadUI(0);
             } else if (key.equals(NyaConfig.INSTANCE.getMainTabsAlignment().getKey())
+                    || key.equals(NyaConfig.INSTANCE.getMainTabsShowSearch().getKey())
                     || key.equals(NyaConfig.INSTANCE.getMainTabsSettingsOnNegativeOne().getKey())) {
                 reloadUI(0);
             } else if (key.equals(NyaConfig.INSTANCE.getMainTabsHidePermissionWarning().getKey())) {
@@ -499,6 +501,7 @@ public class NekoAppearanceSettingsActivity extends BaseNekoXSettingsActivity {
         AbstractConfigCell[] visualRows = new AbstractConfigCell[]{
                 mainTabsSwitchesRow,
                 mainTabsShowTitlesRow,
+                mainTabsShowSearchRow,
                 mainTabsButtonWidthRow,
                 mainTabsAlignmentRow,
                 mainTabsHidePermissionWarningRow,

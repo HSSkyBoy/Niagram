@@ -2070,6 +2070,12 @@ object NyaConfig {
             ConfigItem.configTypeBool,
             true
         )
+    val mainTabsShowSearch =
+        addConfig(
+            "MainTabsShowSearch",
+            ConfigItem.configTypeBool,
+            false
+        )
     val mainTabsButtonWidth =
         addConfig(
             "MainTabsButtonWidth",

@@ -564,6 +564,8 @@
     <string name="MainTabsSwitches">底欄開關</string>
     <string name="MainTabsChatsCannotHide">對話標籤頁無法隱藏</string>
     <string name="MainTabsShowTitles">顯示標籤文字</string>
+    <string name="MainTabsShowSearch">底欄顯示搜尋按鈕</string>
+    <string name="MainTabsShowSearchNotice">在底欄旁顯示獨立的浮動搜尋按鈕，並隱藏主頁頂部搜尋圖示。</string>
     <string name="MainTabsButtonWidth">底欄按鈕寬度</string>
     <string name="MainTabsAlignment">對齊</string>
     <string name="MainTabsAlignCenter">置中</string>

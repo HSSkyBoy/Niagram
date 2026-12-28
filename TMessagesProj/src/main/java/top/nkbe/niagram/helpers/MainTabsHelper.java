@@ -92,6 +92,10 @@ public final class MainTabsHelper {
         return NyaConfig.INSTANCE.getMainTabsShowProfile().Bool();
     }
 
+    public static boolean isSearchButtonShown() {
+        return NyaConfig.INSTANCE.getMainTabsShowSearch().Bool();
+    }
+
     public static boolean isSettingsOnNegativeOne() {
         return NyaConfig.INSTANCE.getMainTabsSettingsOnNegativeOne().Bool();
     }
@@ -170,6 +174,7 @@ public final class MainTabsHelper {
                 + isCallsTabShown() + "|"
                 + isSettingsTabShown() + "|"
                 + isProfileTabShown() + "|"
+                + isSearchButtonShown() + "|"
                 + isSettingsOnNegativeOne() + "|"
                 + isMainTabsShowTitles() + "|"
                 + getButtonWidthPercent() + "|"
@@ -183,6 +188,7 @@ public final class MainTabsHelper {
         NyaConfig.INSTANCE.getMainTabsShowCalls().setConfigBool(false);
         NyaConfig.INSTANCE.getMainTabsShowSettings().setConfigBool(true);
         NyaConfig.INSTANCE.getMainTabsShowProfile().setConfigBool(true);
+        NyaConfig.INSTANCE.getMainTabsShowSearch().setConfigBool(false);
         setMainTabsShowTitles(true);
         NyaConfig.INSTANCE.getMainTabsButtonWidth().setConfigInt(0);
         NyaConfig.INSTANCE.getMainTabsAlignment().setConfigInt(ALIGN_CENTER);

@@ -565,6 +565,8 @@
     <string name="MainTabsSwitches">底栏开关</string>
     <string name="MainTabsChatsCannotHide">对话标签页无法隐藏</string>
     <string name="MainTabsShowTitles">显示标签文字</string>
+    <string name="MainTabsShowSearch">底栏显示搜索按钮</string>
+    <string name="MainTabsShowSearchNotice">在底栏旁显示独立的浮动搜索按钮，并隐藏主页顶部搜索图标。</string>
     <string name="MainTabsButtonWidth">底栏按钮宽度</string>
     <string name="MainTabsAlignment">对齐</string>
     <string name="MainTabsAlignCenter">居中</string>

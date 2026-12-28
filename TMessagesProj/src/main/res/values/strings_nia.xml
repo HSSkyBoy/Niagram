@@ -579,6 +579,8 @@
     <string name="MainTabsSwitches">Bottom Bar Tabs</string>
     <string name="MainTabsChatsCannotHide">Chats tab cannot be hidden</string>
     <string name="MainTabsShowTitles">Show Tab Labels</string>
+    <string name="MainTabsShowSearch">Show Search Button on Bottom Bar</string>
+    <string name="MainTabsShowSearchNotice">Place a floating search button next to the bottom bar and hide the top search icon on the home screen.</string>
     <string name="MainTabsButtonWidth">Bottom Bar Button Width</string>
     <string name="MainTabsAlignment">Alignment</string>
     <string name="MainTabsAlignCenter">Center</string>
