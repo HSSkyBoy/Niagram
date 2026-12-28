@@ -190,6 +190,7 @@ public class MessagesController extends BaseController implements NotificationCe
     public ArrayList<TLRPC.Dialog> dialogsGroupsOnly = new ArrayList<>();
     public DialogFilter[] selectedDialogFilter = new DialogFilter[2];
     private int dialogsLoadedTillDate = Integer.MAX_VALUE;
+    private boolean dialogsSortPending;
     private boolean filterCachePreloaded;
     private final SparseArray<Long> lastFilterCacheSavedHash = new SparseArray<>();
     public int unreadUnmutedDialogs;
@@ -4559,6 +4560,7 @@ public class MessagesController extends BaseController implements NotificationCe
         keptReadDialogs.clear();
         allDialogs.clear();
         dialogsLoadedTillDate = Integer.MAX_VALUE;
+        dialogsSortPending = false;
         filterCachePreloaded = false;
         lastFilterCacheSavedHash.clear();
         dialogsCanAddUsers.clear();
@@ -11768,6 +11770,24 @@ public class MessagesController extends BaseController implements NotificationCe
     private int DIALOGS_LOAD_TYPE_UNKNOWN = 3;
     public static final int DIALOGS_LOAD_TYPE_FILTER_CACHE = 4;
 
+    /** The top message of the last dialog of a page that has it among the page's messages, null for none. */
+    private static TLRPC.Message findLastDialogMessage(TLRPC.messages_Dialogs dialogsRes) {
+        for (int a = dialogsRes.dialogs.size() - 1; a >= 0; a--) {
+            final TLRPC.Dialog dialog = dialogsRes.dialogs.get(a);
+            if (dialog == null || dialog.peer == null || dialog.top_message == 0) {
+                continue;
+            }
+            final long dialogId = MessageObject.getPeerId(dialog.peer);
+            for (int b = 0; b < dialogsRes.messages.size(); b++) {
+                final TLRPC.Message message = dialogsRes.messages.get(b);
+                if (message != null && message.date != 0 && message.id == dialog.top_message && message.peer_id != null && MessageObject.getPeerId(message.peer_id) == dialogId) {
+                    return message;
+                }
+            }
+        }
+        return null;
+    }
+
     public void processLoadedDialogs(final TLRPC.messages_Dialogs dialogsRes, ArrayList<TLRPC.EncryptedChat> encChats, ArrayList<TLRPC.UserFull> fullUsers, int folderId, int offset, int count, int loadType, boolean resetEnd, boolean migrate, boolean fromCache) {
         Utilities.stageQueue.postRunnable(() -> {
             if (!firstGettingTask) {
@@ -11885,12 +11905,25 @@ public class MessagesController extends BaseController implements NotificationCe
                 long dialogsLoadOffsetChatId = 0;
                 long dialogsLoadOffsetUserId = 0;
                 long dialogsLoadOffsetAccess = 0;
-                if (lastMessage != null && lastMessage.id != dialogsLoadOffset[UserConfig.i_dialogsLoadOffsetId] && lastMessage.peer_id != null) {
+                // The next page starts after the last dialog of this one, in the order the server sent
+                // them. It was started after the oldest message of the page instead, and a page is not
+                // in the order of its messages' dates: a dialog can be placed above its last message
+                // (by a draft, say). When such a dialog had an old message, the next request went back
+                // to that date, and every dialog between it and the end of the page was never loaded:
+                // after a new login they were missing until found by a search.
+                final TLRPC.Message pageEnd = findLastDialogMessage(dialogsRes);
+                // The visibility watermark must still include the oldest received message.
+                final TLRPC.Message cursorMessage = pageEnd != null ? pageEnd : lastMessage;
+                if (cursorMessage != null && cursorMessage.peer_id != null && !DialogLoadingPolicy.sameCursor(
+                        cursorMessage.id, cursorMessage.date, cursorMessage.peer_id.user_id, cursorMessage.peer_id.chat_id, cursorMessage.peer_id.channel_id,
+                        dialogsLoadOffset[UserConfig.i_dialogsLoadOffsetId], dialogsLoadOffset[UserConfig.i_dialogsLoadOffsetDate],
+                        dialogsLoadOffset[UserConfig.i_dialogsLoadOffsetUserId], dialogsLoadOffset[UserConfig.i_dialogsLoadOffsetChatId],
+                        dialogsLoadOffset[UserConfig.i_dialogsLoadOffsetChannelId])) {
                     totalDialogsLoadCount += dialogsRes.dialogs.size();
-                    dialogsLoadOffsetId = lastMessage.id;
-                    dialogsLoadOffsetDate = lastMessage.date;
-                    if (lastMessage.peer_id.channel_id != 0) {
-                        dialogsLoadOffsetChannelId = lastMessage.peer_id.channel_id;
+                    dialogsLoadOffsetId = cursorMessage.id;
+                    dialogsLoadOffsetDate = cursorMessage.date;
+                    if (cursorMessage.peer_id.channel_id != 0) {
+                        dialogsLoadOffsetChannelId = cursorMessage.peer_id.channel_id;
                         dialogsLoadOffsetChatId = 0;
                         dialogsLoadOffsetUserId = 0;
                         for (int a = 0; a < dialogsRes.chats.size(); a++) {
@@ -11900,8 +11933,8 @@ public class MessagesController extends BaseController implements NotificationCe
                                 break;
                             }
                         }
-                    } else if (lastMessage.peer_id.chat_id != 0) {
-                        dialogsLoadOffsetChatId = lastMessage.peer_id.chat_id;
+                    } else if (cursorMessage.peer_id.chat_id != 0) {
+                        dialogsLoadOffsetChatId = cursorMessage.peer_id.chat_id;
                         dialogsLoadOffsetChannelId = 0;
                         dialogsLoadOffsetUserId = 0;
                         for (int a = 0; a < dialogsRes.chats.size(); a++) {
@@ -11911,8 +11944,8 @@ public class MessagesController extends BaseController implements NotificationCe
                                 break;
                             }
                         }
-                    } else if (lastMessage.peer_id.user_id != 0) {
-                        dialogsLoadOffsetUserId = lastMessage.peer_id.user_id;
+                    } else if (cursorMessage.peer_id.user_id != 0) {
+                        dialogsLoadOffsetUserId = cursorMessage.peer_id.user_id;
                         dialogsLoadOffsetChatId = 0;
                         dialogsLoadOffsetChannelId = 0;
                         for (int a = 0; a < dialogsRes.users.size(); a++) {
@@ -12244,8 +12277,19 @@ public class MessagesController extends BaseController implements NotificationCe
                 }
                 int totalDialogsLoadCount = getUserConfig().getTotalDialogsCount(folderId);
                 long[] dialogsLoadOffset2 = getUserConfig().getDialogLoadOffsets(folderId);
-                if (!fromCache && !migrate && totalDialogsLoadCount < 400 && dialogsLoadOffset2[UserConfig.i_dialogsLoadOffsetId] != -1 && dialogsLoadOffset2[UserConfig.i_dialogsLoadOffsetId] != Integer.MAX_VALUE) {
+                // Clearing the local database resets the server offset, but may leave a
+                // nonempty local dialog list. Start the server sync after the first cache
+                // page as well: otherwise it depends on an unrelated update or scrolling.
+                if (DialogLoadingPolicy.shouldPrefetch(fromCache, migrate, loadType == DIALOGS_LOAD_TYPE_CACHE,
+                        offset, totalDialogsLoadCount, dialogsLoadOffset2[UserConfig.i_dialogsLoadOffsetId])) {
                     loadDialogs(folderId, 0, 100, false);
+                }
+                if (BuildVars.LOGS_ENABLED && (loadType == 0 || loadType == DIALOGS_LOAD_TYPE_CACHE)) {
+                    FileLog.d("dialog sync folder=" + folderId + " cache=" + fromCache
+                            + " page=" + dialogsRes.dialogs.size() + " model=" + dialogs_dict.size()
+                            + " folderRows=" + getDialogs(folderId).size() + " unreadRows=" + dialogsUnreadOnly.size()
+                            + " sortPending=" + dialogsSortPending + " loaded=" + totalDialogsLoadCount
+                            + " cacheEnd=" + dialogsEndReached.get(folderId) + " serverEnd=" + serverDialogsEndReached.get(folderId));
                 }
                 getNotificationCenter().postNotificationName(NotificationCenter.dialogsNeedReload);
 
@@ -21054,10 +21098,19 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
 
+    /** Rebuild a list whose background updates arrived while sorting was deferred. */
+    public void ensureDialogsSorted() {
+        if (dialogsSortPending && !ApplicationLoader.mainInterfacePaused) {
+            sortDialogs(null);
+        }
+    }
+
     public void sortDialogs(LongSparseArray<TLRPC.Chat> chatsDict) {
         if (chatsDict == null && ApplicationLoader.mainInterfacePaused) {
+            dialogsSortPending = true;
             return;
         }
+        dialogsSortPending = false;
         dialogsServerOnly.clear();
         dialogsCanAddUsers.clear();
         dialogsMyGroups.clear();

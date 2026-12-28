@@ -90,6 +90,7 @@ import androidx.core.content.ContextCompat;
 import androidx.core.graphics.ColorUtils;
 import androidx.core.graphics.Insets;
 import androidx.core.math.MathUtils;
+import androidx.core.view.OneShotPreDrawListener;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.recyclerview.widget.ItemTouchHelper;
@@ -110,6 +111,7 @@ import org.telegram.messenger.BuildConfig;
 import org.telegram.messenger.BuildVars;
 import org.telegram.messenger.ChatObject;
 import org.telegram.messenger.ContactsController;
+import org.telegram.messenger.DialogLoadingPolicy;
 import org.telegram.messenger.DialogObject;
 import org.telegram.messenger.Emoji;
 import org.telegram.messenger.FileLoader;
@@ -444,7 +446,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         };
 
         Runnable updateListRunnable = () -> {
-            dialogsAdapter.updateList(saveScrollPositionRunnable);
+            dialogsAdapter.updateList(saveScrollPositionRunnable, this::checkListLoadAfterLayout);
             invalidateScrollY = true;
             listView.updateDialogsOnNextDraw = true;
             updating = false;
@@ -457,6 +459,33 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 glassEngine.invalidate();
             }
             super.setTranslationY(translationY);
+        }
+
+        // A reload can be delivered before the adapter diff and the next layout.
+        // Retry pagination against the newly rendered list, not the previous visible positions.
+        private int lastLoggedDialogsCount = -1;
+        private int lastLoggedAdapterCount = -1;
+
+        void checkListLoadAfterLayout() {
+            if (listView == null || !listView.isAttachedToWindow()) {
+                return;
+            }
+            OneShotPreDrawListener.add(listView, () -> {
+                if (viewPages != null && !isPaused && !dialogsListFrozen && getVisibility() == View.VISIBLE) {
+                    if (BuildVars.LOGS_ENABLED) {
+                        int dialogsCount = dialogsAdapter.getDialogsCount();
+                        int adapterCount = dialogsAdapter.getItemCount();
+                        if (dialogsCount != lastLoggedDialogsCount || adapterCount != lastLoggedAdapterCount) {
+                            lastLoggedDialogsCount = dialogsCount;
+                            lastLoggedAdapterCount = adapterCount;
+                            FileLog.d("dialog list folder=" + folderId + " type=" + dialogsType
+                                    + " unreadOnly=" + isPageUnreadOnly(this) + " dialogs=" + dialogsCount
+                                    + " adapterRows=" + adapterCount);
+                        }
+                    }
+                    checkListLoad(this);
+                }
+            });
         }
 
         @Override
@@ -7246,6 +7275,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     @Override
     public void onResume() {
         super.onResume();
+        getMessagesController().ensureDialogsSorted();
         listViewTick();
         if (dialogStoriesCell != null) {
             dialogStoriesCell.onResume();
@@ -7260,6 +7290,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         if (viewPages != null) {
             for (int a = 0; a < viewPages.length; a++) {
                 viewPages[a].dialogsAdapter.notifyDataSetChanged();
+                viewPages[a].checkListLoadAfterLayout();
             }
         }
         if (resortAfterTopicsPending) {
@@ -8069,7 +8100,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         if (tabsAnimationInProgress || startedTracking || filterTabsView != null && filterTabsView.getVisibility() == View.VISIBLE && filterTabsView.isAnimatingIndicator()) {
             return;
         }
-        int visibleItemCount = Math.abs(lastVisibleItem - firstVisibleItem) + 1;
+        int visibleItemCount = DialogLoadingPolicy.visibleCount(firstVisibleItem, lastVisibleItem);
         if (lastVisibleItem != RecyclerView.NO_POSITION) {
             RecyclerView.ViewHolder holder = viewPage.listView.findViewHolderForAdapterPosition(lastVisibleItem);
             if (floatingForceVisible = holder != null && holder.getItemViewType() == 11) {
@@ -8097,8 +8128,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 }
             }
         }
-        if (loadAll || visibleItemCount > 0 && lastVisibleItem >= getDialogsArray(currentAccount, viewPage.dialogsType, folderId, dialogsListFrozen).size() - 10 ||
-                visibleItemCount == 0 && (viewPage.dialogsType == 7 || viewPage.dialogsType == 8 || isPageUnreadOnly(viewPage)) && !getMessagesController().isDialogsEndReached(folderId)) {
+        int dialogCount = getDialogsArray(currentAccount, viewPage.dialogsType, folderId, dialogsListFrozen).size();
+        if (loadAll || DialogLoadingPolicy.needsNextPage(visibleItemCount, lastVisibleItem, dialogCount,
+                getMessagesController().isDialogsEndReached(folderId), getMessagesController().isServerDialogsEndReached(folderId))) {
             loadFromCache = !getMessagesController().isDialogsEndReached(folderId);
             if (loadFromCache || !getMessagesController().isServerDialogsEndReached(folderId)) {
                 load = true;
@@ -11432,10 +11464,15 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         dialogsListFrozen = frozen;
         viewPages[0].dialogsAdapter.setDialogsListFrozen(frozen);
         if (!frozen && notify) {
-            if (viewPages[0].listView.isComputingLayout()) {
-                viewPages[0].listView.post(() -> viewPages[0].dialogsAdapter.notifyDataSetChanged());
+            final ViewPage page = viewPages[0];
+            Runnable refresh = () -> {
+                page.dialogsAdapter.notifyDataSetChanged();
+                page.checkListLoadAfterLayout();
+            };
+            if (page.listView.isComputingLayout()) {
+                page.listView.post(refresh);
             } else {
-                viewPages[0].dialogsAdapter.notifyDataSetChanged();
+                refresh.run();
             }
         }
     }
@@ -11481,6 +11518,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             return frozenDialogsList;
         }
         MessagesController messagesController = AccountInstance.getInstance(currentAccount).getMessagesController();
+        messagesController.ensureDialogsSorted();
         if (dialogsType == DIALOGS_TYPE_DEFAULT) {
             if (folderId == 0 && isAllChatsUnreadOnlyList()) {
                 return messagesController.dialogsUnreadOnly;

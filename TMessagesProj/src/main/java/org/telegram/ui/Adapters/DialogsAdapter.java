@@ -550,6 +550,10 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
     private final static boolean ALLOW_UPDATE_IN_BACKGROUND = BuildVars.DEBUG_PRIVATE_VERSION;
 
     public void updateList(Runnable saveScrollPosition) {
+        updateList(saveScrollPosition, null);
+    }
+
+    public void updateList(Runnable saveScrollPosition, Runnable onApplied) {
         if (isCalculatingDiff) {
             updateListPending = true;
             return;
@@ -590,6 +594,9 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
             }
             itemInternals = newItems;
             result.dispatchUpdatesTo(this);
+            if (onApplied != null) {
+                onApplied.run();
+            }
         } else {
             Utilities.searchQueue.postRunnable(() -> {
                 DiffUtil.DiffResult result = DiffUtil.calculateDiff(callback);
@@ -603,9 +610,12 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
                     }
                     itemInternals = newItems;
                     result.dispatchUpdatesTo(this);
+                    if (onApplied != null) {
+                        onApplied.run();
+                    }
                     if (updateListPending) {
                         updateListPending = false;
-                        updateList(saveScrollPosition);
+                        updateList(saveScrollPosition, onApplied);
                     }
                 });
             });
