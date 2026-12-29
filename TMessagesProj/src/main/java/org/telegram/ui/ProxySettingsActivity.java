@@ -55,6 +55,7 @@ import org.telegram.messenger.R;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.SvgHelper;
 import org.telegram.messenger.Utilities;
+import org.telegram.utils.proxy.VlessConfig;
 import org.telegram.utils.proxy.WebProxyTransport;
 import org.telegram.utils.proxy.ProxySettings;
 import org.telegram.tgnet.ConnectionsManager;
@@ -102,8 +103,9 @@ public class ProxySettingsActivity extends BaseFragment {
     private TextSettingsCell shareCell;
     private TextSettingsCell pasteCell;
     private SimpleActionBarDoneButton doneItem;
-    private RadioCell[] typeCell = new RadioCell[3];
+    private RadioCell[] typeCell = new RadioCell[4];
     private ProxySettings.Type currentType;
+    private String vlessRemark = "";
 
     private ProxySettings pasteProxySettings;
     private String pasteString;
@@ -208,6 +210,9 @@ public class ProxySettingsActivity extends BaseFragment {
     @Override
     public View createView(Context context) {
         setHasOwnBackground(true);
+        vlessRemark = currentProxyInfo.settings.getType() == ProxySettings.Type.VLESS
+                ? currentProxyInfo.settings.getPassword()
+                : "";
         simpleActionBar.setTitle(LocaleController.getString(R.string.ProxyDetails));
         simpleActionBar.setBackButtonImage(R.drawable.ic_ab_back);
         if (parentLayout != null && parentLayout.isLayersLayout()) {
@@ -228,9 +233,9 @@ public class ProxySettingsActivity extends BaseFragment {
                         .setType(currentType)
                         .setAddress(inputFields[FIELD_IP].getText().toString())
                         .setPort(currentType == ProxySettings.Type.WEB ? 0 : Utilities.parseInt(inputFields[FIELD_PORT].getText().toString()))
-                        .setUser(currentType == ProxySettings.Type.SOCKS5 ? inputFields[FIELD_USER].getText().toString() : "")
-                        .setPassword(currentType == ProxySettings.Type.SOCKS5 ? inputFields[FIELD_PASSWORD].getText().toString() : "")
-                        .setSecret(currentType != ProxySettings.Type.SOCKS5 ? inputFields[FIELD_SECRET].getText().toString() : "")
+                        .setUser(currentType == ProxySettings.Type.SOCKS5 || currentType == ProxySettings.Type.VLESS ? inputFields[FIELD_USER].getText().toString().trim() : "")
+                        .setPassword(currentType == ProxySettings.Type.SOCKS5 ? inputFields[FIELD_PASSWORD].getText().toString() : (currentType == ProxySettings.Type.VLESS ? vlessRemark : ""))
+                        .setSecret(currentType != ProxySettings.Type.SOCKS5 ? inputFields[FIELD_SECRET].getText().toString().trim() : "")
                         .build();
 
                     SharedPreferences preferences = MessagesController.getGlobalMainSettings();
@@ -304,7 +309,7 @@ public class ProxySettingsActivity extends BaseFragment {
 
         final View.OnClickListener typeCellClickListener = view -> setProxyType(ProxySettings.intToType((Integer) view.getTag()), true);
 
-        for (int a = 0; a < 3; a++) {
+        for (int a = 0; a < 4; a++) {
             ProxySettings.Type t = ProxySettings.intToType(a);
 
             typeCell[a] = new RadioCell(context);
@@ -314,8 +319,10 @@ public class ProxySettingsActivity extends BaseFragment {
                 typeCell[a].setText(LocaleController.getString(R.string.UseProxySocks5), t == currentType, true);
             } else if (a == 1) {
                 typeCell[a].setText(LocaleController.getString(R.string.UseProxyTelegram), t == currentType, true);
+            } else if (a == 2) {
+                typeCell[a].setText(LocaleController.getString(R.string.UseProxyWeb), t == currentType, true);
             } else {
-                typeCell[a].setText(LocaleController.getString(R.string.UseProxyWeb), t == currentType, false);
+                typeCell[a].setText(LocaleController.getString(R.string.UseProxyVless), t == currentType, false);
             }
             linearLayout2.addView(typeCell[a], LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 50));
             typeCell[a].setOnClickListener(typeCellClickListener);
@@ -428,7 +435,7 @@ public class ProxySettingsActivity extends BaseFragment {
             } else {
                 inputFields[a].setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
             }
-            if (a == FIELD_SECRET) {
+            if (a == FIELD_SECRET || a == FIELD_USER) {
                 inputFields[a].addTextChangedListener(new TextWatcher() {
                     @Override
                     public void beforeTextChanged(CharSequence s, int start, int count, int after) {
@@ -506,12 +513,20 @@ public class ProxySettingsActivity extends BaseFragment {
         pasteCell.setOnClickListener(v -> {
             if (pasteProxySettings != null) {
                 final ProxySettings.Type pasteType = pasteProxySettings.getType();
+                if (pasteType == ProxySettings.Type.VLESS) {
+                    vlessRemark = pasteProxySettings.getPassword();
+                } else {
+                    vlessRemark = "";
+                }
 
                 for (int i = 0; i < inputFields.length; i++) {
                     if (pasteType == ProxySettings.Type.SOCKS5 && i == FIELD_SECRET) {
                         continue;
                     }
                     if (pasteType == ProxySettings.Type.MTPROTO && (i == FIELD_USER || i == FIELD_PASSWORD)) {
+                        continue;
+                    }
+                    if (pasteType == ProxySettings.Type.VLESS && i == FIELD_PASSWORD) {
                         continue;
                     }
 
@@ -530,10 +545,14 @@ public class ProxySettingsActivity extends BaseFragment {
                     }
 
                     if (!TextUtils.isEmpty(field)) {
-                        try {
-                            inputFields[i].setText(URLDecoder.decode(field, "UTF-8"));
-                        } catch (UnsupportedEncodingException e) {
+                        if (pasteType == ProxySettings.Type.VLESS && i == FIELD_SECRET) {
                             inputFields[i].setText(field);
+                        } else {
+                            try {
+                                inputFields[i].setText(URLDecoder.decode(field, "UTF-8"));
+                            } catch (UnsupportedEncodingException e) {
+                                inputFields[i].setText(field);
+                            }
                         }
                     } else {
                         inputFields[i].setText(null);
@@ -558,6 +577,11 @@ public class ProxySettingsActivity extends BaseFragment {
                         }
                         if (pasteType == ProxySettings.Type.SOCKS5) {
                             if (i == FIELD_PORT || i == FIELD_USER || i == FIELD_PASSWORD) {
+                                continue;
+                            }
+                        }
+                        if (pasteType == ProxySettings.Type.VLESS) {
+                            if (i == FIELD_PORT || i == FIELD_USER || i == FIELD_SECRET) {
                                 continue;
                             }
                         }
@@ -591,6 +615,18 @@ public class ProxySettingsActivity extends BaseFragment {
                         .setType(currentType)
                         .setAddress(address)
                         .setSecret(secret)
+                        .build()
+                        .getLink());
+                    return;
+                }
+                if (currentType == ProxySettings.Type.VLESS) {
+                    showShareQrCode(context, ProxySettings.builder()
+                        .setType(currentType)
+                        .setAddress(address)
+                        .setPort(Utilities.parseInt(port))
+                        .setUser(user.trim())
+                        .setPassword(vlessRemark)
+                        .setSecret(secret.trim())
                         .build()
                         .getLink());
                     return;
@@ -736,11 +772,21 @@ public class ProxySettingsActivity extends BaseFragment {
         if (shareCell == null || doneItem == null || inputFields[FIELD_IP] == null || inputFields[FIELD_PORT] == null) {
             return;
         }
-        boolean enabled = currentType == ProxySettings.Type.WEB
-                ? !TextUtils.isEmpty(WebProxyTransport.normalizeHost(inputFields[FIELD_IP].getText().toString()))
-                    && WebProxyTransport.isValidSecret(inputFields[FIELD_SECRET].getText().toString())
-                : inputFields[FIELD_IP].length() != 0
+        boolean enabled;
+        if (currentType == ProxySettings.Type.WEB) {
+            enabled = !TextUtils.isEmpty(WebProxyTransport.normalizeHost(inputFields[FIELD_IP].getText().toString()))
+                    && WebProxyTransport.isValidSecret(inputFields[FIELD_SECRET].getText().toString());
+        } else if (currentType == ProxySettings.Type.VLESS) {
+            enabled = VlessConfig.isValidBasic(
+                    inputFields[FIELD_IP].getText().toString(),
+                    Utilities.parseInt(inputFields[FIELD_PORT].getText().toString()),
+                    inputFields[FIELD_USER].getText().toString(),
+                    inputFields[FIELD_SECRET].getText().toString()
+            );
+        } else {
+            enabled = inputFields[FIELD_IP].length() != 0
                     && Utilities.parseInt(inputFields[FIELD_PORT].getText().toString()) != 0;
+        }
         setShareDoneEnabled(enabled, animated);
     }
 
@@ -789,6 +835,13 @@ public class ProxySettingsActivity extends BaseFragment {
 
                 TransitionManager.beginDelayedTransition(linearLayout2, transitionSet);
             }
+            if (currentType == ProxySettings.Type.VLESS) {
+                inputFields[FIELD_USER].setHintText(LocaleController.getString(R.string.UseProxyVlessUuid));
+                inputFields[FIELD_SECRET].setHintText(LocaleController.getString(R.string.UseProxyVlessParams));
+            } else {
+                inputFields[FIELD_USER].setHintText(LocaleController.getString(R.string.UseProxyUsername));
+                inputFields[FIELD_SECRET].setHintText(LocaleController.getString(R.string.UseProxySecret));
+            }
             if (currentType == ProxySettings.Type.SOCKS5) {
                 bottomCells[0].setVisibility(View.VISIBLE);
                 bottomCells[1].setVisibility(View.GONE);
@@ -813,10 +866,19 @@ public class ProxySettingsActivity extends BaseFragment {
                 ((View) inputFields[FIELD_USER].getParent()).setVisibility(View.GONE);
                 ((View) inputFields[FIELD_PORT].getParent()).setVisibility(View.GONE);
                 inputFields[FIELD_PORT].setText("443");
+            } else if (currentType == ProxySettings.Type.VLESS) {
+                bottomCells[0].setVisibility(View.GONE);
+                bottomCells[1].setVisibility(View.VISIBLE);
+                bottomCells[1].setText(LocaleController.getString(R.string.UseProxyVlessInfo));
+                ((View) inputFields[FIELD_SECRET].getParent()).setVisibility(View.VISIBLE);
+                ((View) inputFields[FIELD_PASSWORD].getParent()).setVisibility(View.GONE);
+                ((View) inputFields[FIELD_USER].getParent()).setVisibility(View.VISIBLE);
+                ((View) inputFields[FIELD_PORT].getParent()).setVisibility(View.VISIBLE);
             }
             typeCell[0].setChecked(currentType == ProxySettings.Type.SOCKS5, animated);
             typeCell[1].setChecked(currentType == ProxySettings.Type.MTPROTO, animated);
             typeCell[2].setChecked(currentType == ProxySettings.Type.WEB, animated);
+            typeCell[3].setChecked(currentType == ProxySettings.Type.VLESS, animated);
             checkShareDone(animated);
         }
     }

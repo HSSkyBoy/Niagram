@@ -214,10 +214,15 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
         public void setProxy(SharedConfig.ProxyInfo proxyInfo) {
             if (proxyInfo != null && WebSocketHelper.proxyServer.equals(proxyInfo.getAddress())) {
                 textView.setText(LocaleController.getString(R.string.PublicProxy));
+            } else if (proxyInfo.settings.getType() == ProxySettings.Type.WEB) {
+                textView.setText(proxyInfo.settings.getAddress() + " (WEB)");
+            } else if (proxyInfo.settings.getType() == ProxySettings.Type.VLESS) {
+                String label = !TextUtils.isEmpty(proxyInfo.getPassword())
+                        ? proxyInfo.getPassword()
+                        : proxyInfo.settings.getAddress() + ":" + proxyInfo.settings.getPort();
+                textView.setText(label + " (VLESS)");
             } else {
-                textView.setText(proxyInfo.settings.getType() == ProxySettings.Type.WEB
-                        ? proxyInfo.settings.getAddress() + " (WEB)"
-                        : proxyInfo.settings.getAddress() + ":" + proxyInfo.settings.getPort());
+                textView.setText(proxyInfo.settings.getAddress() + ":" + proxyInfo.settings.getPort());
             }
             currentInfo = proxyInfo;
         }

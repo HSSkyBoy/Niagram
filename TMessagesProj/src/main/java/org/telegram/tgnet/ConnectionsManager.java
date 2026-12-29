@@ -51,6 +51,8 @@ import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.StatsController;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.Utilities;
+import org.telegram.utils.proxy.VlessProxyConnectionTester;
+import org.telegram.utils.proxy.VlessProxyTransport;
 import org.telegram.utils.proxy.WebProxyConnectionTester;
 import org.telegram.utils.proxy.WebProxyTransport;
 import org.telegram.utils.proxy.ProxySettings;
@@ -707,6 +709,9 @@ public class ConnectionsManager extends BaseController {
                 int localPort = WebProxyTransport.start(proxySettings.getAddress(), proxySettings.getSecret());
                 native_setProxySettings(currentAccount, "127.0.0.1", localPort != 0 ? localPort : 9, "", "",
                         proxySettings.getSecret());
+            } else if (proxySettings.getType() == ProxySettings.Type.VLESS) {
+                int localPort = VlessProxyTransport.start(proxySettings);
+                native_setProxySettings(currentAccount, "127.0.0.1", localPort != 0 ? localPort : 9, "", "", "");
             } else {
                 native_setProxySettings(currentAccount, proxySettings.getAddress(), proxySettings.getPort(),
                         proxySettings.getUser(), proxySettings.getPassword(), proxySettings.getSecret());
@@ -821,12 +826,20 @@ public class ConnectionsManager extends BaseController {
             WebProxyConnectionTester.getInstance().checkProxy(settings, requestTimeDelegate, this::checkWebProxyInternal);
             return 0;
         }
+        if (settings.getType() == ProxySettings.Type.VLESS) {
+            VlessProxyConnectionTester.getInstance().checkProxy(settings, requestTimeDelegate, this::checkVlessProxyInternal);
+            return 0;
+        }
 
         return native_checkProxy(currentAccount, settings.getAddress(), settings.getPort(), settings.getUser(), settings.getPassword(), settings.getSecret(), requestTimeDelegate);
     }
 
     private void checkWebProxyInternal(ProxySettings settings, int port, RequestTimeDelegate requestTimeDelegate) {
         native_checkProxy(currentAccount, "127.0.0.1", port, "", "", settings.getSecret(), requestTimeDelegate);
+    }
+
+    private void checkVlessProxyInternal(ProxySettings settings, int port, RequestTimeDelegate requestTimeDelegate) {
+        native_checkProxy(currentAccount, "127.0.0.1", port, "", "", "", requestTimeDelegate);
     }
 
     public long checkProxy(String address, int port, String username, String password, String secret, RequestTimeDelegate requestTimeDelegate) {
@@ -1064,17 +1077,29 @@ public class ConnectionsManager extends BaseController {
                 port = WebSocketHelper.getSocksPort();
                 secret = "";
                 WebProxyTransport.stop();
+                VlessProxyTransport.stop();
             } else if (settings.getType() == ProxySettings.Type.WEB) {
+                VlessProxyTransport.stop();
                 int localPort = WebProxyTransport.start(address, secret);
                 address = "127.0.0.1";
                 port = localPort != 0 ? localPort : 9;
                 username = "";
                 password = "";
+            } else if (settings.getType() == ProxySettings.Type.VLESS) {
+                WebProxyTransport.stop();
+                int localPort = VlessProxyTransport.start(settings);
+                address = "127.0.0.1";
+                port = localPort != 0 ? localPort : 9;
+                username = "";
+                password = "";
+                secret = "";
             } else {
                 WebProxyTransport.stop();
+                VlessProxyTransport.stop();
             }
         } else {
             WebProxyTransport.stop();
+            VlessProxyTransport.stop();
         }
 
         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {

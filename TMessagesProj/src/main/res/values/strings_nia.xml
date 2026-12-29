@@ -1057,4 +1057,9 @@
     <string name="ChatCreationDateMigrated">Upgraded %1$s</string>
     <string name="ChatCreationDateEarliestVisible">Earliest visible %1$s</string>
     <string name="PermissionLocalNetworkProxy">To connect to a local network proxy on Android 17+, please allow Niagram to access **Nearby devices** (Local network) in system settings.</string>
+    <string name="UseProxyVless">VLESS</string>
+    <string name="UseProxyVlessUuid">UUID</string>
+    <string name="UseProxyVlessParams">Parameters (optional, e.g. type=ws&amp;security=tls&amp;path=/ws)</string>
+    <string name="UseProxyVlessRemark">Remark</string>
+    <string name="UseProxyVlessInfo">Supports basic VLESS (TCP / WS / HTTPUpgrade with TLS or None). Copy a vless:// link to paste and fill automatically. REALITY and Vision are not supported.</string>
 </resources>

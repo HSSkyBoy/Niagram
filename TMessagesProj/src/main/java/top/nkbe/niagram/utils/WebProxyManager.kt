@@ -59,6 +59,13 @@ object WebProxyManager {
                             FileLog.e("WebProxyManager: invalid TG SOCKS5 proxy", e)
                             Proxy.NO_PROXY
                         }
+                    } else if (info.settings.type == ProxySettings.Type.VLESS) {
+                        val localPort = org.telegram.utils.proxy.VlessProxyTransport.getActiveLocalPort()
+                        if (localPort in 1..65535) {
+                            Proxy(Proxy.Type.SOCKS, InetSocketAddress("127.0.0.1", localPort))
+                        } else {
+                            Proxy.NO_PROXY
+                        }
                     } else {
                         // MTProto / Web proxy cannot handle arbitrary HTTP/HTTPS traffic
                         Proxy.NO_PROXY

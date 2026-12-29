@@ -95,6 +95,7 @@ object ProxyUtil {
             if (SharedConfig.isProxyEnabled()) {
                 NyaConfig.proxyDisabledByVpn.setConfigBool(true)
                 WebSocketHelper.stopServer()
+                org.telegram.utils.proxy.VlessProxyTransport.stop()
                 isInternalProxyChange = true
                 SharedConfig.setProxyEnable(false)
             }
@@ -404,7 +405,8 @@ object ProxyUtil {
                 if (line.startsWith("tg://proxy") ||
                     line.startsWith("tg://socks") ||
                     line.startsWith("https://t.me/proxy") ||
-                    line.startsWith("https://t.me/socks")) {
+                    line.startsWith("https://t.me/socks") ||
+                    line.startsWith("vless://", ignoreCase = true)) {
 
                     runCatching { proxies.add(SharedConfig.ProxyInfo.fromUrl(line)) }.onFailure {
 
@@ -431,7 +433,8 @@ object ProxyUtil {
                         if (line.startsWith("tg://proxy") ||
                             line.startsWith("tg://socks") ||
                             line.startsWith("https://t.me/proxy") ||
-                            line.startsWith("https://t.me/socks")) {
+                            line.startsWith("https://t.me/socks") ||
+                            line.startsWith("vless://", ignoreCase = true)) {
 
                             runCatching { proxies.add(SharedConfig.ProxyInfo.fromUrl(line)) }.onFailure {
 
@@ -459,7 +462,13 @@ object ProxyUtil {
 
         } else if (!error) {
 
-            AlertUtil.showSimpleAlert(ctx, getString(R.string.ImportedProxies) + "\n\n" + proxies.joinToString("\n") { it.address })
+            AlertUtil.showSimpleAlert(ctx, getString(R.string.ImportedProxies) + "\n\n" + proxies.joinToString("\n") {
+                if (it.settings.type == org.telegram.utils.proxy.ProxySettings.Type.VLESS && it.password.isNotEmpty()) {
+                    it.password
+                } else {
+                    "${it.address}:${it.port}"
+                }
+            })
 
         }
 

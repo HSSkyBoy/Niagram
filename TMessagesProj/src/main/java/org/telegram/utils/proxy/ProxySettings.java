@@ -27,7 +27,8 @@ public final class ProxySettings {
     public enum Type {
         SOCKS5,
         MTPROTO,
-        WEB
+        WEB,
+        VLESS
     }
 
     private final @NonNull Type type;
@@ -56,6 +57,11 @@ public final class ProxySettings {
             port = builder.port;
             user = builder.user;
             password = builder.password;
+        } else if (type == Type.VLESS) {
+            port = builder.port;
+            user = builder.user;
+            password = builder.password;
+            secret = builder.secret;
         } else {
             throw new IllegalArgumentException();
         }
@@ -94,12 +100,19 @@ public final class ProxySettings {
         if (TextUtils.isEmpty(address)) {
             return false;
         }
-        return type == Type.WEB
-                ? isValidWebAddress(address) && isValidWebProxySecret(secret)
-                : port > 0;
+        if (type == Type.WEB) {
+            return isValidWebAddress(address) && isValidWebProxySecret(secret);
+        }
+        if (type == Type.VLESS) {
+            return VlessConfig.isValidBasic(address, port, user, secret);
+        }
+        return port > 0;
     }
 
     public String getLink() {
+        if (type == Type.VLESS) {
+            return VlessConfig.buildLink(address, port, user, secret, password);
+        }
         StringBuilder url;
         switch (type) {
             case MTPROTO:
@@ -212,6 +225,24 @@ public final class ProxySettings {
                 editor.remove("proxy_pass");
                 editor.remove("proxy_user");
                 break;
+            case VLESS:
+                editor.putInt("proxy_port", port);
+                if (TextUtils.isEmpty(user)) {
+                    editor.remove("proxy_user");
+                } else {
+                    editor.putString("proxy_user", user);
+                }
+                if (TextUtils.isEmpty(password)) {
+                    editor.remove("proxy_pass");
+                } else {
+                    editor.putString("proxy_pass", password);
+                }
+                if (TextUtils.isEmpty(secret)) {
+                    editor.remove("proxy_secret");
+                } else {
+                    editor.putString("proxy_secret", secret);
+                }
+                break;
         }
     }
 
@@ -224,6 +255,21 @@ public final class ProxySettings {
             String scheme = uri.getScheme();
             if (scheme == null) {
                 return null;
+            }
+
+            if (scheme.equalsIgnoreCase("vless")) {
+                VlessConfig config = VlessConfig.parseUri(uri.toString());
+                if (config == null) {
+                    return null;
+                }
+                return builder()
+                        .setType(Type.VLESS)
+                        .setAddress(config.host)
+                        .setPort(config.port)
+                        .setUser(config.uuid)
+                        .setSecret(config.toCanonicalQuery())
+                        .setPassword(config.remark)
+                        .build();
             }
 
             Type type;
@@ -369,6 +415,19 @@ public final class ProxySettings {
                     secret = decodedSecret != null ? decodedSecret : secret.toLowerCase(Locale.US);
                 } else {
                     secret = secret.toLowerCase(Locale.US);
+                }
+            } else if (type == Type.VLESS) {
+                address = VlessConfig.normalizeHost(address);
+                final String normalizedUuid = VlessConfig.normalizeUuid(user);
+                if (normalizedUuid != null) {
+                    user = normalizedUuid;
+                } else {
+                    user = user.trim();
+                }
+                final VlessConfig parsed = VlessConfig.fromParams(address, port, user, secret, password);
+                if (parsed != null) {
+                    secret = parsed.toCanonicalQuery();
+                    password = parsed.remark;
                 }
             }
             return new ProxySettings(this);
@@ -523,6 +582,8 @@ public final class ProxySettings {
                 return 1;
             case WEB:
                 return 2;
+            case VLESS:
+                return 3;
         }
         return 0;
     }
@@ -535,6 +596,8 @@ public final class ProxySettings {
                 return Type.MTPROTO;
             case 2:
                 return Type.WEB;
+            case 3:
+                return Type.VLESS;
         }
         return Type.SOCKS5;
     }

@@ -1037,4 +1037,9 @@
     <string name="VoipShareScreenAudio">同时共享设备音频</string>
     <string name="VoipShareScreenAudioInfo">视频、音乐及其他应用播放的声音将随屏幕画面一起传送至通话中。部分应用不允许共享其音频。</string>
     <string name="PermissionLocalNetworkProxy">在 Android 17 及以上系统中连接局域网代理需要开启 **附近设备**（本地网络）权限，请前往系统设置授予权限。</string>
+    <string name="UseProxyVless">VLESS</string>
+    <string name="UseProxyVlessUuid">UUID</string>
+    <string name="UseProxyVlessParams">参数（可选，如 type=ws&amp;security=tls&amp;path=/ws）</string>
+    <string name="UseProxyVlessRemark">备注</string>
+    <string name="UseProxyVlessInfo">支持基础 VLESS（TCP / WS / HTTPUpgrade，搭配 TLS 或无加密）。复制 vless:// 链接即可在此一键粘贴填充。暂不支持 REALITY 与 Vision。</string>
 </resources>

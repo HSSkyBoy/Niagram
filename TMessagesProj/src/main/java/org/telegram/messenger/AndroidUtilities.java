@@ -4824,14 +4824,26 @@ public class AndroidUtilities {
         if (port != 0) {
             tableView.addRow(getString(R.string.UseProxyPort), Integer.toString(port));
         }
-        if (!TextUtils.isEmpty(secret)) {
-            tableView.addRow(getString(R.string.UseProxySecret), secret);
-        }
-        if (!TextUtils.isEmpty(user)) {
-            tableView.addRow(getString(R.string.UseProxyUsername), user);
-        }
-        if (!TextUtils.isEmpty(password)) {
-            tableView.addRow(getString(R.string.UseProxyPassword), password);
+        if (settings.getType() == ProxySettings.Type.VLESS) {
+            if (!TextUtils.isEmpty(user)) {
+                tableView.addRow(getString(R.string.UseProxyVlessUuid), user);
+            }
+            if (!TextUtils.isEmpty(password)) {
+                tableView.addRow(getString(R.string.UseProxyVlessRemark), password);
+            }
+            if (!TextUtils.isEmpty(secret)) {
+                tableView.addRow(getString(R.string.UseProxyVlessParams), secret);
+            }
+        } else {
+            if (!TextUtils.isEmpty(secret)) {
+                tableView.addRow(getString(R.string.UseProxySecret), secret);
+            }
+            if (!TextUtils.isEmpty(user)) {
+                tableView.addRow(getString(R.string.UseProxyUsername), user);
+            }
+            if (!TextUtils.isEmpty(password)) {
+                tableView.addRow(getString(R.string.UseProxyPassword), password);
+            }
         }
         final ButtonSpan.TextViewButtons[] statusTextView = new ButtonSpan.TextViewButtons[1];
         tableView.addRow(getString(R.string.ProxyStatus), "", statusTextView);
@@ -4881,7 +4893,7 @@ public class AndroidUtilities {
                     .show();
             }
         }));
-        if (!TextUtils.isEmpty(secret)) {
+        if (settings.getType() == ProxySettings.Type.MTPROTO && !TextUtils.isEmpty(secret)) {
             final TableView.TableRowFullContent tableRow = tableView.addFullRow(getString(R.string.UseProxyTelegramInfo2));
             tableRow.setFilled(true);
             final SpoilersTextView textView = (SpoilersTextView) tableRow.getChildAt(0);
