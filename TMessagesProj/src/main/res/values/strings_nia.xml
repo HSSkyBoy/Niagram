@@ -1056,4 +1056,5 @@
     <string name="ChatCreationDateExact">Created %1$s</string>
     <string name="ChatCreationDateMigrated">Upgraded %1$s</string>
     <string name="ChatCreationDateEarliestVisible">Earliest visible %1$s</string>
+    <string name="PermissionLocalNetworkProxy">To connect to a local network proxy on Android 17+, please allow Niagram to access **Nearby devices** (Local network) in system settings.</string>
 </resources>

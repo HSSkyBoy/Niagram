@@ -277,6 +277,7 @@ import java.util.HashSet;
 import kotlin.text.StringsKt;
 import top.nkbe.niagram.helpers.MonetHelper;
 import top.nkbe.niagram.helpers.SettingsHelper;
+import top.nkbe.niagram.helpers.LocalNetworkPermissionHelper;
 import top.nkbe.niagram.helpers.remote.EmojiHelper;
 import top.nkbe.niagram.helpers.remote.UpdateCheckPolicy;
 import top.nkbe.niagram.helpers.remote.UpdateHelper;
@@ -7537,6 +7538,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         if (NyaConfig.INSTANCE.getDisableProxyWhenVpnEnabled().Bool()) {
             ProxyUtil.registerNetworkCallback();
         }
+        LocalNetworkPermissionHelper.checkActiveProxyOnResume(this);
 
         ConnectionsManager.getInstance(currentAccount).setAppPaused(false, false);
         updateCurrentConnectionState(currentAccount);

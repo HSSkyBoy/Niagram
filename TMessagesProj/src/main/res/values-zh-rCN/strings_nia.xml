@@ -1036,4 +1036,5 @@
     <string name="VoipShareScreenTitle">共享屏幕</string>
     <string name="VoipShareScreenAudio">同时共享设备音频</string>
     <string name="VoipShareScreenAudioInfo">视频、音乐及其他应用播放的声音将随屏幕画面一起传送至通话中。部分应用不允许共享其音频。</string>
+    <string name="PermissionLocalNetworkProxy">在 Android 17 及以上系统中连接局域网代理需要开启 **附近设备**（本地网络）权限，请前往系统设置授予权限。</string>
 </resources>

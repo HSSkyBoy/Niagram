@@ -86,14 +86,17 @@ void ConnectionSocket::openConnection(std::string address, uint16_t port, std::s
         proxyAddress = &ConnectionsManager::getInstance(instanceNum).proxyAddress;
         proxyPort = ConnectionsManager::getInstance(instanceNum).proxyPort;
         proxySecret = &ConnectionsManager::getInstance(instanceNum).proxySecret;
-
-        // NekoX: Check whether proxyAddress is an ipv6 addr
-        struct sockaddr_in6 addr;
-        isProxyIpv6 = inet_pton(AF_INET6, proxyAddress->c_str(), &(addr.sin6_addr)) != 0;
     }
 
     if (!proxyAddress->empty()) {
-        if (LOGS_ENABLED) DEBUG_D("connection(%p) connecting via proxy %s:%d secret[%d] ipv6:%d", this, proxyAddress->c_str(), proxyPort, (int) proxySecret->size(), isProxyIpv6);
+        std::string proxyHost = *proxyAddress;
+        if (proxyHost.size() >= 2 && proxyHost.front() == '[' && proxyHost.back() == ']') {
+            proxyHost = proxyHost.substr(1, proxyHost.size() - 2);
+        }
+        // Check both global and override proxy addresses for IPv6 literals.
+        struct sockaddr_in6 addr;
+        isProxyIpv6 = inet_pton(AF_INET6, proxyHost.c_str(), &(addr.sin6_addr)) == 1;
+        if (LOGS_ENABLED) DEBUG_D("connection(%p) connecting via proxy %s:%d secret[%d] ipv6:%d", this, proxyHost.c_str(), proxyPort, (int) proxySecret->size(), isProxyIpv6);
         if ((socketFd = socket(isProxyIpv6 ? AF_INET6 : AF_INET, SOCK_STREAM, 0)) < 0) {
             if (LOGS_ENABLED) DEBUG_E("connection(%p) can't create proxy socket", this);
             closeSocket(1, -1);
@@ -125,40 +128,40 @@ void ConnectionSocket::openConnection(std::string address, uint16_t port, std::s
         socketAddress6.sin6_family = AF_INET6;
         socketAddress6.sin6_port = htons(proxyPort);
         bool continueCheckAddress;
-        if (inet_pton(AF_INET, proxyAddress->c_str(), &socketAddress.sin_addr.s_addr) != 1) {
+        if (inet_pton(AF_INET, proxyHost.c_str(), &socketAddress.sin_addr.s_addr) != 1) {
             continueCheckAddress = true;
-            if (LOGS_ENABLED) DEBUG_D("connection(%p) not ipv4 address %s", this, proxyAddress->c_str());
+            if (LOGS_ENABLED) DEBUG_D("connection(%p) not ipv4 address %s", this, proxyHost.c_str());
         } else {
             ipv6 = false;
             continueCheckAddress = false;
         }
         if (continueCheckAddress) {
-            if (inet_pton(AF_INET6, proxyAddress->c_str(), &socketAddress6.sin6_addr.s6_addr) != 1) {
+            if (inet_pton(AF_INET6, proxyHost.c_str(), &socketAddress6.sin6_addr.s6_addr) != 1) {
                 continueCheckAddress = true;
-                if (LOGS_ENABLED) DEBUG_D("connection(%p) not ipv6 address %s", this, proxyAddress->c_str());
+                if (LOGS_ENABLED) DEBUG_D("connection(%p) not ipv6 address %s", this, proxyHost.c_str());
             } else {
                 ipv6 = true;
                 continueCheckAddress = false;
             }
             if (continueCheckAddress) {
 #ifdef USE_DELEGATE_HOST_RESOLVE
-                waitingForHostResolve = *proxyAddress;
-                ConnectionsManager::getInstance(instanceNum).delegate->getHostByName(*proxyAddress, instanceNum, this);
+                waitingForHostResolve = proxyHost;
+                ConnectionsManager::getInstance(instanceNum).delegate->getHostByName(proxyHost, instanceNum, this);
                 return;
 #else
                 struct hostent *he;
-                if ((he = gethostbyname(proxyAddress->c_str())) == nullptr) {
-                    if (LOGS_ENABLED) DEBUG_E("connection(%p) can't resolve host %s address", this, proxyAddress->c_str());
+                if ((he = gethostbyname(proxyHost.c_str())) == nullptr) {
+                    if (LOGS_ENABLED) DEBUG_E("connection(%p) can't resolve host %s address", this, proxyHost.c_str());
                     closeSocket(1, -1);
                     return;
                 }
                 struct in_addr **addr_list = (struct in_addr **) he->h_addr_list;
                 if (addr_list[0] != nullptr) {
                     socketAddress.sin_addr.s_addr = addr_list[0]->s_addr;
-                    if (LOGS_ENABLED) DEBUG_D("connection(%p) resolved host %s address %x", this, proxyAddress->c_str(), addr_list[0]->s_addr);
+                    if (LOGS_ENABLED) DEBUG_D("connection(%p) resolved host %s address %x", this, proxyHost.c_str(), addr_list[0]->s_addr);
                     ipv6 = false;
                 } else {
-                    if (LOGS_ENABLED) DEBUG_E("connection(%p) can't resolve host %s address", this, proxyAddress->c_str());
+                    if (LOGS_ENABLED) DEBUG_E("connection(%p) can't resolve host %s address", this, proxyHost.c_str());
                     closeSocket(1, -1);
                     return;
                 }
@@ -765,16 +768,22 @@ void ConnectionSocket::onHostNameResolved(std::string host, std::string ip, bool
             if (LOGS_ENABLED) DEBUG_D("connection(%p) resolved host %s address %s via delegate ipv6:%d", this, host.c_str(), ip.c_str(), ipv6);
             // NekoX: ipv6 Proxy with domain resolved, fix socket
             // Since default socket type is IPv4 (isProxyIPv6 == false)
-            if (!ConnectionsManager::getInstance(instanceNum).proxyAddress.empty() && ipv6) {
-                if (LOGS_ENABLED) DEBUG_D("connection(%p) recreate proxy socket when use resolved ipv6 address, host:%s, ip:%s, port:%d isIPv6: %d", this, host.c_str(), ip.c_str(), ConnectionsManager::getInstance(instanceNum).proxyPort, ipv6);
+            const std::string &activeProxyAddress = !overrideProxyAddress.empty()
+                    ? overrideProxyAddress
+                    : ConnectionsManager::getInstance(instanceNum).proxyAddress;
+            uint16_t activeProxyPort = !overrideProxyAddress.empty()
+                    ? overrideProxyPort
+                    : ConnectionsManager::getInstance(instanceNum).proxyPort;
+            if (!activeProxyAddress.empty() && ipv6) {
+                if (LOGS_ENABLED) DEBUG_D("connection(%p) recreate proxy socket when use resolved ipv6 address, host:%s, ip:%s, port:%d isIPv6: %d", this, host.c_str(), ip.c_str(), activeProxyPort, ipv6);
                 // recreate socket
                 close(socketFd);
-                if ((socketFd = socket(AF_INET6 , SOCK_STREAM, 0)) < 0) {
+                if ((socketFd = socket(AF_INET6, SOCK_STREAM, 0)) < 0) {
                     if (LOGS_ENABLED) DEBUG_E("connection(%p) can't recreate proxy socket when use resolved ipv6 address", this);
                     closeSocket(1, -1);
                     return;
                 }
-                socketAddress6.sin6_port = htons(ConnectionsManager::getInstance(instanceNum).proxyPort);
+                socketAddress6.sin6_port = htons(activeProxyPort);
                 socketAddress6.sin6_family = AF_INET6;
             }
             openConnectionInternal(ipv6);

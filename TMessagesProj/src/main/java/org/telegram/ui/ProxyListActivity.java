@@ -77,9 +77,11 @@ import java.util.HashSet;
 import java.util.Collections;
 import java.util.List;
 
+import top.nkbe.niagram.helpers.LocalNetworkPermissionHelper;
 import top.nkbe.niagram.helpers.WebSocketHelper;
 import top.nkbe.niagram.utils.AlertUtil;
 import top.nkbe.niagram.utils.ProxyUtil;
+import org.telegram.messenger.ApplicationLoader;
 
 public class ProxyListActivity extends BaseFragment implements NotificationCenter.NotificationCenterDelegate {
     private final static boolean IS_PROXY_ROTATION_AVAILABLE = true;
@@ -119,6 +121,7 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
     private List<SharedConfig.ProxyInfo> selectedItems = new ArrayList<>();
     private List<SharedConfig.ProxyInfo> proxyList = new ArrayList<>();
     private boolean wasCheckedAllList;
+    private boolean lastLocalNetworkPermissionGranted = true;
 
     // na: action bar menu
     private ActionBarMenuItem otherItem;
@@ -383,6 +386,7 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
 
         final SharedPreferences preferences = MessagesController.getGlobalMainSettings();
         useProxySettings = preferences.getBoolean("proxy_enabled", false) && !SharedConfig.proxyList.isEmpty();
+        lastLocalNetworkPermissionGranted = LocalNetworkPermissionHelper.hasLocalNetworkPermission(ApplicationLoader.applicationContext);
 
         updateRows(true);
 
@@ -537,6 +541,16 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
                 editor.commit();
 
                 ConnectionsManager.setProxySettings(useProxySettings, SharedConfig.currentProxy.settings);
+                if (useProxySettings) {
+                    final ProxySettings selectedSettings = SharedConfig.currentProxy.settings;
+                    LocalNetworkPermissionHelper.ensurePermissionIfNeeded(getParentActivity(), selectedSettings, true, granted -> {
+                        if (Boolean.TRUE.equals(granted)) {
+                            lastLocalNetworkPermissionGranted = true;
+                            ConnectionsManager.setProxySettings(true, selectedSettings);
+                            checkProxyList(true);
+                        }
+                    });
+                }
                 NotificationCenter.getGlobalInstance().removeObserver(ProxyListActivity.this, NotificationCenter.proxySettingsChanged);
                 NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.proxySettingsChanged);
                 NotificationCenter.getGlobalInstance().addWeakObserver(ProxyListActivity.this, NotificationCenter.proxySettingsChanged);
@@ -590,6 +604,14 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
                     textCheckCell.setChecked(true);
                 }
                 ConnectionsManager.setProxySettings(useProxySettings, SharedConfig.currentProxy.settings);
+                final ProxySettings selectedSettings = info.settings;
+                LocalNetworkPermissionHelper.ensurePermissionIfNeeded(getParentActivity(), selectedSettings, true, granted -> {
+                    if (Boolean.TRUE.equals(granted)) {
+                        lastLocalNetworkPermissionGranted = true;
+                        ConnectionsManager.setProxySettings(true, selectedSettings);
+                        checkProxyList(true);
+                    }
+                });
             } else if (position == proxyAddRow) {
                 presentFragment(new ProxySettingsActivity());
             } else if (position == deleteAllRow) {
@@ -817,6 +839,15 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
     }
 
     private void checkProxyList(boolean force) {
+        LocalNetworkPermissionHelper.ensurePermissionForProxyListIfNeeded(getParentActivity(), proxyList, false, granted -> {
+            if (Boolean.TRUE.equals(granted)) {
+                lastLocalNetworkPermissionGranted = true;
+                if (useProxySettings && SharedConfig.currentProxy != null) {
+                    ConnectionsManager.setProxySettings(true, SharedConfig.currentProxy.settings);
+                }
+                checkProxyList(true);
+            }
+        });
         for (int a = 0, count = proxyList.size(); a < count; a++) {
             final SharedConfig.ProxyInfo proxyInfo = proxyList.get(a);
             if (proxyInfo.checking || SystemClock.elapsedRealtime() - proxyInfo.availableCheckTime < (proxyInfo.available ? 20 : 5) * 1000 && !force) {
@@ -846,6 +877,18 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
     @Override
     public void onResume() {
         super.onResume();
+        boolean grantedNow = LocalNetworkPermissionHelper.hasLocalNetworkPermission(
+                getParentActivity() != null ? getParentActivity() : ApplicationLoader.applicationContext
+        );
+        if (!lastLocalNetworkPermissionGranted && grantedNow) {
+            lastLocalNetworkPermissionGranted = true;
+            if (useProxySettings && SharedConfig.currentProxy != null) {
+                ConnectionsManager.setProxySettings(true, SharedConfig.currentProxy.settings);
+            }
+            checkProxyList(true);
+        } else {
+            lastLocalNetworkPermissionGranted = grantedNow;
+        }
         if (listAdapter != null) {
             listAdapter.notifyDataSetChanged();
         }

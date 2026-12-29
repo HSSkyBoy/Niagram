@@ -76,6 +76,8 @@ import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.QRCodeBottomSheet;
 import org.telegram.ui.Components.SectionsScrollView;
 
+import top.nkbe.niagram.helpers.LocalNetworkPermissionHelper;
+
 import java.io.UnsupportedEncodingException;
 import java.net.URLDecoder;
 import java.net.URLEncoder;
@@ -248,6 +250,20 @@ public class ProxySettingsActivity extends BaseFragment {
                         ConnectionsManager.setProxySettings(enabled, currentProxyInfo.settings);
                     }
                     editor.commit();
+
+                    if ((addingNewProxy || SharedConfig.currentProxy == currentProxyInfo) && enabled) {
+                        final ProxySettings savedSettings = currentProxyInfo.settings;
+                        LocalNetworkPermissionHelper.ensurePermissionIfNeeded(
+                            LaunchActivity.instance != null ? LaunchActivity.instance : getParentActivity(),
+                            savedSettings,
+                            true,
+                            granted -> {
+                                if (Boolean.TRUE.equals(granted)) {
+                                    ConnectionsManager.setProxySettings(true, savedSettings);
+                                }
+                            }
+                        );
+                    }
 
                     NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.proxySettingsChanged);
 

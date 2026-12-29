@@ -155,6 +155,7 @@ import com.google.android.gms.tasks.Task;
 import org.telegram.PhoneFormat.PhoneFormat;
 import org.telegram.messenger.browser.Browser;
 import org.telegram.utils.proxy.ProxySettings;
+import top.nkbe.niagram.helpers.LocalNetworkPermissionHelper;
 import org.telegram.messenger.utils.CustomHtml;
 import org.telegram.messenger.utils.DebugRecordingCanvas;
 import org.telegram.tgnet.ConnectionsManager;
@@ -4900,6 +4901,11 @@ public class AndroidUtilities {
             SharedConfig.currentProxy = SharedConfig.addProxy(info);
 
             ConnectionsManager.setProxySettings(true, settings);
+            LocalNetworkPermissionHelper.ensurePermissionIfNeeded(activity, settings, true, granted -> {
+                if (Boolean.TRUE.equals(granted)) {
+                    ConnectionsManager.setProxySettings(true, settings);
+                }
+            });
             NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.proxySettingsChanged);
             if (activity instanceof LaunchActivity) {
                 INavigationLayout layout = ((LaunchActivity) activity).getActionBarLayout();
