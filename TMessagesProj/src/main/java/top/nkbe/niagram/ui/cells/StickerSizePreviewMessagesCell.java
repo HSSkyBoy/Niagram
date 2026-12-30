@@ -20,6 +20,7 @@ import androidx.annotation.NonNull;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.R;
+import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.UserConfig;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.tlgen.*;
@@ -190,6 +191,12 @@ public class StickerSizePreviewMessagesCell extends LinearLayout {
 
     @Override
     protected void onDraw(@NonNull Canvas canvas) {
+        if (SharedConfig.compactMode) {
+            canvas.drawColor(Theme.getColor(Theme.key_chat_compact_background));
+            shadowDrawable.setBounds(0, 0, getMeasuredWidth(), getMeasuredHeight());
+            shadowDrawable.draw(canvas);
+            return;
+        }
         Drawable drawable = Theme.getCachedWallpaperNonBlocking();
         if (drawable == null) {
             return;
