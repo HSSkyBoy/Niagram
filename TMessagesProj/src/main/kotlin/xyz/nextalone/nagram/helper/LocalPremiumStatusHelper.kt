@@ -4,6 +4,7 @@ import androidx.core.content.edit
 import com.google.gson.Gson
 import org.telegram.messenger.UserConfig
 import org.telegram.tgnet.TLRPC
+import org.telegram.tlgen.TLGen_User
 import top.nkbe.niagram.config.NyaConfig
 
 data class LocalEmojiStatusData(
@@ -17,7 +18,7 @@ object LocalPremiumStatusHelper {
     private val loadedUsers = mutableSetOf<Long>()
 
     @JvmStatic
-    fun getDocumentId(user: TLRPC.User?): Long? {
+    fun getDocumentId(user: TLGen_User?): Long? {
         if (!NyaConfig.localPremium.Bool()) return null
         if (user == null || !isLocalUser(user.id)) return null
 

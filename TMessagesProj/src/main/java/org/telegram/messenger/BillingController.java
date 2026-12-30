@@ -28,8 +28,7 @@ import com.android.billingclient.api.QueryPurchasesParams;
 
 import org.telegram.messenger.utils.BillingUtilities;
 import org.telegram.tgnet.ConnectionsManager;
-import org.telegram.tgnet.TLRPC;
-import org.telegram.tgnet.tl.TL_update;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.LaunchActivity;
@@ -203,11 +202,11 @@ public class BillingController implements PurchasesUpdatedListener, BillingClien
         resultListeners.put(productId, listener);
     }
 
-    public void launchBillingFlow(Activity activity, AccountInstance accountInstance, TLRPC.InputStorePaymentPurpose paymentPurpose, List<BillingFlowParams.ProductDetailsParams> productDetails) {
+    public void launchBillingFlow(Activity activity, AccountInstance accountInstance, TLGen_InputStorePaymentPurpose paymentPurpose, List<BillingFlowParams.ProductDetailsParams> productDetails) {
         launchBillingFlow(activity, accountInstance, paymentPurpose, productDetails, null, false);
     }
 
-    public void launchBillingFlow(Activity activity, AccountInstance accountInstance, TLRPC.InputStorePaymentPurpose paymentPurpose, List<BillingFlowParams.ProductDetailsParams> productDetails, BillingFlowParams.SubscriptionUpdateParams subscriptionUpdateParams, boolean checkedConsume) {
+    public void launchBillingFlow(Activity activity, AccountInstance accountInstance, TLGen_InputStorePaymentPurpose paymentPurpose, List<BillingFlowParams.ProductDetailsParams> productDetails, BillingFlowParams.SubscriptionUpdateParams subscriptionUpdateParams, boolean checkedConsume) {
         if (onCanceled != null) {
             onCanceled.run();
             onCanceled = null;
@@ -224,7 +223,7 @@ public class BillingController implements PurchasesUpdatedListener, BillingClien
         }
     }
 
-    public void consumeGiftPurchase(Purchase purchase, TLRPC.InputStorePaymentPurpose purpose, Runnable onDone) {
+    public void consumeGiftPurchase(Purchase purchase, TLGen_InputStorePaymentPurpose purpose, Runnable onDone) {
         if (onDone != null) {
             onDone.run();
         }

@@ -24,6 +24,7 @@ import org.telegram.messenger.secretmedia.EncryptedFileInputStream;
 import org.telegram.tgnet.NativeByteBuffer;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -66,7 +67,7 @@ public abstract class AyuMessageUtils {
 
     public static void map(AyuMessageBase source, TLRPC.Message target, int accountId) {
         MessagesController messagesController = MessagesController.getInstance(accountId);
-        TLRPC.Chat dialogChat = source.dialogId < 0 ? messagesController.getChat(-source.dialogId) : null;
+        TLGen_Chat dialogChat = source.dialogId < 0 ? messagesController.getChat(-source.dialogId) : null;
         int flags = source.flags;
         target.dialog_id = source.dialogId;
         target.grouped_id = source.groupedId;
@@ -92,7 +93,7 @@ public abstract class AyuMessageUtils {
         target.views = source.views;
         target.forwards = source.forwards;
         if ((flags & 4) != 0) {
-            TLRPC.TL_messageFwdHeader forwardHeader = new TLRPC.TL_messageFwdHeader();
+            TLGen_MessageFwdHeader_messageFwdHeader forwardHeader = new TLGen_MessageFwdHeader_messageFwdHeader();
             target.fwd_from = forwardHeader;
             forwardHeader.flags = source.fwdFlags;
             if (source.fwdFromId != 0) {
@@ -130,7 +131,7 @@ public abstract class AyuMessageUtils {
                     data = new NativeByteBuffer(source.replyFromSerialized.length);
                     data.put(ByteBuffer.wrap(source.replyFromSerialized));
                     data.rewind();
-                    replyHeader.reply_from = TLRPC.MessageFwdHeader.TLdeserialize(data, data.readInt32(false), false);
+                    replyHeader.reply_from = TLGen_MessageFwdHeader.TLdeserialize(data, data.readInt32(false), false);
                 } catch (Exception e) {
                     FileLog.e("Failed to deserialize reply_from", e);
                 } finally {
@@ -182,7 +183,7 @@ public abstract class AyuMessageUtils {
         out.editDate = message.edit_date;
         out.views = message.views;
         out.forwards = message.forwards;
-        TLRPC.MessageFwdHeader fwdHeader = message.fwd_from;
+        TLGen_MessageFwdHeader fwdHeader = message.fwd_from;
         if (fwdHeader != null) {
             out.fwdFlags = fwdHeader.flags;
             out.fwdFromId = MessageObject.getPeerId(fwdHeader.from_id);
@@ -667,7 +668,7 @@ public abstract class AyuMessageUtils {
             if (DialogObject.isUserDialog(prefs.getDialogId())) {
                 return NyaConfig.INSTANCE.getSaveMediaInPrivateChats().Bool();
             }
-            TLRPC.Chat chat = MessagesController.getInstance(prefs.getAccountId()).getChat(Math.abs(prefs.getDialogId()));
+            TLGen_Chat chat = MessagesController.getInstance(prefs.getAccountId()).getChat(Math.abs(prefs.getDialogId()));
             if (chat == null) {
                 FileLog.d("chat is null so saving media just in case");
                 return true;
@@ -692,7 +693,7 @@ public abstract class AyuMessageUtils {
             if (DialogObject.isUserDialog(dialogId)) {
                 return NyaConfig.INSTANCE.getSaveMediaInPrivateChats().Bool();
             }
-            TLRPC.Chat chat = MessagesController.getInstance(accountId).getChat(Math.abs(dialogId));
+            TLGen_Chat chat = MessagesController.getInstance(accountId).getChat(Math.abs(dialogId));
             if (chat == null) {
                 return true;
             }
@@ -919,13 +920,13 @@ public abstract class AyuMessageUtils {
                 && msg.messageOwner.media.photo instanceof TLRPC.TL_photoEmpty;
     }
 
-    public static TLRPC.Peer getFromPeer(MessagesController messagesController, long peerId, TLRPC.Chat dialogChat) {
+    public static TLGen_Peer getFromPeer(MessagesController messagesController, long peerId, TLGen_Chat dialogChat) {
         if (peerId < 0) {
-            TLRPC.Chat chat = messagesController.getChat(-peerId);
+            TLGen_Chat chat = messagesController.getChat(-peerId);
             if (chat == null && dialogChat != null) {
                 boolean isGroup = ChatObject.isChannel(dialogChat) && dialogChat.megagroup;
                 if (isGroup) {
-                    TLRPC.TL_peerChannel peerChannel = new TLRPC.TL_peerChannel();
+                    TLGen_Peer_peerChannel peerChannel = new TLGen_Peer_peerChannel();
                     peerChannel.channel_id = -peerId;
                     return peerChannel;
                 }

@@ -535,7 +535,7 @@ public class NekoChatHeaderSettingsActivity extends BaseFragment {
             blurredGlassBitmap = sceneBitmap.copy(Bitmap.Config.ARGB_8888, true);
             Utilities.stackBlurBitmap(blurredGlassBitmap, 6);
             glassBitmapSource.setBitmap(blurredGlassBitmap);
-            glassBitmapSource.setParentSize(w, h, 0);
+            glassBitmapSource.setParentSize(w, h);
         }
 
         private void drawSceneBackground(Canvas canvas, int w, int h, Drawable wallpaper, boolean isDark) {

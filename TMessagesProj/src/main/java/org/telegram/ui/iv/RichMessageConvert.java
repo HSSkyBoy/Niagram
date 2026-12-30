@@ -8,6 +8,7 @@ import org.telegram.tgnet.SerializedData;
 import org.telegram.utils.code.highlight.CodeHighlighting;
 import org.telegram.tgnet.tl.TL_iv;
 import org.telegram.tgnet.tl.TL_keyboard;
+import org.telegram.tlgen.*;
 import org.telegram.ui.Components.QuoteSpan;
 import org.telegram.ui.Components.TextStyleSpan;
 
@@ -18,8 +19,8 @@ import java.util.Map;
 
 public class RichMessageConvert {
 
-    public static TL_iv.RichMessage fromCharSequence(CharSequence text) {
-        final TL_iv.RichMessage msg = new TL_iv.RichMessage();
+    public static TLGen_RichMessage fromCharSequence(CharSequence text) {
+        final TLGen_RichMessage msg = new TLGen_RichMessage();
         msg.blocks = blocksFromCharSequence(text);
         return msg;
     }
@@ -115,7 +116,7 @@ public class RichMessageConvert {
         return null;
     }
 
-    public static CharSequence toCharSequence(TL_iv.RichMessage msg) {
+    public static CharSequence toCharSequence(TLGen_RichMessage msg) {
         return blocksToCharSequence(msg == null ? null : msg.blocks);
     }
 
@@ -206,10 +207,10 @@ public class RichMessageConvert {
         return captionText(block);
     }
 
-    private static CharSequence renderList(ArrayList<TL_iv.PageListItem> items) {
+    private static CharSequence renderList(ArrayList<TLGen_PageListItem> items) {
         if (items == null || items.isEmpty()) return null;
         final ArrayList<CharSequence> lines = new ArrayList<>();
-        for (TL_iv.PageListItem item : items) {
+        for (TLGen_PageListItem item : items) {
             final CharSequence text = listItemText(item);
             if (text == null) continue;
             final String prefix = item.checkbox ? (item.checked ? "☑  " : "☐  ") : "•  ";
@@ -218,11 +219,11 @@ public class RichMessageConvert {
         return lines.isEmpty() ? null : join(lines);
     }
 
-    private static CharSequence renderOrderedList(ArrayList<TL_iv.PageListOrderedItem> items) {
+    private static CharSequence renderOrderedList(ArrayList<TLGen_PageListOrderedItem> items) {
         if (items == null || items.isEmpty()) return null;
         final ArrayList<CharSequence> lines = new ArrayList<>();
         int counter = 1;
-        for (TL_iv.PageListOrderedItem item : items) {
+        for (TLGen_PageListOrderedItem item : items) {
             final CharSequence text = orderedItemText(item);
             if (text == null) { counter++; continue; }
             final String num = !isEmpty(item.num) ? item.num : String.valueOf(counter);
@@ -238,11 +239,11 @@ public class RichMessageConvert {
         final CharSequence title = ops.richText(table.title, table, simple);
         if (!isEmpty(title)) lines.add(title);
         if (table.rows != null) {
-            for (TL_iv.pageTableRow row : table.rows) {
+            for (TLGen_PageTableRow row : table.rows) {
                 if (row.cells == null || row.cells.isEmpty()) continue;
                 final ArrayList<CharSequence> cells = new ArrayList<>(row.cells.size());
                 for (int c = 0; c < row.cells.size(); c++) {
-                    final TL_iv.pageTableCell cell = row.cells.get(c);
+                    final TLGen_PageTableCell cell = row.cells.get(c);
                     CharSequence cellCs = ops.richText(cell.text, table, simple);
                     if (cell.header && !isEmpty(cellCs)) {
                         cellCs = ops.bold(cellCs);
@@ -255,22 +256,22 @@ public class RichMessageConvert {
         return lines.isEmpty() ? null : ops.join(lines);
     }
 
-    private static CharSequence listItemText(TL_iv.PageListItem item) {
-        if (item instanceof TL_iv.TL_pageListItemText) {
-            return RichTextStyle.toSpannable(((TL_iv.TL_pageListItemText) item).text);
+    private static CharSequence listItemText(TLGen_PageListItem item) {
+        if (item instanceof TLGen_PageListItem_pageListItemText) {
+            return RichTextStyle.toSpannable(((TLGen_PageListItem_pageListItemText) item).text);
         }
-        if (item instanceof TL_iv.TL_pageListItemBlocks) {
-            return blocksToCharSequence(((TL_iv.TL_pageListItemBlocks) item).blocks);
+        if (item instanceof TLGen_PageListItem_pageListItemBlocks) {
+            return blocksToCharSequence(((TLGen_PageListItem_pageListItemBlocks) item).blocks);
         }
         return null;
     }
 
-    private static CharSequence orderedItemText(TL_iv.PageListOrderedItem item) {
-        if (item instanceof TL_iv.TL_pageListOrderedItemText) {
-            return RichTextStyle.toSpannable(((TL_iv.TL_pageListOrderedItemText) item).text);
+    private static CharSequence orderedItemText(TLGen_PageListOrderedItem item) {
+        if (item instanceof TLGen_PageListOrderedItem_pageListOrderedItemText) {
+            return RichTextStyle.toSpannable(((TLGen_PageListOrderedItem_pageListOrderedItemText) item).text);
         }
-        if (item instanceof TL_iv.TL_pageListOrderedItemBlocks) {
-            return blocksToCharSequence(((TL_iv.TL_pageListOrderedItemBlocks) item).blocks);
+        if (item instanceof TLGen_PageListOrderedItem_pageListOrderedItemBlocks) {
+            return blocksToCharSequence(((TLGen_PageListOrderedItem_pageListOrderedItemBlocks) item).blocks);
         }
         return null;
     }
@@ -663,7 +664,7 @@ public class RichMessageConvert {
         return nullToEmpty(ops.captionText(block));
     }
 
-    public static TL_iv.RichMessage cloneRichMessage(TL_iv.RichMessage src) {
+    public static TLGen_RichMessage cloneRichMessage(TLGen_RichMessage src) {
         if (src == null) return null;
         SerializedData write = null;
         SerializedData read = null;
@@ -673,7 +674,7 @@ public class RichMessageConvert {
             final byte[] bytes = write.toByteArray();
             read = new SerializedData(bytes);
             final int constructor = read.readInt32(true);
-            final TL_iv.RichMessage copy = TL_iv.RichMessage.TLdeserialize(read, constructor, true);
+            final TLGen_RichMessage copy = TLGen_RichMessage.TLdeserialize(read, constructor, true);
             return copy != null ? copy : src;
         } catch (Throwable e) {
             FileLog.e(e);
@@ -716,14 +717,14 @@ public class RichMessageConvert {
                     clearRichTextParents((TL_iv.RichText) v);
                 } else if (v instanceof TL_iv.PageBlock) {
                     clearRichTextParentsInBlock((TL_iv.PageBlock) v, seen);
-                } else if (v instanceof TL_iv.PageCaption) {
-                    clearRichTextParents(((TL_iv.PageCaption) v).text);
-                    clearRichTextParents(((TL_iv.PageCaption) v).credit);
+                } else if (v instanceof TLGen_PageCaption) {
+                    clearRichTextParents(((TLGen_PageCaption) v).text);
+                    clearRichTextParents(((TLGen_PageCaption) v).credit);
                 } else if (v instanceof List) {
                     for (Object item : (List<?>) v) {
                         if (item instanceof TL_iv.PageBlock) clearRichTextParentsInBlock((TL_iv.PageBlock) item, seen);
                         else if (item instanceof TL_iv.RichText) clearRichTextParents((TL_iv.RichText) item);
-                        else if (item instanceof TL_iv.PageListItem || item instanceof TL_iv.PageListOrderedItem) {
+                        else if (item instanceof TLGen_PageListItem || item instanceof TLGen_PageListOrderedItem) {
                             for (java.lang.reflect.Field f2 : item.getClass().getFields()) {
                                 if (java.lang.reflect.Modifier.isStatic(f2.getModifiers())) continue;
                                 try {
@@ -736,10 +737,10 @@ public class RichMessageConvert {
                                     }
                                 } catch (IllegalAccessException ignored2) {}
                             }
-                        } else if (item instanceof TL_iv.pageTableRow) {
-                            final TL_iv.pageTableRow tr = (TL_iv.pageTableRow) item;
+                        } else if (item instanceof TLGen_PageTableRow) {
+                            final TLGen_PageTableRow tr = (TLGen_PageTableRow) item;
                             if (tr.cells != null) {
-                                for (TL_iv.pageTableCell tc : tr.cells) {
+                                for (TLGen_PageTableCell tc : tr.cells) {
                                     if (tc != null) clearRichTextParents(tc.text);
                                 }
                             }

@@ -60,6 +60,7 @@ import org.telegram.messenger.VideoEditedInfo;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.NativeByteBuffer;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
@@ -299,7 +300,7 @@ public class MessageHelper extends BaseController {
                     continue;
                 }
                 if (getMessagesController().getUser(obj.getSenderId()) == null) {
-                    TLRPC.User user = getMessagesStorage().getUser(obj.getSenderId());
+                    TLGen_User user = getMessagesStorage().getUser(obj.getSenderId());
                     if (user != null) {
                         getMessagesController().putUser(user, true);
                     }
@@ -505,11 +506,11 @@ public class MessageHelper extends BaseController {
         return messageObject;
     }
 
-    public void createDeleteHistoryAlert(BaseFragment fragment, TLRPC.Chat chat, TLRPC.TL_forumTopic forumTopic, long mergeDialogId, Theme.ResourcesProvider resourcesProvider) {
+    public void createDeleteHistoryAlert(BaseFragment fragment, TLGen_Chat chat, TLRPC.TL_forumTopic forumTopic, long mergeDialogId, Theme.ResourcesProvider resourcesProvider) {
         createDeleteHistoryAlert(fragment, chat, forumTopic, mergeDialogId, -1, resourcesProvider);
     }
 
-    private void createDeleteHistoryAlert(BaseFragment fragment, TLRPC.Chat chat, TLRPC.TL_forumTopic forumTopic, long mergeDialogId, int before, Theme.ResourcesProvider resourcesProvider) {
+    private void createDeleteHistoryAlert(BaseFragment fragment, TLGen_Chat chat, TLRPC.TL_forumTopic forumTopic, long mergeDialogId, int before, Theme.ResourcesProvider resourcesProvider) {
         if (fragment == null || fragment.getParentActivity() == null || chat == null) {
             return;
         }
@@ -727,13 +728,13 @@ public class MessageHelper extends BaseController {
         void run(int count, Runnable deleteAction);
     }
 
-    private void doSearchMessages(BaseFragment fragment, CountDownLatch latch, ArrayList<Integer> messageIds, TLRPC.InputPeer peer, int replyMessageId, TLRPC.InputPeer fromId, int before, int offsetId, long hash) {
-        var req = new TLRPC.TL_messages_search();
+    private void doSearchMessages(BaseFragment fragment, CountDownLatch latch, ArrayList<Integer> messageIds, TLGen_InputPeer peer, int replyMessageId, TLGen_InputPeer fromId, int before, int offsetId, long hash) {
+        var req = new TLMethod_messages_search();
         req.peer = peer;
         req.limit = 100;
         req.q = "";
         req.offset_id = offsetId;
-        req.filter = new TLRPC.TL_inputMessagesFilterEmpty();
+        req.filter = new TLGen_MessagesFilter_inputMessagesFilterEmpty();
         long dialogId = DialogObject.getPeerDialogId(peer);
         boolean isMonoForum = getMessagesStorage().isMonoForum(dialogId);
         if (!isMonoForum) {
@@ -751,8 +752,8 @@ public class MessageHelper extends BaseController {
         }
         req.hash = hash;
         getConnectionsManager().sendRequest(req, (response, error) -> {
-            if (response instanceof TLRPC.messages_Messages res) {
-                if (response instanceof TLRPC.TL_messages_messagesNotModified || res.messages.isEmpty()) {
+            if (response instanceof TLGen_messages_Messages res) {
+                if (response instanceof TLGen_messages_Messages_messagesNotModified || res.messages.isEmpty()) {
                     latch.countDown();
                     return;
                 }
@@ -1035,7 +1036,7 @@ public class MessageHelper extends BaseController {
             return null;
         }
         if (messageObject.isPoll()) {
-            TLRPC.Poll poll = ((TLRPC.TL_messageMediaPoll) messageObject.messageOwner.media).poll;
+            TLGen_Poll poll = ((TLRPC.TL_messageMediaPoll) messageObject.messageOwner.media).poll;
             StringBuilder pollText = new StringBuilder(poll.question.text).append("\n");
             for (TLRPC.PollAnswer answer : poll.answers) {
                 pollText.append("\n\uD83D\uDD18 ");
@@ -1057,7 +1058,7 @@ public class MessageHelper extends BaseController {
         }
         if (messageObject != null && messageObject.messageOwner != null) {
             if (messageObject.isPoll()) {
-                TLRPC.Poll poll = ((TLRPC.TL_messageMediaPoll) messageObject.messageOwner.media).poll;
+                TLGen_Poll poll = ((TLRPC.TL_messageMediaPoll) messageObject.messageOwner.media).poll;
                 StringBuilder pollText = new StringBuilder(poll.question.text).append("\n");
                 for (TLRPC.PollAnswer answer : poll.answers) {
                     pollText.append("\n\uD83D\uDD18 ");
@@ -1219,7 +1220,7 @@ public class MessageHelper extends BaseController {
     public static boolean canSendAsDice(String text, ChatActivity parentFragment, long dialog_id) {
         boolean canSendGames = true;
         if (DialogObject.isChatDialog(dialog_id)) {
-            TLRPC.Chat chat = parentFragment.getMessagesController().getChat(-dialog_id);
+            TLGen_Chat chat = parentFragment.getMessagesController().getChat(-dialog_id);
             canSendGames = ChatObject.canSendStickers(chat);
         }
         // noinspection UnnecessaryUnicodeEscape
@@ -1811,7 +1812,7 @@ public class MessageHelper extends BaseController {
         return messageObject.type == MessageObject.TYPE_TEXT || messageObject.isAnimatedEmoji() || messageObject.isSticker() || messageObject.isAnimatedSticker() || messageObject.isPhoto() || messageObject.isVideo() || messageObject.getDocument() != null || ChatActivity.getMessageCaption(messageObject, null, null) != null;
     }
 
-    public boolean shouldRepeatMessagesAsCopy(ArrayList<MessageObject> messages, TLRPC.Chat currentChat) {
+    public boolean shouldRepeatMessagesAsCopy(ArrayList<MessageObject> messages, TLGen_Chat currentChat) {
         if (getMessagesController().isChatNoForwards(currentChat)) {
             return true;
         }

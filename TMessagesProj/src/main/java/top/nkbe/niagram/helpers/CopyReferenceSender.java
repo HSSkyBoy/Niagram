@@ -7,8 +7,10 @@ import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.SendMessagesHelper;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.RequestDelegate;
+import org.telegram.tgnet.TLMethod;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ChatActivity;
 
 import java.util.ArrayList;
@@ -102,7 +104,7 @@ public class CopyReferenceSender {
         if (messages == null || messages.isEmpty()) {
             return false;
         }
-        TLRPC.InputPeer peer = MessagesController.getInstance(currentAccount).getInputPeer(targetDialogId);
+        TLGen_InputPeer peer = MessagesController.getInstance(currentAccount).getInputPeer(targetDialogId);
         if (peer == null) {
             return false;
         }
@@ -110,7 +112,7 @@ public class CopyReferenceSender {
         boolean invertMedia = carrier.messageOwner != null && carrier.messageOwner.invert_media;
         boolean silent = !notify;
         ArrayList<TLRPC.InputMedia> inputMedias = new ArrayList<>();
-        TLObject request;
+        TLMethod<?> request;
         if (messages.size() == 1) {
             TLRPC.TL_messages_sendMedia singleRequest = buildSingleMediaRequest(currentAccount, messages.get(0),
                     peer, replyTopMsg, silent, scheduleDate, monoForumPeerId, invertMedia);
@@ -120,7 +122,7 @@ public class CopyReferenceSender {
             inputMedias.add(singleRequest.media);
             request = singleRequest;
         } else {
-            TLRPC.TL_messages_sendMultiMedia multiRequest = buildMultiMediaRequest(currentAccount, messages,
+            TLMethod_messages_sendMultiMedia multiRequest = buildMultiMediaRequest(currentAccount, messages,
                     peer, replyTopMsg, silent, scheduleDate, invertMedia, monoForumPeerId);
             if (multiRequest == null) {
                 return false;
@@ -145,7 +147,7 @@ public class CopyReferenceSender {
     }
 
     private static TLRPC.TL_messages_sendMedia buildSingleMediaRequest(int currentAccount, MessageObject messageObject,
-                                                                       TLRPC.InputPeer peer, MessageObject replyTopMsg,
+                                                                       TLGen_InputPeer peer, MessageObject replyTopMsg,
                                                                        boolean silent, int scheduleDate, long monoForumPeerId,
                                                                        boolean invertMedia) {
         TLRPC.InputMedia inputMedia = buildInputMedia(messageObject);
@@ -176,10 +178,10 @@ public class CopyReferenceSender {
         return request;
     }
 
-    private static TLRPC.TL_messages_sendMultiMedia buildMultiMediaRequest(int currentAccount, ArrayList<MessageObject> messages,
-                                                                           TLRPC.InputPeer peer, MessageObject replyTopMsg,
+    private static TLMethod_messages_sendMultiMedia buildMultiMediaRequest(int currentAccount, ArrayList<MessageObject> messages,
+                                                                           TLGen_InputPeer peer, MessageObject replyTopMsg,
                                                                            boolean silent, int scheduleDate, boolean invertMedia, long monoForumPeerId) {
-        TLRPC.TL_messages_sendMultiMedia request = new TLRPC.TL_messages_sendMultiMedia();
+        TLMethod_messages_sendMultiMedia request = new TLMethod_messages_sendMultiMedia();
         request.peer = peer;
         request.silent = silent;
         request.invert_media = invertMedia;
@@ -189,7 +191,7 @@ public class CopyReferenceSender {
             if (inputMedia == null) {
                 return null;
             }
-            TLRPC.TL_inputSingleMedia singleMedia = new TLRPC.TL_inputSingleMedia();
+            TLGen_InputSingleMedia singleMedia = new TLGen_InputSingleMedia();
             singleMedia.media = inputMedia;
             singleMedia.random_id = SendMessagesHelper.getInstance(currentAccount).getNextRandomId();
             CharSequence caption = ChatActivity.getMessageCaption(messageObject, null, null);
@@ -212,16 +214,16 @@ public class CopyReferenceSender {
         return request;
     }
 
-    private static TLRPC.InputReplyTo buildInputReplyTo(int currentAccount, MessageObject replyTopMsg, long monoForumPeerId) {
+    private static TLGen_InputReplyTo buildInputReplyTo(int currentAccount, MessageObject replyTopMsg, long monoForumPeerId) {
         if (monoForumPeerId != 0) {
             if (replyTopMsg != null) {
-                TLRPC.TL_inputReplyToMessage replyTo = new TLRPC.TL_inputReplyToMessage();
+                TLGen_InputReplyTo_inputReplyToMessage replyTo = new TLGen_InputReplyTo_inputReplyToMessage();
                 replyTo.reply_to_msg_id = replyTopMsg.getId();
                 replyTo.monoforum_peer_id = MessagesController.getInstance(currentAccount).getInputPeer(monoForumPeerId);
                 replyTo.flags |= 32;
                 return replyTo;
             }
-            TLRPC.TL_inputReplyToMonoForum replyTo = new TLRPC.TL_inputReplyToMonoForum();
+            TLGen_InputReplyTo_inputReplyToMonoForum replyTo = new TLGen_InputReplyTo_inputReplyToMonoForum();
             replyTo.monoforum_peer_id = MessagesController.getInstance(currentAccount).getInputPeer(monoForumPeerId);
             return replyTo;
         }
@@ -235,7 +237,7 @@ public class CopyReferenceSender {
         TLRPC.Photo photo = resolveReferencePhoto(messageObject);
         if (photo != null) {
             TLRPC.TL_inputMediaPhoto media = new TLRPC.TL_inputMediaPhoto();
-            media.id = new TLRPC.TL_inputPhoto();
+            media.id = new TLGen_InputPhoto_inputPhoto();
             media.id.id = photo.id;
             media.id.access_hash = photo.access_hash;
             media.id.file_reference = photo.file_reference;
@@ -245,7 +247,7 @@ public class CopyReferenceSender {
         TLRPC.Document document = resolveReferenceDocument(messageObject);
         if (document != null) {
             TLRPC.TL_inputMediaDocument media = new TLRPC.TL_inputMediaDocument();
-            media.id = new TLRPC.TL_inputDocument();
+            media.id = new TLGen_InputDocument_inputDocument();
             media.id.id = document.id;
             media.id.access_hash = document.access_hash;
             media.id.file_reference = document.file_reference;
@@ -277,7 +279,7 @@ public class CopyReferenceSender {
         return null;
     }
 
-    private static void sendRequestWithRetry(int currentAccount, TLObject request, ArrayList<MessageObject> messages,
+    private static void sendRequestWithRetry(int currentAccount, TLMethod<?> request, ArrayList<MessageObject> messages,
                                              ArrayList<TLRPC.InputMedia> inputMedias, Runnable fallback) {
         boolean[] fallbackHandled = {false};
         boolean[] retryDispatched = {false};
@@ -325,10 +327,10 @@ public class CopyReferenceSender {
         });
     }
 
-    private static void sendAndProcess(int currentAccount, TLObject request, RequestDelegate delegate) {
+    private static void sendAndProcess(int currentAccount, TLMethod<?> request, RequestDelegate delegate) {
         ConnectionsManager.getInstance(currentAccount).sendRequest(request, (response, error) -> {
             if (error == null) {
-                MessagesController.getInstance(currentAccount).processUpdates((TLRPC.Updates) response, false);
+                MessagesController.getInstance(currentAccount).processUpdates((TLGen_Updates) response, false);
                 return;
             }
             delegate.run(response, error);

@@ -192,7 +192,7 @@ public class ActionBarPopupWindow extends PopupWindow {
 
         public ActionBarPopupWindowLayout(Context context, int resId, Theme.ResourcesProvider resourcesProvider, int flags) {
             super(context);
-            this.resourcesProvider = resourcesProvider = Theme.getWindowsProvider(resourcesProvider);
+            this.resourcesProvider = resourcesProvider;
             this.slideTouchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
 
             if (resId != 0) {

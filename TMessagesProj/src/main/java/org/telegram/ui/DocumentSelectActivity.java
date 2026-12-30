@@ -68,6 +68,7 @@ import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
 import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.ActionBarMenu;
 import org.telegram.ui.ActionBar.ActionBarMenuItem;
@@ -683,8 +684,8 @@ public class DocumentSelectActivity extends BaseFragment {
             if (chatActivity == null) {
                 return false;
             }
-            TLRPC.Chat chat = chatActivity.getCurrentChat();
-            TLRPC.User user = chatActivity.getCurrentUser();
+            TLGen_Chat chat = chatActivity.getCurrentChat();
+            TLGen_User user = chatActivity.getCurrentUser();
             if (chatActivity.getCurrentEncryptedChat() != null) {
                 return false;
             }

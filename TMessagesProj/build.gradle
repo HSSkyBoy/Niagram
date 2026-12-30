@@ -7,6 +7,7 @@ plugins {
     id 'com.google.firebase.crashlytics'
     id 'org.telegram.build-plugin'
     id 'org.telegram.build-app-plugin'
+    id 'org.telegram.tl-methods'
     id 'idea'
 }
 
@@ -28,7 +29,6 @@ idea {
             file('jni/third_party/sframe'),
             file('jni/third_party/xiph'),
             file('jni/third_party/libprisma'),
-            file('jni/third_party/boost-regex'),
             file('jni/tgcalls'),
             file('jni/tlottie'),
             file('jni/voip/webrtc'),
@@ -40,7 +40,7 @@ idea {
 def buildTimestamp = System.getenv('BUILD_TIMESTAMP') ?: '0'
 def commitId = System.getenv('COMMIT_ID')
 def verName = "${APP_VERSION_NAME}${commitId?.take(7) ? "-${commitId.take(7)}" : ''}"
-def verCode = 1327
+def verCode = 1330
 
 def officialVer = APP_VERSION_NAME
 def officialCode = APP_VERSION_CODE
@@ -300,7 +300,7 @@ dependencies {
     implementation 'androidx.exifinterface:exifinterface:1.4.2'
     implementation 'androidx.dynamicanimation:dynamicanimation:1.0.0'
     implementation 'androidx.media:media:1.7.0'
-    implementation 'com.google.zxing:core:3.5.4'
+    implementation 'com.google.zxing:core:3.6.0'
     implementation 'com.neovisionaries:nv-websocket-client:2.14'
     implementation 'androidx.sharetarget:sharetarget:1.2.0'
     implementation 'androidx.interpolator:interpolator:1.0.0'
@@ -314,6 +314,8 @@ dependencies {
     api "androidx.media3:media3-exoplayer-hls:1.11.1"
     api "androidx.media3:media3-decoder-ffmpeg:1.11.1"
     api "androidx.media3:media3-session:1.11.1"
+    api "androidx.media3:media3-effect:1.11.1"
+    api "androidx.media3:media3-transformer:1.11.1"
     api project(':TMessagesProj_Modules:jlatexmath')
     api project(':TMessagesProj_Modules:webrtc')
     implementation 'com.google.firebase:firebase-messaging:25.1.2'

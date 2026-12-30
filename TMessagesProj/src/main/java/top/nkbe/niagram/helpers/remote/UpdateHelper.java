@@ -17,6 +17,7 @@ import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -275,7 +276,7 @@ public class UpdateHelper extends BaseRemoteHelper {
                 }
             }
 
-            TLRPC.TL_help_appUpdate update = new TLRPC.TL_help_appUpdate();
+            TLGen_help_AppUpdate_appUpdate update = new TLGen_help_AppUpdate_appUpdate();
             update.version = formatReleaseVersionLabel(tagName, releaseName, chosenAsset.name, remoteVersionCode);
             update.text = changelog;
             update.url = chosenAsset.downloadUrl;
@@ -393,14 +394,14 @@ public class UpdateHelper extends BaseRemoteHelper {
     }
 
     private void checkTelegramBetaUpdate(Delegate delegate, boolean updateAlways) {
-        TLRPC.TL_contacts_resolveUsername req = new TLRPC.TL_contacts_resolveUsername();
+        TLMethod_contacts_resolveUsername req = new TLMethod_contacts_resolveUsername();
         req.username = TELEGRAM_BETA_CHANNEL_USERNAME;
         getConnectionsManager().sendRequest(req, (response1, error1) -> {
             if (error1 != null) {
                 notifyDelegate(delegate, null, error1.text);
                 return;
             }
-            if (!(response1 instanceof TLRPC.TL_contacts_resolvedPeer resolvedPeer) || resolvedPeer.chats == null || resolvedPeer.chats.isEmpty()) {
+            if (!(response1 instanceof TLGen_contacts_ResolvedPeer resolvedPeer) || resolvedPeer.chats == null || resolvedPeer.chats.isEmpty()) {
                 notifyDelegate(delegate, null, "CHANNEL_NOT_FOUND");
                 return;
             }
@@ -408,12 +409,12 @@ public class UpdateHelper extends BaseRemoteHelper {
             getMessagesController().putChats(resolvedPeer.chats, false);
             getMessagesStorage().putUsersAndChats(resolvedPeer.users, resolvedPeer.chats, false, true);
 
-            TLRPC.Chat chat = resolvedPeer.chats.get(0);
-            TLRPC.TL_inputPeerChannel inputPeer = new TLRPC.TL_inputPeerChannel();
+            TLGen_Chat chat = resolvedPeer.chats.get(0);
+            TLGen_InputPeer_inputPeerChannel inputPeer = new TLGen_InputPeer_inputPeerChannel();
             inputPeer.channel_id = chat.id;
             inputPeer.access_hash = chat.access_hash;
 
-            TLRPC.TL_messages_getHistory reqHistory = new TLRPC.TL_messages_getHistory();
+            TLMethod_messages_getHistory reqHistory = new TLMethod_messages_getHistory();
             reqHistory.peer = inputPeer;
             reqHistory.limit = 30;
             reqHistory.offset_id = 0;
@@ -423,7 +424,7 @@ public class UpdateHelper extends BaseRemoteHelper {
                     notifyDelegate(delegate, null, error2.text);
                     return;
                 }
-                if (!(response2 instanceof TLRPC.messages_Messages res) || res.messages == null) {
+                if (!(response2 instanceof TLGen_messages_Messages res) || res.messages == null) {
                     notifyDelegate(delegate, null, null);
                     return;
                 }
@@ -466,7 +467,7 @@ public class UpdateHelper extends BaseRemoteHelper {
             }
         }
 
-        TLRPC.TL_help_appUpdate update = new TLRPC.TL_help_appUpdate();
+        TLGen_help_AppUpdate_appUpdate update = new TLGen_help_AppUpdate_appUpdate();
         update.version = (!TextUtils.isEmpty(latestRelease.version) ? "v" + latestRelease.version : "")
                 + (!TextUtils.isEmpty(latestRelease.commit) ? "-" + latestRelease.commit : "")
                 + (latestRelease.versionCode > 0 ? " (" + latestRelease.versionCode + ")" : "");
@@ -587,7 +588,7 @@ public class UpdateHelper extends BaseRemoteHelper {
         return null;
     }
 
-    private void notifyDelegate(Delegate delegate, TLRPC.TL_help_appUpdate update, String error) {
+    private void notifyDelegate(Delegate delegate, TLGen_help_AppUpdate_appUpdate update, String error) {
         if (delegate == null) return;
         AndroidUtilities.runOnUIThread(() -> delegate.onTLResponse(update, error));
     }

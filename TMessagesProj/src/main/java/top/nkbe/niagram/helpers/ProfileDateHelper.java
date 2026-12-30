@@ -23,6 +23,7 @@ import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.NativeByteBuffer;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
@@ -579,14 +580,14 @@ public class ProfileDateHelper {
     public static InMemoryEvidence collectInMemoryEvidence(
             int currentAccount,
             long userId,
-            @Nullable TLRPC.UserFull userInfo,
+            @Nullable TLGen_UserFull userInfo,
             int fromChatJoined
     ) {
         String regMonth = null;
         if (userInfo != null && userInfo.settings != null && !TextUtils.isEmpty(userInfo.settings.registration_month)) {
             regMonth = userInfo.settings.registration_month;
         } else {
-            TLRPC.PeerSettings peerSettings = MessagesController.getInstance(currentAccount).getPeerSettings(userId);
+            TLGen_PeerSettings peerSettings = MessagesController.getInstance(currentAccount).getPeerSettings(userId);
             if (peerSettings != null && !TextUtils.isEmpty(peerSettings.registration_month)) {
                 regMonth = peerSettings.registration_month;
             }
@@ -700,7 +701,7 @@ public class ProfileDateHelper {
                     earliestMessage = minValidTimestamp(earliestMessage, msgDate);
                     if (checkSignUp
                             && message instanceof TLRPC.TL_messageService
-                            && message.action instanceof TLRPC.TL_messageActionContactSignUp) {
+                            && message.action instanceof TLGen_MessageAction_messageActionContactSignUp) {
                         contactSignUp = minValidTimestamp(contactSignUp, msgDate);
                     }
                 } finally {
@@ -764,19 +765,19 @@ public class ProfileDateHelper {
         }
     };
 
-    private static boolean isChannelChat(@Nullable TLRPC.Chat chat) {
-        return chat instanceof TLRPC.TL_channel
-                || chat instanceof TLRPC.TL_channelForbidden
-                || chat instanceof TLRPC.TL_community
-                || chat instanceof TLRPC.TL_communityForbidden;
+    private static boolean isChannelChat(@Nullable TLGen_Chat chat) {
+        return chat instanceof TLGen_Chat_channel
+                || chat instanceof TLGen_Chat_channelForbidden
+                || chat instanceof TLGen_Chat_community
+                || chat instanceof TLGen_Chat_communityForbidden;
     }
 
-    private static boolean isUnavailableChat(@Nullable TLRPC.Chat chat) {
+    private static boolean isUnavailableChat(@Nullable TLGen_Chat chat) {
         return chat == null
-                || chat instanceof TLRPC.TL_chatEmpty
-                || chat instanceof TLRPC.TL_chatForbidden
-                || chat instanceof TLRPC.TL_channelForbidden
-                || chat instanceof TLRPC.TL_communityForbidden;
+                || chat instanceof TLGen_Chat_chatEmpty
+                || chat instanceof TLGen_Chat_chatForbidden
+                || chat instanceof TLGen_Chat_channelForbidden
+                || chat instanceof TLGen_Chat_communityForbidden;
     }
 
     public static int extractChannelParticipantJoinDate(@Nullable TLRPC.ChannelParticipant participant) {
@@ -799,7 +800,7 @@ public class ProfileDateHelper {
         return participant.date >= TELEGRAM_LAUNCH_SEC ? participant.date : 0;
     }
 
-    public static int findMemberJoinDateInChatFull(@Nullable TLRPC.ChatFull chatFull, long userId) {
+    public static int findMemberJoinDateInChatFull(@Nullable TLGen_ChatFull chatFull, long userId) {
         if (chatFull == null || chatFull.participants == null || chatFull.participants.participants == null || userId == 0) {
             return 0;
         }
@@ -812,7 +813,7 @@ public class ProfileDateHelper {
         return 0;
     }
 
-    public static int resolveSelfChatJoinDate(@Nullable TLRPC.Chat chat, @Nullable TLRPC.ChatFull chatInfo, long selfUserId) {
+    public static int resolveSelfChatJoinDate(@Nullable TLGen_Chat chat, @Nullable TLGen_ChatFull chatInfo, long selfUserId) {
         if (isUnavailableChat(chat) || chat.kicked || chat.deactivated) {
             return 0;
         }
@@ -844,7 +845,7 @@ public class ProfileDateHelper {
     }
 
     @Nullable
-    public static ChatCreationDate resolveImmediateChatCreationDate(@Nullable TLRPC.Chat chat) {
+    public static ChatCreationDate resolveImmediateChatCreationDate(@Nullable TLGen_Chat chat) {
         if (isUnavailableChat(chat)) {
             return null;
         }
@@ -868,10 +869,10 @@ public class ProfileDateHelper {
                 continue;
             }
             if (msg instanceof TLRPC.TL_messageService) {
-                if (msg.action instanceof TLRPC.TL_messageActionChannelCreate) {
+                if (msg.action instanceof TLGen_MessageAction_messageActionChannelCreate) {
                     return new ChatCreationDate(ChatCreationKind.CREATED, msg.date);
                 }
-                if (msg.action instanceof TLRPC.TL_messageActionChannelMigrateFrom) {
+                if (msg.action instanceof TLGen_MessageAction_messageActionChannelMigrateFrom) {
                     return new ChatCreationDate(ChatCreationKind.MIGRATED, msg.date);
                 }
             }
@@ -899,10 +900,10 @@ public class ProfileDateHelper {
             return null;
         }
         if (earliest.id == 1 && earliest instanceof TLRPC.TL_messageService) {
-            if (earliest.action instanceof TLRPC.TL_messageActionChannelCreate) {
+            if (earliest.action instanceof TLGen_MessageAction_messageActionChannelCreate) {
                 return new ChatCreationDate(ChatCreationKind.CREATED, earliest.date);
             }
-            if (earliest.action instanceof TLRPC.TL_messageActionChannelMigrateFrom) {
+            if (earliest.action instanceof TLGen_MessageAction_messageActionChannelMigrateFrom) {
                 return new ChatCreationDate(ChatCreationKind.MIGRATED, earliest.date);
             }
         }
@@ -921,8 +922,8 @@ public class ProfileDateHelper {
 
     public static Runnable loadChatCreationDateAsync(
             int currentAccount,
-            @Nullable TLRPC.Chat chat,
-            @Nullable TLRPC.ChatFull chatInfo,
+            @Nullable TLGen_Chat chat,
+            @Nullable TLGen_ChatFull chatInfo,
             @Nullable Utilities.Callback<ChatCreationDate> callback
     ) {
         if (callback == null) {
@@ -962,8 +963,8 @@ public class ProfileDateHelper {
             if (cancelled.get()) {
                 return;
             }
-            TLRPC.InputPeer peer = MessagesController.getInstance(currentAccount).getInputPeer(-chat.id);
-            if (peer == null || peer instanceof TLRPC.TL_inputPeerEmpty) {
+            TLGen_InputPeer peer = MessagesController.getInstance(currentAccount).getInputPeer(-chat.id);
+            if (peer == null || peer instanceof TLGen_InputPeer_inputPeerEmpty) {
                 AndroidUtilities.runOnUIThread(() -> {
                     if (!cancelled.get()) {
                         callback.run(null);
@@ -971,7 +972,7 @@ public class ProfileDateHelper {
                 });
                 return;
             }
-            TLRPC.TL_messages_getHistory historyReq = new TLRPC.TL_messages_getHistory();
+            TLMethod_messages_getHistory historyReq = new TLMethod_messages_getHistory();
             historyReq.peer = peer;
             historyReq.offset_id = 1;
             historyReq.add_offset = -1;
@@ -982,7 +983,7 @@ public class ProfileDateHelper {
                     return;
                 }
                 ChatCreationDate resolved = null;
-                if (response instanceof TLRPC.messages_Messages res) {
+                if (response instanceof TLGen_messages_Messages res) {
                     resolved = resolveCreationFromEarliestHistory(res.messages);
                 }
                 cacheChatCreationIfImmutable(cacheKey, resolved);
@@ -1005,22 +1006,22 @@ public class ProfileDateHelper {
             return cancel;
         }
 
-        TLRPC.InputChannel inputChannel = MessagesController.getInstance(currentAccount).getInputChannel(chat);
-        if (inputChannel == null || inputChannel instanceof TLRPC.TL_inputChannelEmpty) {
+        TLGen_InputChannel inputChannel = MessagesController.getInstance(currentAccount).getInputChannel(chat);
+        if (inputChannel == null || inputChannel instanceof TLGen_InputChannel_inputChannelEmpty) {
             fetchEarliestHistory.run();
             return cancel;
         }
 
-        TLRPC.TL_channels_getMessages msgReq = new TLRPC.TL_channels_getMessages();
+        TLMethod_channels_getMessages msgReq = new TLMethod_channels_getMessages();
         msgReq.channel = inputChannel;
-        msgReq.id.add(1);
+        msgReq.id.add(MessagesController.getInputMessage(1));
         int reqId = ConnectionsManager.getInstance(currentAccount).sendRequest(msgReq, (response, error) -> {
             activeReqId.set(0);
             if (cancelled.get()) {
                 return;
             }
             ChatCreationDate resolved = null;
-            if (response instanceof TLRPC.messages_Messages res) {
+            if (response instanceof TLGen_messages_Messages res) {
                 resolved = resolveCreationFromFirstMessage(res.messages);
             }
             if (resolved != null) {

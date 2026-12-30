@@ -7,7 +7,8 @@ import android.graphics.drawable.Drawable
 import androidx.core.content.ContextCompat
 import org.telegram.messenger.R
 import org.telegram.messenger.UserConfig
-import org.telegram.tgnet.TLRPC
+import org.telegram.tlgen.TLGen_Chat
+import org.telegram.tlgen.TLGen_User
 import org.telegram.ui.Components.CombinedDrawable
 import top.nkbe.niagram.config.NyaConfig
 
@@ -70,7 +71,7 @@ object NiagramVerifiedHelper {
     }
 
     @JvmStatic
-    fun getUserVerifiedType(user: TLRPC.User?): Int {
+    fun getUserVerifiedType(user: TLGen_User?): Int {
         if (user == null) return TYPE_NONE
         if (isNiagramDeveloper(user.id) || isSelfVerified(user.id)) {
             return TYPE_NIAGRAM_OFFICIAL
@@ -85,7 +86,7 @@ object NiagramVerifiedHelper {
     }
 
     @JvmStatic
-    fun getChatVerifiedType(chat: TLRPC.Chat?): Int {
+    fun getChatVerifiedType(chat: TLGen_Chat?): Int {
         if (chat == null) return TYPE_NONE
         if (isNiagramOfficialChat(chat.id)) {
             return TYPE_NIAGRAM_OFFICIAL
@@ -97,12 +98,12 @@ object NiagramVerifiedHelper {
     }
 
     @JvmStatic
-    fun isVerified(user: TLRPC.User?): Boolean {
+    fun isVerified(user: TLGen_User?): Boolean {
         return getUserVerifiedType(user) != TYPE_NONE
     }
 
     @JvmStatic
-    fun isVerified(chat: TLRPC.Chat?): Boolean {
+    fun isVerified(chat: TLGen_Chat?): Boolean {
         return getChatVerifiedType(chat) != TYPE_NONE
     }
 

@@ -24,7 +24,7 @@ import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.R;
 import org.telegram.messenger.UserObject;
-import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.BottomSheet;
 import org.telegram.ui.ActionBar.Theme;
@@ -42,13 +42,13 @@ public class AutoReactionListBottomSheet extends BottomSheet {
     private final BaseFragment fragment;
     private final int currentAccount;
     private final long dialogId;
-    private final TLRPC.Chat currentChat;
+    private final TLGen_Chat currentChat;
     private final List<ReactionLatencyHelper.MemberReactionStat> statsList = new ArrayList<>();
     private final Adapter adapter;
     private final TextView subtitleView;
     private final TextView emptyView;
 
-    public AutoReactionListBottomSheet(BaseFragment fragment, int currentAccount, long dialogId, TLRPC.Chat currentChat, Theme.ResourcesProvider resourcesProvider) {
+    public AutoReactionListBottomSheet(BaseFragment fragment, int currentAccount, long dialogId, TLGen_Chat currentChat, Theme.ResourcesProvider resourcesProvider) {
         super(fragment != null ? fragment.getParentActivity() : null, false, resourcesProvider);
         this.fragment = fragment;
         this.currentAccount = currentAccount;
@@ -149,7 +149,7 @@ public class AutoReactionListBottomSheet extends BottomSheet {
         @Override
         public void onBindViewHolder(@NonNull Holder holder, int position) {
             ReactionLatencyHelper.MemberReactionStat stat = statsList.get(position);
-            TLRPC.User user = MessagesController.getInstance(currentAccount).getUser(stat.userId);
+            TLGen_User user = MessagesController.getInstance(currentAccount).getUser(stat.userId);
             ((MemberCell) holder.itemView).bind(user, stat.userId, stat.info);
             holder.itemView.setOnClickListener(v -> {
                 if (fragment == null || fragment.getParentActivity() == null) {
@@ -216,7 +216,7 @@ public class AutoReactionListBottomSheet extends BottomSheet {
             addView(badgeView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
         }
 
-        public void bind(TLRPC.User user, long userId, ReactionLatencyHelper.Info info) {
+        public void bind(TLGen_User user, long userId, ReactionLatencyHelper.Info info) {
             AvatarDrawable avatarDrawable = new AvatarDrawable();
             if (user != null) {
                 avatarDrawable.setInfo(user);

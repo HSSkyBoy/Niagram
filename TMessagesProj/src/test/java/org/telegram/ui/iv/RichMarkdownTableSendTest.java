@@ -12,6 +12,7 @@ import org.telegram.tgnet.SerializedData;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.tl.TL_iv;
+import org.telegram.tlgen.*;
 import org.telegram.ui.Components.MarkdownParser;
 
 import java.util.ArrayList;
@@ -42,7 +43,7 @@ public class RichMarkdownTableSendTest {
     public void parsesUserMarkdownComparisonTableWithoutLoss() {
         assertTrue(MarkdownParser.containsMarkdownTable(USER_MD_TABLE));
 
-        final TL_iv.RichMessage rich = MarkdownParser.parseRichMessage(USER_MD_TABLE);
+        final TLGen_RichMessage rich = MarkdownParser.parseRichMessage(USER_MD_TABLE);
         assertNotNull(rich);
         assertEquals(1, rich.blocks.size());
         assertTrue(rich.blocks.get(0) instanceof TL_iv.pageBlockTable);
@@ -50,10 +51,10 @@ public class RichMarkdownTableSendTest {
         final TL_iv.pageBlockTable table = (TL_iv.pageBlockTable) rich.blocks.get(0);
         assertEquals(5, table.rows.size());
         for (int r = 0; r < table.rows.size(); r++) {
-            final TL_iv.pageTableRow row = table.rows.get(r);
+            final TLGen_PageTableRow row = table.rows.get(r);
             assertEquals(6, row.cells.size());
             for (int c = 0; c < row.cells.size(); c++) {
-                final TL_iv.pageTableCell cell = row.cells.get(c);
+                final TLGen_PageTableCell cell = row.cells.get(c);
                 assertEquals(r == 0, cell.header);
                 if (r == 0) {
                     assertTrue(cell.text instanceof TL_iv.textBold);
@@ -83,7 +84,7 @@ public class RichMarkdownTableSendTest {
         assertEquals(6, limits.blocks);
         assertTrue(limits.length > 800 && limits.length < 32768);
 
-        final TL_iv.TL_inputRichMessage input = new TL_iv.TL_inputRichMessage();
+        final TLGen_InputRichMessage_inputRichMessage input = new TLGen_InputRichMessage_inputRichMessage();
         input.rtl = false;
         input.blocks = rich.blocks;
         final SerializedData writeData = new SerializedData();
@@ -93,7 +94,7 @@ public class RichMarkdownTableSendTest {
         assertTrue(serialized.length > 0);
 
         final SerializedData readData = new SerializedData(serialized);
-        final TL_iv.TL_inputRichMessage decoded = TL_iv.TL_inputRichMessage.TLdeserialize(readData, readData.readInt32(true), true);
+        final TLGen_InputRichMessage_inputRichMessage decoded = (TLGen_InputRichMessage_inputRichMessage) TLGen_InputRichMessage.TLdeserialize(readData, readData.readInt32(true), true);
         readData.cleanup();
         assertNotNull(decoded);
         assertEquals(1, decoded.blocks.size());
@@ -109,7 +110,7 @@ public class RichMarkdownTableSendTest {
 
         // Also verify TL_messages_sendMessage encodes FLAG_23 and non-empty TL_inputRichMessage payload.
         final TLRPC.TL_messages_sendMessage reqSend = new TLRPC.TL_messages_sendMessage();
-        reqSend.peer = new TLRPC.TL_inputPeerSelf();
+        reqSend.peer = new TLGen_InputPeer_inputPeerSelf();
         reqSend.message = "";
         reqSend.random_id = 42L;
         reqSend.rich_message = input;
@@ -123,7 +124,7 @@ public class RichMarkdownTableSendTest {
 
     @Test
     public void simpleMessageConversionPreservesTableCells() {
-        final TL_iv.RichMessage rich = MarkdownParser.parseRichMessage(USER_MD_TABLE);
+        final TLGen_RichMessage rich = MarkdownParser.parseRichMessage(USER_MD_TABLE);
         assertNotNull(rich);
 
         final ArrayList<BlockRow> rows = new ArrayList<>();
@@ -153,7 +154,7 @@ public class RichMarkdownTableSendTest {
     public void surroundingTextAndCodeFenceTableDetection() {
         assertFalse(MarkdownParser.containsMarkdownTable("```\n| a | b |\n|---|---|\n| 1 | 2 |\n```"));
 
-        final TL_iv.RichMessage rich = MarkdownParser.parseRichMessage(null, "我想發下面的內容\n\n" + USER_MD_TABLE, null);
+        final TLGen_RichMessage rich = MarkdownParser.parseRichMessage(null, "我想發下面的內容\n\n" + USER_MD_TABLE, null);
         assertNotNull(rich);
         assertEquals(2, rich.blocks.size());
         assertTrue(rich.blocks.get(0) instanceof TL_iv.pageBlockParagraph);
@@ -175,7 +176,7 @@ public class RichMarkdownTableSendTest {
     public void cloneRichMessageDeepCopiesWithoutMutatingOriginal() {
         assertNull(RichMessageConvert.cloneRichMessage(null));
 
-        final TL_iv.RichMessage original = MarkdownParser.parseRichMessage(USER_MD_TABLE);
+        final TLGen_RichMessage original = MarkdownParser.parseRichMessage(USER_MD_TABLE);
         assertNotNull(original);
 
         final TL_iv.pageBlockParagraph para = new TL_iv.pageBlockParagraph();
@@ -184,7 +185,7 @@ public class RichMarkdownTableSendTest {
         para.text = plain;
         original.blocks.add(0, para);
 
-        final TL_iv.RichMessage cloned = RichMessageConvert.cloneRichMessage(original);
+        final TLGen_RichMessage cloned = RichMessageConvert.cloneRichMessage(original);
         assertNotNull(cloned);
         assertNotSame(original, cloned);
         assertEquals(original.blocks.size(), cloned.blocks.size());
@@ -207,15 +208,15 @@ public class RichMarkdownTableSendTest {
 
     @Test
     public void editMessageSerializesInputRichMessageWithFlag23() {
-        final TL_iv.RichMessage rich = MarkdownParser.parseRichMessage(USER_MD_TABLE);
+        final TLGen_RichMessage rich = MarkdownParser.parseRichMessage(USER_MD_TABLE);
         assertNotNull(rich);
 
-        final TL_iv.TL_inputRichMessage input = new TL_iv.TL_inputRichMessage();
+        final TLGen_InputRichMessage_inputRichMessage input = new TLGen_InputRichMessage_inputRichMessage();
         input.rtl = false;
         input.blocks = rich.blocks;
 
-        final TLRPC.TL_messages_editMessage req = new TLRPC.TL_messages_editMessage();
-        req.peer = new TLRPC.TL_inputPeerSelf();
+        final TLMethod_messages_editMessage req = new TLMethod_messages_editMessage();
+        req.peer = new TLGen_InputPeer_inputPeerSelf();
         req.id = 42;
         req.rich_message = input;
 

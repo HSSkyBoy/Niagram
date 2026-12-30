@@ -24,8 +24,7 @@ import org.telegram.messenger.FileLog;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.messenger.SharedConfig;
-import org.telegram.tgnet.TLRPC;
-import org.telegram.tgnet.tl.TL_account;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.ActionBarLayout;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.Theme;
@@ -267,7 +266,7 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
                 return;
             }
             sensitiveEnabled = !sensitiveEnabled;
-            TL_account.setContentSettings req = new TL_account.setContentSettings();
+            TLMethod_account_setContentSettings req = new TLMethod_account_setContentSettings();
             req.sensitive_enabled = sensitiveEnabled;
             AlertDialog progressDialog = new AlertDialog(getParentActivity(), 3);
             progressDialog.show();
@@ -282,7 +281,7 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
                     return;
                 }
                 if (error == null) {
-                    if (response instanceof TLRPC.TL_boolTrue && view instanceof TextCheckCell) {
+                    if (TLGen_Bool.boolTrue.is(response) && view instanceof TextCheckCell) {
                         ((TextCheckCell) view).setChecked(sensitiveEnabled);
                     }
                 } else {
@@ -342,12 +341,12 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
     }
 
     private void checkSensitive() {
-        TL_account.getContentSettings req = new TL_account.getContentSettings();
+        TLMethod_account_getContentSettings req = new TLMethod_account_getContentSettings();
         getConnectionsManager().sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
             if (getParentActivity() == null) {
                 return;
             }
-            if (error == null && response instanceof TL_account.contentSettings settings) {
+            if (error == null && response instanceof TLGen_account_ContentSettings settings) {
                 sensitiveEnabled = settings.sensitive_enabled;
                 sensitiveCanChange = settings.sensitive_can_change;
                 if (listView == null) {

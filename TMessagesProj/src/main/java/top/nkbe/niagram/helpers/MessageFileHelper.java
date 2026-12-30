@@ -1,7 +1,7 @@
 package top.nkbe.niagram.helpers;
 
 import org.telegram.tgnet.TLRPC;
-import org.telegram.tgnet.tl.TL_iv;
+import org.telegram.tlgen.*;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -130,7 +130,7 @@ public final class MessageFileHelper {
             return true;
         }
         if (message != null && message.rich_message != null) {
-            TL_iv.RichMessage rich = message.rich_message;
+            TLGen_RichMessage rich = message.rich_message;
             if ((rich.documents != null && !rich.documents.isEmpty())
                 || (rich.photos != null && !rich.photos.isEmpty())) {
                 return true;

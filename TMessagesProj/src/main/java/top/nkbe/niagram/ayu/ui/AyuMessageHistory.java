@@ -44,6 +44,7 @@ import org.telegram.messenger.R;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.ActionBarMenu;
 import org.telegram.ui.ActionBar.ActionBarMenuItem;
@@ -137,8 +138,8 @@ public class AyuMessageHistory extends NekoDelegateFragment {
 
         String name = switch (peer) {
             case null -> getString(R.string.EditsHistoryMenuText);
-            case TLRPC.User user -> user.first_name;
-            case TLRPC.Chat chat -> chat.title;
+            case TLGen_User user -> user.first_name;
+            case TLGen_Chat chat -> chat.title;
             default -> getString(R.string.EditsHistoryMenuText);
         };
 
@@ -238,19 +239,8 @@ public class AyuMessageHistory extends NekoDelegateFragment {
             }
         });
 
-        emptyView = new AppCompatTextView(context) {
-            @Override
-            protected void onDraw(Canvas canvas) {
-                Theme.applyServiceShaderMatrix(getMeasuredWidth(), frameLayout.getBackgroundSizeY(), getX(), getY());
-                Paint backgroundPaint = getThemedPaint(Theme.key_paint_chatActionBackground);
-                AndroidUtilities.rectTmp.set(0, 0, getWidth(), getHeight());
-                canvas.drawRoundRect(AndroidUtilities.rectTmp, dp(30), dp(30), backgroundPaint);
-                if (Theme.hasGradientService()) {
-                    canvas.drawRoundRect(AndroidUtilities.rectTmp, dp(30), dp(30), Theme.getThemePaint(Theme.key_paint_chatActionBackgroundDarken, getResourceProvider()));
-                }
-                super.onDraw(canvas);
-            }
-        };
+        emptyView = new AppCompatTextView(context);
+        emptyView.setBackground(Theme.createServiceDrawable(dp(30), emptyView, frameLayout, getResourceProvider()));
         emptyView.setText(getString(R.string.NoMessages));
         emptyView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         emptyView.setTypeface(AndroidUtilities.bold());

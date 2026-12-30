@@ -149,6 +149,7 @@ final class AudioCapture {
             if (audioRecord.getState() != AudioRecord.STATE_INITIALIZED) {
                 throw new IllegalStateException("Unable to initialize AudioRecord");
             }
+            xyz.nextalone.nagram.helper.AudioEnhance.INSTANCE.initVoiceEnhance(audioRecord);
             audioRecord.startRecording();
             if (audioRecord.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING) {
                 throw new IllegalStateException("Unable to start AudioRecord");
@@ -218,6 +219,7 @@ final class AudioCapture {
             } catch (Throwable error) {
                 if (failure == null) failure = asException(error);
             } finally {
+                xyz.nextalone.nagram.helper.AudioEnhance.INSTANCE.releaseVoiceEnhance();
                 audioRecord.release();
                 audioRecord = null;
             }

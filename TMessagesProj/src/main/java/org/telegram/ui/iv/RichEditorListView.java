@@ -48,6 +48,7 @@ import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.SerializedData;
 import org.telegram.tgnet.tl.TL_iv;
 import org.telegram.tgnet.tl.TL_keyboard;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.ActionBarMenuSubItem;
 import org.telegram.ui.ActionBar.FloatingToolbar;
 import org.telegram.ui.ActionBar.Theme;
@@ -104,7 +105,7 @@ public class RichEditorListView extends UniversalRecyclerView {
     private MessageObject fileRefParentObject;
     private boolean adaptiveLinkDialogs = true;
 
-    TL_iv.RichMessage loadedRichMessage;
+    TLGen_RichMessage loadedRichMessage;
 
     final ArrayList<BlockRow> rows = new ArrayList<>();
 
@@ -126,8 +127,8 @@ public class RichEditorListView extends UniversalRecyclerView {
     private boolean longPressConsumed;
     private boolean cellSelectionDragActive;
     private boolean clearDraggedMultiCellSelectionOnMenuDismiss;
-    private TL_iv.pageTableCell cellSelectionDragAnchor;
-    private TL_iv.pageTableCell cellSelectionDragEnd;
+    private TLGen_PageTableCell cellSelectionDragAnchor;
+    private TLGen_PageTableCell cellSelectionDragEnd;
     private long lastTapDownTime;
     private float lastTapDownX, lastTapDownY;
 
@@ -450,7 +451,7 @@ public class RichEditorListView extends UniversalRecyclerView {
         return true;
     }
 
-    public void loadRichMessage(TL_iv.RichMessage richMessage) {
+    public void loadRichMessage(TLGen_RichMessage richMessage) {
         if (richMessage == null) return;
         loadedRichMessage = richMessage;
         flattenBlocks(rows, richMessage.blocks, quoteAuthors);
@@ -505,7 +506,7 @@ public class RichEditorListView extends UniversalRecyclerView {
         }
     }
 
-    public void addRichMessage(TL_iv.RichMessage richMessage) {
+    public void addRichMessage(TLGen_RichMessage richMessage) {
         if (richMessage == null || richMessage.blocks == null || richMessage.blocks.isEmpty()) return;
         if (history != null) history.flush();
         if (loadedRichMessage == null) {
@@ -748,14 +749,14 @@ public class RichEditorListView extends UniversalRecyclerView {
                 || b instanceof TL_iv.pageBlockFooter) {
             out.add(textOrEmpty(b.text));
         } else if (b instanceof TL_iv.pageBlockList) {
-            for (TL_iv.PageListItem item : ((TL_iv.pageBlockList) b).items) {
+            for (TLGen_PageListItem item : ((TL_iv.pageBlockList) b).items) {
                 if (item.checkbox) continue;
                 final TL_iv.RichText t = listItemText(item);
                 if (t != null) out.add(prefixedLine("-  ", t));
             }
         } else if (b instanceof TL_iv.pageBlockOrderedList) {
             int n = 1;
-            for (TL_iv.PageListOrderedItem item : ((TL_iv.pageBlockOrderedList) b).items) {
+            for (TLGen_PageListOrderedItem item : ((TL_iv.pageBlockOrderedList) b).items) {
                 if (item.checkbox) continue;
                 final TL_iv.RichText t = orderedItemText(item);
                 if (t != null) out.add(prefixedLine((n++) + ". ", t));
@@ -763,15 +764,15 @@ public class RichEditorListView extends UniversalRecyclerView {
         }
     }
 
-    private static TL_iv.RichText listItemText(TL_iv.PageListItem item) {
-        if (item instanceof TL_iv.TL_pageListItemText) return textOrEmpty(((TL_iv.TL_pageListItemText) item).text);
-        if (item instanceof TL_iv.TL_pageListItemBlocks) return textOrEmpty(firstParagraphText(((TL_iv.TL_pageListItemBlocks) item).blocks));
+    private static TL_iv.RichText listItemText(TLGen_PageListItem item) {
+        if (item instanceof TLGen_PageListItem_pageListItemText) return textOrEmpty(((TLGen_PageListItem_pageListItemText) item).text);
+        if (item instanceof TLGen_PageListItem_pageListItemBlocks) return textOrEmpty(firstParagraphText(((TLGen_PageListItem_pageListItemBlocks) item).blocks));
         return null;
     }
 
-    private static TL_iv.RichText orderedItemText(TL_iv.PageListOrderedItem item) {
-        if (item instanceof TL_iv.TL_pageListOrderedItemText) return textOrEmpty(((TL_iv.TL_pageListOrderedItemText) item).text);
-        if (item instanceof TL_iv.TL_pageListOrderedItemBlocks) return textOrEmpty(firstParagraphText(((TL_iv.TL_pageListOrderedItemBlocks) item).blocks));
+    private static TL_iv.RichText orderedItemText(TLGen_PageListOrderedItem item) {
+        if (item instanceof TLGen_PageListOrderedItem_pageListOrderedItemText) return textOrEmpty(((TLGen_PageListOrderedItem_pageListOrderedItemText) item).text);
+        if (item instanceof TLGen_PageListOrderedItem_pageListOrderedItemBlocks) return textOrEmpty(firstParagraphText(((TLGen_PageListOrderedItem_pageListOrderedItemBlocks) item).blocks));
         return null;
     }
 
@@ -803,11 +804,11 @@ public class RichEditorListView extends UniversalRecyclerView {
         return concat;
     }
 
-    public static ArrayList<BlockRow> flattenForCopy(TL_iv.RichMessage msg) {
+    public static ArrayList<BlockRow> flattenForCopy(TLGen_RichMessage msg) {
         return flattenForCopy(msg, null);
     }
 
-    public static ArrayList<BlockRow> flattenForCopy(TL_iv.RichMessage msg, Map<Long, TL_iv.RichText> authors) {
+    public static ArrayList<BlockRow> flattenForCopy(TLGen_RichMessage msg, Map<Long, TL_iv.RichText> authors) {
         final ArrayList<BlockRow> out = new ArrayList<>();
         if (msg != null) flattenBlocks(out, msg.blocks, authors);
         return out;
@@ -852,22 +853,22 @@ public class RichEditorListView extends UniversalRecyclerView {
         final boolean ordered = listBlock instanceof TL_iv.pageBlockOrderedList;
         int counter = 1;
         if (ordered) {
-            for (TL_iv.PageListOrderedItem item : ((TL_iv.pageBlockOrderedList) listBlock).items) {
-                if (item instanceof TL_iv.TL_pageListOrderedItemText) {
-                    addListItemRow(out, ((TL_iv.TL_pageListOrderedItemText) item).text, level, counter, item.checkbox, item.checked);
-                } else if (item instanceof TL_iv.TL_pageListOrderedItemBlocks) {
-                    expandItemBlocks(out, ((TL_iv.TL_pageListOrderedItemBlocks) item).blocks, level, true, counter, item.checkbox, item.checked);
+            for (TLGen_PageListOrderedItem item : ((TL_iv.pageBlockOrderedList) listBlock).items) {
+                if (item instanceof TLGen_PageListOrderedItem_pageListOrderedItemText) {
+                    addListItemRow(out, ((TLGen_PageListOrderedItem_pageListOrderedItemText) item).text, level, counter, item.checkbox, item.checked);
+                } else if (item instanceof TLGen_PageListOrderedItem_pageListOrderedItemBlocks) {
+                    expandItemBlocks(out, ((TLGen_PageListOrderedItem_pageListOrderedItemBlocks) item).blocks, level, true, counter, item.checkbox, item.checked);
                 } else {
                     continue;
                 }
                 counter++;
             }
         } else {
-            for (TL_iv.PageListItem item : ((TL_iv.pageBlockList) listBlock).items) {
-                if (item instanceof TL_iv.TL_pageListItemText) {
-                    addListItemRow(out, ((TL_iv.TL_pageListItemText) item).text, level, 0, item.checkbox, item.checked);
-                } else if (item instanceof TL_iv.TL_pageListItemBlocks) {
-                    expandItemBlocks(out, ((TL_iv.TL_pageListItemBlocks) item).blocks, level, false, 0, item.checkbox, item.checked);
+            for (TLGen_PageListItem item : ((TL_iv.pageBlockList) listBlock).items) {
+                if (item instanceof TLGen_PageListItem_pageListItemText) {
+                    addListItemRow(out, ((TLGen_PageListItem_pageListItemText) item).text, level, 0, item.checkbox, item.checked);
+                } else if (item instanceof TLGen_PageListItem_pageListItemBlocks) {
+                    expandItemBlocks(out, ((TLGen_PageListItem_pageListItemBlocks) item).blocks, level, false, 0, item.checkbox, item.checked);
                 } else {
                     continue;
                 }
@@ -1263,7 +1264,7 @@ public class RichEditorListView extends UniversalRecyclerView {
             button.text = label;
             button.type = type;
             if (button.style == null) {
-                button.style = new TL_keyboard.RichButtonStyle();
+                button.style = new TLGen_RichButtonStyle();
             }
             final RichInlineButtonSpan span = new RichInlineButtonSpan(button);
             span.bind(editText, currentAccount, resourcesProvider);
@@ -1333,7 +1334,7 @@ public class RichEditorListView extends UniversalRecyclerView {
                 ? block.buttons.get(index) : new TL_keyboard.PageButton();
             button.text = RichTextStyle.fromSpannable(label);
             button.type = type;
-            if (button.style == null) button.style = new TL_keyboard.RichButtonStyle();
+            if (button.style == null) button.style = new TLGen_RichButtonStyle();
             if (!replacing) block.buttons.add(button);
             adapter.update(false);
             if (history != null) history.record();
@@ -1382,8 +1383,8 @@ public class RichEditorListView extends UniversalRecyclerView {
     }
 
     public interface SelectionEdit {
-        TL_iv.RichMessage extractRichMessage();
-        void replaceWith(TL_iv.RichMessage richMessage);
+        TLGen_RichMessage extractRichMessage();
+        void replaceWith(TLGen_RichMessage richMessage);
     }
 
     public SelectionEdit beginSelectionEdit() {
@@ -1402,7 +1403,7 @@ public class RichEditorListView extends UniversalRecyclerView {
         final int eOff = textSelectionHelper.getEndOffset();
         return new SelectionEdit() {
             @Override
-            public TL_iv.RichMessage extractRichMessage() {
+            public TLGen_RichMessage extractRichMessage() {
                 final BlockRow startRow = rows.get(startRowIdx);
                 final BlockRow endRow = rows.get(endRowIdx);
                 final TL_iv.PageBlock origStart = startRow.block;
@@ -1422,7 +1423,7 @@ public class RichEditorListView extends UniversalRecyclerView {
                     startRow.block = origStart;
                     endRow.block = origEnd;
                 }
-                final TL_iv.RichMessage rich = new TL_iv.RichMessage();
+                final TLGen_RichMessage rich = new TLGen_RichMessage();
                 rich.blocks = blocks;
                 rich.photos = photos;
                 rich.documents = documents;
@@ -1430,7 +1431,7 @@ public class RichEditorListView extends UniversalRecyclerView {
             }
 
             @Override
-            public void replaceWith(TL_iv.RichMessage rich) {
+            public void replaceWith(TLGen_RichMessage rich) {
                 if (rich == null) return;
                 if (startRowIdx >= rows.size() || endRowIdx >= rows.size()) return;
                 if (history != null) history.flush();
@@ -1788,7 +1789,7 @@ public class RichEditorListView extends UniversalRecyclerView {
         if (!(v instanceof RichTableCell)) return;
         final RichTableCell t = (RichTableCell) v;
         if (childPos == t.titleChildPos()) { t.persistTitleFromEditor(); return; }
-        final TL_iv.pageTableCell mc = t.anchorForChildPos(childPos);
+        final TLGen_PageTableCell mc = t.anchorForChildPos(childPos);
         if (mc == null) return;
         final RichTableCellHost host = t.getGrid().hostForAnchor(mc);
         if (host != null) TableModel.applyStyledText(mc, host.editText.getText());
@@ -2289,7 +2290,7 @@ public class RichEditorListView extends UniversalRecyclerView {
                                 longPressConsumed = true;
                                 return;
                             }
-                            TL_iv.pageTableCell tableCell = cell.findCellAt(localX, localY);
+                            TLGen_PageTableCell tableCell = cell.findCellAt(localX, localY);
                             if (tableCell != null) {
                                 startCellSelectionDrag(cell, tableCell);
                                 try { cell.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); } catch (Exception ignore) {}
@@ -2351,7 +2352,7 @@ public class RichEditorListView extends UniversalRecyclerView {
                         RichTableCell rtc = (RichTableCell) pressTarget;
                         int localX = (int) (ev.getX() - rtc.getLeft() - getLeft());
                         int localY = (int) (ev.getY() - rtc.getTop() - getTop());
-                        TL_iv.pageTableCell tCell = rtc.findCellAt(localX, localY);
+                        TLGen_PageTableCell tCell = rtc.findCellAt(localX, localY);
                         if (tCell != null) {
                             if (isDotSelection()) {
                                 exitCellSelectionMode();
@@ -2770,15 +2771,15 @@ public class RichEditorListView extends UniversalRecyclerView {
         if (button == null) return;
         if (history != null) history.flush();
 
-        final TL_keyboard.RichButtonStyle oldStyle = button.style;
+        final TLGen_RichButtonStyle oldStyle = button.style;
         final int nextStyle;
         if (oldStyle != null && oldStyle.bg_primary) nextStyle = 2;
         else if (oldStyle != null && oldStyle.bg_danger) nextStyle = 3;
         else if (oldStyle != null && oldStyle.bg_success) nextStyle = 0;
         else nextStyle = 1;
 
-        final TL_keyboard.RichButtonStyle style = oldStyle != null
-            ? oldStyle : new TL_keyboard.RichButtonStyle();
+        final TLGen_RichButtonStyle style = oldStyle != null
+            ? oldStyle : new TLGen_RichButtonStyle();
         style.flags = 0;
         style.bg_primary = nextStyle == 1;
         style.bg_danger = nextStyle == 2;
@@ -2799,14 +2800,14 @@ public class RichEditorListView extends UniversalRecyclerView {
 
     private static void cycleButtonStyle(TL_keyboard.PageButton button) {
         if (button == null) return;
-        final TL_keyboard.RichButtonStyle oldStyle = button.style;
+        final TLGen_RichButtonStyle oldStyle = button.style;
         final int nextStyle;
         if (oldStyle != null && oldStyle.bg_primary) nextStyle = 2;
         else if (oldStyle != null && oldStyle.bg_danger) nextStyle = 3;
         else if (oldStyle != null && oldStyle.bg_success) nextStyle = 0;
         else nextStyle = 1;
-        final TL_keyboard.RichButtonStyle style = oldStyle != null
-            ? oldStyle : new TL_keyboard.RichButtonStyle();
+        final TLGen_RichButtonStyle style = oldStyle != null
+            ? oldStyle : new TLGen_RichButtonStyle();
         style.flags = 0;
         style.bg_primary = nextStyle == 1;
         style.bg_danger = nextStyle == 2;
@@ -3064,12 +3065,12 @@ public class RichEditorListView extends UniversalRecyclerView {
         return dotSelectedRow >= 0 || dotSelectedCol >= 0;
     }
 
-    void enterCellSelectionMode(RichTableCell table, TL_iv.pageTableCell cell) {
+    void enterCellSelectionMode(RichTableCell table, TLGen_PageTableCell cell) {
         beginCellSelection(table);
         table.addCellToSelection(cell);
     }
 
-    private void startCellSelectionDrag(RichTableCell table, TL_iv.pageTableCell cell) {
+    private void startCellSelectionDrag(RichTableCell table, TLGen_PageTableCell cell) {
         dismissTableCellMenu();
         beginCellSelection(table);
         stopScroll();
@@ -3085,7 +3086,7 @@ public class RichEditorListView extends UniversalRecyclerView {
         if (!cellSelectionDragActive || table == null || pressTarget != table) return;
         final int localX = (int) (x - table.getLeft() - getLeft());
         final int localY = (int) (y - table.getTop() - getTop());
-        final TL_iv.pageTableCell end = table.findCellAt(localX, localY);
+        final TLGen_PageTableCell end = table.findCellAt(localX, localY);
         if (end == null || end == cellSelectionDragEnd) return;
         cellSelectionDragEnd = end;
         table.selectCellRectangle(cellSelectionDragAnchor, end);
@@ -3163,7 +3164,7 @@ public class RichEditorListView extends UniversalRecyclerView {
         return f instanceof RichEditText ? findTableCellAncestor(f) : null;
     }
 
-    TL_iv.pageTableCell focusedCellOf(RichTableCell table) {
+    TLGen_PageTableCell focusedCellOf(RichTableCell table) {
         final View f = findFocus();
         if (!(f instanceof RichEditText)) return null;
         final RichTableCellHost host = table.findHostContaining(f);
@@ -3173,9 +3174,9 @@ public class RichEditorListView extends UniversalRecyclerView {
     private View tableMenuAnchor(RichTableCell table, boolean bottom) {
         final TableModel m = table.getModel();
         if (m == null) return table;
-        TL_iv.pageTableCell best = null;
+        TLGen_PageTableCell best = null;
         int bestR = bottom ? -1 : Integer.MAX_VALUE, bestC = Integer.MAX_VALUE;
-        for (TL_iv.pageTableCell c : table.getSelectedCells()) {
+        for (TLGen_PageTableCell c : table.getSelectedCells()) {
             final int col = m.anchorColOf(c);
             final int edge = bottom ? m.anchorRowOf(c) + TableModel.spanRow(c) - 1 : m.anchorRowOf(c);
             final boolean better = bottom ? (edge > bestR || (edge == bestR && col < bestC))
@@ -3192,7 +3193,7 @@ public class RichEditorListView extends UniversalRecyclerView {
     void showTableCellMenu(RichTableCell table) {
         final TableModel m = table.getModel();
         if (m == null) return;
-        final Set<TL_iv.pageTableCell> sel = table.getSelectedCells();
+        final Set<TLGen_PageTableCell> sel = table.getSelectedCells();
         if (sel.isEmpty()) return;
         final int n = sel.size();
         final boolean canMerge = n >= 2 && computeCanMerge(m, sel);
@@ -3390,19 +3391,19 @@ public class RichEditorListView extends UniversalRecyclerView {
         o.show();
     }
 
-    private static boolean computeHasSpan(TL_iv.pageTableCell c) {
+    private static boolean computeHasSpan(TLGen_PageTableCell c) {
         return TableModel.spanCol(c) > 1 || TableModel.spanRow(c) > 1;
     }
 
-    private static boolean computeCanMerge(TableModel m, Set<TL_iv.pageTableCell> sel) {
+    private static boolean computeCanMerge(TableModel m, Set<TLGen_PageTableCell> sel) {
         int minR = Integer.MAX_VALUE, minC = Integer.MAX_VALUE, maxR = -1, maxC = -1;
-        for (TL_iv.pageTableCell c : sel) {
+        for (TLGen_PageTableCell c : sel) {
             int ar = m.anchorRowOf(c), ac = m.anchorColOf(c);
             int rs = TableModel.spanRow(c), cs = TableModel.spanCol(c);
             minR = Math.min(minR, ar); minC = Math.min(minC, ac);
             maxR = Math.max(maxR, ar + rs - 1); maxC = Math.max(maxC, ac + cs - 1);
         }
-        HashSet<TL_iv.pageTableCell> covered = new HashSet<>();
+        HashSet<TLGen_PageTableCell> covered = new HashSet<>();
         for (int r = minR; r <= maxR; r++) {
             for (int c = minC; c <= maxC; c++) {
                 if (r < 0 || c < 0 || r >= m.rowCount || c >= m.colCount) return false;
@@ -3412,9 +3413,9 @@ public class RichEditorListView extends UniversalRecyclerView {
         return covered.equals(new HashSet<>(sel));
     }
 
-    private static boolean computeSpansFullRows(TableModel m, Set<TL_iv.pageTableCell> sel) {
+    private static boolean computeSpansFullRows(TableModel m, Set<TLGen_PageTableCell> sel) {
         HashSet<Integer> rowsHit = new HashSet<>();
-        for (TL_iv.pageTableCell c : sel) rowsHit.add(m.anchorRowOf(c));
+        for (TLGen_PageTableCell c : sel) rowsHit.add(m.anchorRowOf(c));
         if (rowsHit.isEmpty()) return false;
         for (int r : rowsHit) {
             if (r < 0 || r >= m.rowCount) return false;
@@ -3426,9 +3427,9 @@ public class RichEditorListView extends UniversalRecyclerView {
         return true;
     }
 
-    private static boolean computeSpansFullColumns(TableModel m, Set<TL_iv.pageTableCell> sel) {
+    private static boolean computeSpansFullColumns(TableModel m, Set<TLGen_PageTableCell> sel) {
         final HashSet<Integer> colsHit = new HashSet<>();
-        for (TL_iv.pageTableCell c : sel) colsHit.add(m.anchorColOf(c));
+        for (TLGen_PageTableCell c : sel) colsHit.add(m.anchorColOf(c));
         if (colsHit.isEmpty()) return false;
         for (int c : colsHit) {
             if (c < 0 || c >= m.colCount) return false;
@@ -3440,9 +3441,9 @@ public class RichEditorListView extends UniversalRecyclerView {
         return true;
     }
 
-    private static boolean computeAllSelected(TableModel m, Set<TL_iv.pageTableCell> sel) {
+    private static boolean computeAllSelected(TableModel m, Set<TLGen_PageTableCell> sel) {
         if (sel.isEmpty() || m.rowCount <= 0 || m.colCount <= 0) return false;
-        final HashSet<TL_iv.pageTableCell> all = new HashSet<>();
+        final HashSet<TLGen_PageTableCell> all = new HashSet<>();
         for (int r = 0; r < m.rowCount; r++) {
             for (int c = 0; c < m.colCount; c++) {
                 all.add(m.grid[r][c]);
@@ -3451,15 +3452,15 @@ public class RichEditorListView extends UniversalRecyclerView {
         return all.equals(new HashSet<>(sel));
     }
 
-    private static int distinctSelectedRows(TableModel m, Set<TL_iv.pageTableCell> sel) {
+    private static int distinctSelectedRows(TableModel m, Set<TLGen_PageTableCell> sel) {
         final HashSet<Integer> rows = new HashSet<>();
-        for (TL_iv.pageTableCell c : sel) rows.add(m.anchorRowOf(c));
+        for (TLGen_PageTableCell c : sel) rows.add(m.anchorRowOf(c));
         return rows.size();
     }
 
-    private static int distinctSelectedCols(TableModel m, Set<TL_iv.pageTableCell> sel) {
+    private static int distinctSelectedCols(TableModel m, Set<TLGen_PageTableCell> sel) {
         final HashSet<Integer> cols = new HashSet<>();
-        for (TL_iv.pageTableCell c : sel) cols.add(m.anchorColOf(c));
+        for (TLGen_PageTableCell c : sel) cols.add(m.anchorColOf(c));
         return cols.size();
     }
 
@@ -4967,7 +4968,7 @@ public class RichEditorListView extends UniversalRecyclerView {
             if (row.medias.isEmpty()) {
                 removeRow(row);
             } else if (row.medias.size() == 1) {
-                final TL_iv.PageCaption cap = row.block.caption;
+                final TLGen_PageCaption cap = row.block.caption;
                 row.block = items.get(0);
                 row.block.caption = cap;
                 row.media = row.medias.get(0);
@@ -4995,7 +4996,7 @@ public class RichEditorListView extends UniversalRecyclerView {
         if (row == null || !isGallery(row.block)) return;
         if (history != null) history.flush();
         final ArrayList<TL_iv.PageBlock> items = galleryItems(row.block);
-        final TL_iv.PageCaption caption = row.block.caption;
+        final TLGen_PageCaption caption = row.block.caption;
         final TL_iv.PageBlock swapped;
         if (row.block instanceof TL_iv.pageBlockSlideshow) {
             final TL_iv.pageBlockCollage c = new TL_iv.pageBlockCollage();
@@ -6067,11 +6068,11 @@ public class RichEditorListView extends UniversalRecyclerView {
             || b instanceof TL_iv.pageBlockOrderedList;
     }
 
-    TL_iv.RichMessage buildDraftRichMessage() {
+    TLGen_RichMessage buildDraftRichMessage() {
         if (!hasAnyText()) return null;
         ArrayList<TL_iv.PageBlock> blocks = flattenRowsToBlocks();
         if (blocks.isEmpty()) return null;
-        TL_iv.RichMessage rich = new TL_iv.RichMessage();
+        TLGen_RichMessage rich = new TLGen_RichMessage();
         rich.blocks = blocks;
         rich.photos = collectPhotos();
         rich.documents = collectDocuments();
@@ -6120,7 +6121,7 @@ public class RichEditorListView extends UniversalRecyclerView {
         if (t.title != null && !TextUtils.isEmpty(RichTextStyle.plainOf(t.title))) return true;
         if (t.rows == null) return false;
         for (int i = 0; i < t.rows.size(); i++) {
-            final TL_iv.pageTableRow row = t.rows.get(i);
+            final TLGen_PageTableRow row = t.rows.get(i);
             for (int j = 0; j < row.cells.size(); j++) {
                 if (!TableModel.readPlainText(row.cells.get(j)).isEmpty()) return true;
             }
@@ -6258,7 +6259,7 @@ public class RichEditorListView extends UniversalRecyclerView {
         } else if (r.block instanceof TL_iv.pageBlockPhoto) {
             if (r.media != null && r.media.isReady() && ((TL_iv.pageBlockPhoto) r.block).photo_id != 0) {
                 if (r.block.caption == null) {
-                    r.block.caption = new TL_iv.PageCaption();
+                    r.block.caption = new TLGen_PageCaption();
                     r.block.caption.text = new TL_iv.textEmpty();
                     r.block.caption.credit = new TL_iv.textEmpty();
                 }
@@ -6267,7 +6268,7 @@ public class RichEditorListView extends UniversalRecyclerView {
         } else if (r.block instanceof TL_iv.pageBlockVideo) {
             if (r.media != null && r.media.isReady() && ((TL_iv.pageBlockVideo) r.block).video_id != 0) {
                 if (r.block.caption == null) {
-                    r.block.caption = new TL_iv.PageCaption();
+                    r.block.caption = new TLGen_PageCaption();
                     r.block.caption.text = new TL_iv.textEmpty();
                     r.block.caption.credit = new TL_iv.textEmpty();
                 }
@@ -6305,7 +6306,7 @@ public class RichEditorListView extends UniversalRecyclerView {
         } else if (r.block instanceof TL_iv.pageBlockAudio) {
             if (r.media != null && r.media.isReady() && ((TL_iv.pageBlockAudio) r.block).audio_id != 0) {
                 if (r.block.caption == null) {
-                    r.block.caption = new TL_iv.PageCaption();
+                    r.block.caption = new TLGen_PageCaption();
                     r.block.caption.text = new TL_iv.textEmpty();
                     r.block.caption.credit = new TL_iv.textEmpty();
                 }
@@ -6323,7 +6324,7 @@ public class RichEditorListView extends UniversalRecyclerView {
             TL_iv.pageBlockMap map = (TL_iv.pageBlockMap) r.block;
             if (RichMapCell.hasGeo(map)) {
                 if (map.caption == null) {
-                    map.caption = new TL_iv.PageCaption();
+                    map.caption = new TLGen_PageCaption();
                     map.caption.text = new TL_iv.textEmpty();
                     map.caption.credit = new TL_iv.textEmpty();
                 }
@@ -6389,14 +6390,14 @@ public class RichEditorListView extends UniversalRecyclerView {
 
             if (startIsText && childBlocks.isEmpty()) {
                 if (ordered) {
-                    TL_iv.TL_pageListOrderedItemText item = new TL_iv.TL_pageListOrderedItemText();
+                    TLGen_PageListOrderedItem_pageListOrderedItemText item = new TLGen_PageListOrderedItem_pageListOrderedItemText();
                     item.num = counter + ".";
                     item.text = text;
                     item.checkbox = r.checkbox;
                     item.checked = r.checked;
                     orderedList.items.add(item);
                 } else {
-                    TL_iv.TL_pageListItemText item = new TL_iv.TL_pageListItemText();
+                    TLGen_PageListItem_pageListItemText item = new TLGen_PageListItem_pageListItemText();
                     item.text = text;
                     item.checkbox = r.checkbox;
                     item.checked = r.checked;
@@ -6413,14 +6414,14 @@ public class RichEditorListView extends UniversalRecyclerView {
                 blocks.addAll(childBlocks);
                 if (!blocks.isEmpty()) {
                     if (ordered) {
-                        TL_iv.TL_pageListOrderedItemBlocks item = new TL_iv.TL_pageListOrderedItemBlocks();
+                        TLGen_PageListOrderedItem_pageListOrderedItemBlocks item = new TLGen_PageListOrderedItem_pageListOrderedItemBlocks();
                         item.num = counter + ".";
                         item.blocks = blocks;
                         item.checkbox = r.checkbox;
                         item.checked = r.checked;
                         orderedList.items.add(item);
                     } else {
-                        TL_iv.TL_pageListItemBlocks item = new TL_iv.TL_pageListItemBlocks();
+                        TLGen_PageListItem_pageListItemBlocks item = new TLGen_PageListItem_pageListItemBlocks();
                         item.blocks = blocks;
                         item.checkbox = r.checkbox;
                         item.checked = r.checked;
@@ -7001,23 +7002,23 @@ public class RichEditorListView extends UniversalRecyclerView {
 
     private int findTableAnchorBelow(TableModel m, int curChild) {
         if (curChild < 0 || curChild >= m.anchors().size()) return -1;
-        TL_iv.pageTableCell c = m.anchors().get(curChild);
+        TLGen_PageTableCell c = m.anchors().get(curChild);
         int aR = m.anchorRowOf(c);
         int aC = m.anchorColOf(c);
         int targetR = aR + Math.max(1, TableModel.spanRow(c));
         if (targetR >= m.rowCount) return -1;
-        TL_iv.pageTableCell tCell = m.grid[targetR][Math.min(aC, m.colCount - 1)];
+        TLGen_PageTableCell tCell = m.grid[targetR][Math.min(aC, m.colCount - 1)];
         return m.flatIndexOfAnchor(tCell);
     }
 
     private int findTableAnchorAbove(TableModel m, int curChild) {
         if (curChild < 0 || curChild >= m.anchors().size()) return -1;
-        TL_iv.pageTableCell c = m.anchors().get(curChild);
+        TLGen_PageTableCell c = m.anchors().get(curChild);
         int aR = m.anchorRowOf(c);
         int aC = m.anchorColOf(c);
         int targetR = aR - 1;
         if (targetR < 0) return -1;
-        TL_iv.pageTableCell tCell = m.grid[targetR][Math.min(aC, m.colCount - 1)];
+        TLGen_PageTableCell tCell = m.grid[targetR][Math.min(aC, m.colCount - 1)];
         return m.flatIndexOfAnchor(tCell);
     }
 
@@ -7254,7 +7255,7 @@ public class RichEditorListView extends UniversalRecyclerView {
         if (NyaConfig.INSTANCE.getDisableMarkdown().Bool() || !MarkdownParser.containsMarkdownTable(text)) {
             return null;
         }
-        final TL_iv.RichMessage rich = MarkdownParser.parseRichMessage(text.toString());
+        final TLGen_RichMessage rich = MarkdownParser.parseRichMessage(text.toString());
         if (rich == null || rich.blocks.isEmpty()) return null;
         final ArrayList<BlockRow> out = new ArrayList<>();
         flattenBlocks(out, rich.blocks, authors);
@@ -7890,10 +7891,10 @@ public class RichEditorListView extends UniversalRecyclerView {
         }
         String insert = joined.toString();
 
-        TL_iv.pageTableCell startCell = model.anchors().get(sChild);
-        TL_iv.pageTableCell endCell = model.anchors().get(eChild);
+        TLGen_PageTableCell startCell = model.anchors().get(sChild);
+        TLGen_PageTableCell endCell = model.anchors().get(eChild);
 
-        TL_iv.pageTableCell focusCell;
+        TLGen_PageTableCell focusCell;
         int focusOffset;
 
         if (sChild == eChild) {
@@ -7915,7 +7916,7 @@ public class RichEditorListView extends UniversalRecyclerView {
             if (startHost != null) startHost.editText.setTextSilently(newStart);
 
             for (int i = sChild + 1; i < eChild; i++) {
-                TL_iv.pageTableCell c = model.anchors().get(i);
+                TLGen_PageTableCell c = model.anchors().get(i);
                 TableModel.applyPlainText(c, "");
                 RichTableCellHost h = rtc.getGrid().hostForAnchor(c);
                 if (h != null) h.editText.setTextSilently("");
@@ -7935,7 +7936,7 @@ public class RichEditorListView extends UniversalRecyclerView {
         textSelectionHelper.clear();
         if (history != null) history.record();
 
-        final TL_iv.pageTableCell finalFocusCell = focusCell;
+        final TLGen_PageTableCell finalFocusCell = focusCell;
         final int finalFocusOffset = focusOffset;
         post(() -> {
             RichTableCellHost host = rtc.getGrid().hostForAnchor(finalFocusCell);

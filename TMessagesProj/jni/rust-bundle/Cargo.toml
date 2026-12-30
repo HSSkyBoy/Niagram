@@ -19,6 +19,8 @@ tlottie = { path = "../tlottie", default-features = false, features = ["cpu", "s
 gram-wallet = { path = "../gram-wallet" }
 mtproto-ffi = { path = "../mtproto-engine/crates/mtproto-ffi" }
 twidget_client = { path = "../twidget/client" }
+# Code highlighting (prisma_*); prohibit-unsafe keeps regress off its unsafe code.
+libprisma = { path = "../third_party/libprisma/rust", default-features = false, features = ["std", "prohibit-unsafe", "c-api"] }
 
 [profile.release]
 opt-level = "z"

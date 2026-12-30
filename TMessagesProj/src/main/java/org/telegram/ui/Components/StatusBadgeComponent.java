@@ -6,7 +6,7 @@ import android.view.View;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.DialogObject;
 import org.telegram.tgnet.TLObject;
-import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.Premium.PremiumGradient;
 
@@ -26,26 +26,26 @@ public class StatusBadgeComponent {
     }
 
     public Drawable updateDrawable(TLObject object, int colorFilter, boolean animated) {
-        if (object instanceof TLRPC.User) {
-            return updateDrawable((TLRPC.User) object, null, colorFilter, animated);
-        } else if (object instanceof TLRPC.Chat) {
-            return updateDrawable(null, (TLRPC.Chat) object, colorFilter, animated);
+        if (object instanceof TLGen_User) {
+            return updateDrawable((TLGen_User) object, null, colorFilter, animated);
+        } else if (object instanceof TLGen_Chat) {
+            return updateDrawable(null, (TLGen_Chat) object, colorFilter, animated);
         }
         return updateDrawable(null, null, colorFilter, animated);
     }
 
-    public Drawable updateDrawable(TLRPC.User user, TLRPC.Chat chat, int colorFilter, boolean animated) {
-        if (chat != null && chat.verifiedExtended()) {
+    public Drawable updateDrawable(TLGen_User user, TLGen_Chat chat, int colorFilter, boolean animated) {
+        if (chat != null && top.nkbe.niagram.helpers.NiagramVerifiedHelper.isVerified(chat)) {
             android.content.Context context = parentView != null ? parentView.getContext() : org.telegram.messenger.ApplicationLoader.applicationContext;
-            Drawable d = top.nkbe.niagram.helpers.NiagramVerifiedHelper.createVerifiedDrawable(context, chat.getVerifiedType(), Theme.getColor(Theme.key_chats_verifiedBackground));
+            Drawable d = top.nkbe.niagram.helpers.NiagramVerifiedHelper.createVerifiedDrawable(context, top.nkbe.niagram.helpers.NiagramVerifiedHelper.getChatVerifiedType(chat), Theme.getColor(Theme.key_chats_verifiedBackground));
             statusDrawable.set(d, animated);
             statusDrawable.setColor(null);
         } else if (chat != null && DialogObject.getEmojiStatusDocumentId(chat.emoji_status) != 0) {
             statusDrawable.set(DialogObject.getEmojiStatusDocumentId(chat.emoji_status), animated);
             statusDrawable.setColor(colorFilter);
-        } else if (user != null && user.verifiedExtended()) {
+        } else if (user != null && top.nkbe.niagram.helpers.NiagramVerifiedHelper.isVerified(user)) {
             android.content.Context context = parentView != null ? parentView.getContext() : org.telegram.messenger.ApplicationLoader.applicationContext;
-            Drawable d = top.nkbe.niagram.helpers.NiagramVerifiedHelper.createVerifiedDrawable(context, user.getVerifiedType(), Theme.getColor(Theme.key_chats_verifiedBackground));
+            Drawable d = top.nkbe.niagram.helpers.NiagramVerifiedHelper.createVerifiedDrawable(context, top.nkbe.niagram.helpers.NiagramVerifiedHelper.getUserVerifiedType(user), Theme.getColor(Theme.key_chats_verifiedBackground));
             statusDrawable.set(d, animated);
             statusDrawable.setColor(null);
         } else if (user != null && DialogObject.getEmojiStatusDocumentId(user.emoji_status) != 0) {

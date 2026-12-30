@@ -18,6 +18,7 @@ import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.tl.TL_keyboard;
+import org.telegram.tlgen.*;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -144,7 +145,7 @@ public class AyuFilter {
                 buttons.addAll(row.buttons);
             }
         } else if (message.reply_markup instanceof TLRPC.TL_replyKeyboardMarkup) {
-            for (TL_keyboard.KeyboardButtonRow row : ((TLRPC.TL_replyKeyboardMarkup) message.reply_markup).rows) {
+            for (TLGen_KeyboardButtonRow row : ((TLRPC.TL_replyKeyboardMarkup) message.reply_markup).rows) {
                 buttons.addAll(row.buttons);
             }
         }
@@ -505,7 +506,7 @@ public class AyuFilter {
         if (!NyaConfig.hideForwardedFromBlocked.Bool() || message == null || message.fwd_from == null) {
             return false;
         }
-        TLRPC.MessageFwdHeader fwd = message.fwd_from;
+        TLGen_MessageFwdHeader fwd = message.fwd_from;
         if (fwd.from_id != null && isPeerOrChannelBlocked(account, MessageObject.getPeerId(fwd.from_id))) {
             return true;
         }
@@ -556,7 +557,7 @@ public class AyuFilter {
     public static boolean shouldHideMessage(
             int account,
             MessageObject msg,
-            TLRPC.Chat currentChat,
+            TLGen_Chat currentChat,
             MessageObject.GroupedMessages group
     ) {
         if (msg == null) {
@@ -632,7 +633,7 @@ public class AyuFilter {
             for (Long did : blockedChannels) {
                 if (did == null) continue;
                 if (did < 0) {
-                    TLRPC.Chat chat = mc.getChat(-did);
+                    TLGen_Chat chat = mc.getChat(-did);
                     if (chat == null) {
                         chat = ms.getChatSync(-did);
                     }
@@ -785,7 +786,7 @@ public class AyuFilter {
         saveCustomFilteredUsers(set, data);
     }
 
-    public static void updateCustomFilteredUserFromLocalUser(TLRPC.User user) {
+    public static void updateCustomFilteredUserFromLocalUser(TLGen_User user) {
         if (user == null || user.id <= 0L || !getCustomFilteredUsers().contains(user.id)) {
             return;
         }

@@ -61,6 +61,7 @@ import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.tl.TL_iv;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
@@ -104,8 +105,8 @@ public class MessageDetailsActivity extends BaseFragment implements Notification
     private volatile boolean fragmentDestroyed;
     private RecyclerListView listView;
     private ListAdapter listAdapter;
-    private TLRPC.Chat fromChat;
-    private TLRPC.User fromUser;
+    private TLGen_Chat fromChat;
+    private TLGen_User fromUser;
     private String fileName;
     private String filePath;
     private int width;
@@ -436,13 +437,13 @@ public class MessageDetailsActivity extends BaseFragment implements Notification
             if (position == idRow) {
                 if (messageObject.isAyuDeleted()) return true;
                 if (ChatObject.isChannel(fromChat)) {
-                    TLRPC.TL_channels_exportMessageLink req = new TLRPC.TL_channels_exportMessageLink();
+                    TLMethod_channels_exportMessageLink req = new TLMethod_channels_exportMessageLink();
                     req.id = messageObject.getId();
                     req.channel = MessagesController.getInputChannel(fromChat);
                     req.thread = false;
                     getConnectionsManager().sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
                         if (response != null) {
-                            TLRPC.TL_exportedMessageLink exportedMessageLink = (TLRPC.TL_exportedMessageLink) response;
+                            TLGen_ExportedMessageLink exportedMessageLink = (TLGen_ExportedMessageLink) response;
                             try {
                                 AndroidUtilities.addToClipboard(exportedMessageLink.link);
                                 BulletinFactory.of(this).createCopyLinkBulletin(exportedMessageLink.link.contains("/c/")).show();
@@ -490,7 +491,7 @@ public class MessageDetailsActivity extends BaseFragment implements Notification
                     presentFragment(fragment);
                 }
             } else if (position == restrictionReasonRow) {
-                ArrayList<TLRPC.RestrictionReason> reasons = messageObject.messageOwner.restriction_reason;
+                ArrayList<TLGen_RestrictionReason> reasons = messageObject.messageOwner.restriction_reason;
                 LinearLayout ll = new LinearLayout(getParentActivity());
                 ll.setOrientation(LinearLayout.VERTICAL);
 
@@ -498,7 +499,7 @@ public class MessageDetailsActivity extends BaseFragment implements Notification
                         .setView(ll)
                         .create();
 
-                for (TLRPC.RestrictionReason reason : reasons) {
+                for (TLGen_RestrictionReason reason : reasons) {
                     TextDetailSettingsCell cell = new TextDetailSettingsCell(getParentActivity());
                     cell.setBackground(Theme.getSelectorDrawable(false));
                     cell.setMultilineDetail(true);
@@ -669,12 +670,12 @@ public class MessageDetailsActivity extends BaseFragment implements Notification
         if (messageObject == null || messageObject.messageOwner == null || messageObject.messageOwner.rich_message == null || !messageObject.messageOwner.rich_message.part) {
             return;
         }
-        TLRPC.InputPeer peer = getMessagesController().getInputPeer(messageObject.getDialogId());
+        TLGen_InputPeer peer = getMessagesController().getInputPeer(messageObject.getDialogId());
         if (peer == null) {
             return;
         }
 
-        TL_iv.getRichMessage req = new TL_iv.getRichMessage();
+        TLMethod_messages_getRichMessage req = new TLMethod_messages_getRichMessage();
         req.peer = peer;
         req.id = messageObject.getId();
         fullRichMessageRequestId = getConnectionsManager().sendRequestTyped(req, AndroidUtilities::runOnUIThread, (response, error) -> {
@@ -684,7 +685,7 @@ public class MessageDetailsActivity extends BaseFragment implements Notification
             }
             getMessagesController().putUsers(response.users, false);
             getMessagesController().putChats(response.chats, false);
-            TL_iv.RichMessage richMessage = null;
+            TLGen_RichMessage richMessage = null;
             for (int i = 0; i < response.messages.size(); i++) {
                 TLRPC.Message message = response.messages.get(i);
                 if (message != null && message.id == messageObject.getId() && message.rich_message != null) {
@@ -704,7 +705,7 @@ public class MessageDetailsActivity extends BaseFragment implements Notification
     private String getRichMessageText() {
         if (messageObject.richLayout != null && !TextUtils.isEmpty(messageObject.richLayout.joinedText)) {
             StringBuilder builder = new StringBuilder();
-            TL_iv.RichMessage richMessage = messageObject.messageOwner.rich_message;
+            TLGen_RichMessage richMessage = messageObject.messageOwner.rich_message;
             if (richMessage != null) {
                 for (int i = 0; i < richMessage.blocks.size(); i++) {
                     appendRichMessageBlockText(richMessage.blocks.get(i), builder);
@@ -716,7 +717,7 @@ public class MessageDetailsActivity extends BaseFragment implements Notification
             return messageObject.richLayout.joinedText.toString();
         }
         StringBuilder builder = new StringBuilder();
-        TL_iv.RichMessage richMessage = messageObject.messageOwner.rich_message;
+        TLGen_RichMessage richMessage = messageObject.messageOwner.rich_message;
         if (richMessage != null) {
             for (int i = 0; i < richMessage.blocks.size(); i++) {
                 appendRichMessageBlockText(richMessage.blocks.get(i), builder);
@@ -760,19 +761,19 @@ public class MessageDetailsActivity extends BaseFragment implements Notification
         } else if (block instanceof TL_iv.pageBlockList list) {
             StringBuilder out = new StringBuilder();
             for (int i = 0; i < list.items.size(); i++) {
-                TL_iv.PageListItem item = list.items.get(i);
+                TLGen_PageListItem item = list.items.get(i);
                 appendListIndent(out, indent);
                 if (list.ordered) {
                     out.append(i + 1).append(". ");
                 } else {
                     out.append("- ");
                 }
-                if (item instanceof TL_iv.TL_pageListItemText textItem) {
+                if (item instanceof TLGen_PageListItem_pageListItemText textItem) {
                     if (textItem.checkbox) {
                         out.append(textItem.checked ? "[x] " : "[ ] ");
                     }
                     out.append(richTextToMarkdown(textItem.text));
-                } else if (item instanceof TL_iv.TL_pageListItemBlocks blocksItem) {
+                } else if (item instanceof TLGen_PageListItem_pageListItemBlocks blocksItem) {
                     if (blocksItem.checkbox) {
                         out.append(blocksItem.checked ? "[x] " : "[ ] ");
                     }
@@ -786,15 +787,15 @@ public class MessageDetailsActivity extends BaseFragment implements Notification
         } else if (block instanceof TL_iv.pageBlockOrderedList list) {
             StringBuilder out = new StringBuilder();
             for (int i = 0; i < list.items.size(); i++) {
-                TL_iv.PageListOrderedItem item = list.items.get(i);
+                TLGen_PageListOrderedItem item = list.items.get(i);
                 appendListIndent(out, indent);
-                if (item instanceof TL_iv.TL_pageListOrderedItemText textItem) {
+                if (item instanceof TLGen_PageListOrderedItem_pageListOrderedItemText textItem) {
                     out.append(TextUtils.isEmpty(textItem.num) ? getOrderedListNumber(list, i) : textItem.num).append(". ");
                     if (textItem.checkbox) {
                         out.append(textItem.checked ? "[x] " : "[ ] ");
                     }
                     out.append(richTextToMarkdown(textItem.text));
-                } else if (item instanceof TL_iv.TL_pageListOrderedItemBlocks blocksItem) {
+                } else if (item instanceof TLGen_PageListOrderedItem_pageListOrderedItemBlocks blocksItem) {
                     out.append(TextUtils.isEmpty(blocksItem.num) ? getOrderedListNumber(list, i) : blocksItem.num).append(". ");
                     if (blocksItem.checkbox) {
                         out.append(blocksItem.checked ? "[x] " : "[ ] ");
@@ -827,7 +828,7 @@ public class MessageDetailsActivity extends BaseFragment implements Notification
         } else if (block instanceof TL_iv.pageBlockRelatedArticles relatedArticles) {
             StringBuilder out = new StringBuilder(richTextToMarkdown(relatedArticles.title));
             for (int i = 0; i < relatedArticles.articles.size(); i++) {
-                TL_iv.pageRelatedArticle article = relatedArticles.articles.get(i);
+                TLGen_PageRelatedArticle article = relatedArticles.articles.get(i);
                 String title = TextUtils.isEmpty(article.title) ? article.url : escapeMarkdown(article.title);
                 if (!TextUtils.isEmpty(title)) {
                     appendMarkdownBlock(out, TextUtils.isEmpty(article.url) ? "- " + title : "- [" + title + "](" + escapeLinkUrl(article.url) + ")");
@@ -866,7 +867,7 @@ public class MessageDetailsActivity extends BaseFragment implements Notification
         return builder.append(' ').append(value).toString();
     }
 
-    private static String captionToMarkdown(TL_iv.PageCaption caption) {
+    private static String captionToMarkdown(TLGen_PageCaption caption) {
         if (caption == null) {
             return "";
         }
@@ -921,7 +922,7 @@ public class MessageDetailsActivity extends BaseFragment implements Notification
             return "";
         }
         for (int i = 0; i < table.rows.size(); i++) {
-            TL_iv.pageTableRow row = table.rows.get(i);
+            TLGen_PageTableRow row = table.rows.get(i);
             builder.append('|');
             for (int j = 0; j < columns; j++) {
                 String cell = j < row.cells.size() ? richTextToMarkdown(row.cells.get(j).text).replace("\n", "<br>") : "";
@@ -1101,7 +1102,7 @@ public class MessageDetailsActivity extends BaseFragment implements Notification
         if ("parentRichText".equals(name) || "bitmap".equals(name) || "mChangingConfigurations".equals(name)) {
             return true;
         }
-        if (TL_iv.Page.class.isAssignableFrom(declaringClass)) {
+        if (TLGen_Page.class.isAssignableFrom(declaringClass)) {
             return "web".equals(name) || "local".equals(name);
         }
         if (TL_iv.textMath.class.isAssignableFrom(declaringClass)) {
@@ -1192,7 +1193,7 @@ public class MessageDetailsActivity extends BaseFragment implements Notification
                             builder.append(messageObject.messageOwner.fwd_from.from_name).append('\n');
                         } else {
                             if (messageObject.messageOwner.fwd_from.from_id.channel_id != 0) {
-                                TLRPC.Chat chat = getMessagesController().getChat(messageObject.messageOwner.fwd_from.from_id.channel_id);
+                                TLGen_Chat chat = getMessagesController().getChat(messageObject.messageOwner.fwd_from.from_id.channel_id);
                                 builder.append(chat.title);
                                 builder.append("\n");
                                 if (!TextUtils.isEmpty(chat.username)) {
@@ -1202,7 +1203,7 @@ public class MessageDetailsActivity extends BaseFragment implements Notification
                                 }
                                 builder.append(chat.id);
                             } else if (messageObject.messageOwner.fwd_from.from_id.user_id != 0) {
-                                TLRPC.User user = getMessagesController().getUser(messageObject.messageOwner.fwd_from.from_id.channel_id);
+                                TLGen_User user = getMessagesController().getUser(messageObject.messageOwner.fwd_from.from_id.channel_id);
                                 if (user != null) {
                                     builder.append(ContactsController.formatName(user.first_name, user.last_name));
                                     builder.append("\n");
@@ -1262,9 +1263,9 @@ public class MessageDetailsActivity extends BaseFragment implements Notification
                         String value = String.format(Locale.US, "DC%d %s, %s", dc, getDCName(dc), getDCLocation(dc));
                         textCell.setTextAndValue("DC", value, divider);
                     } else if (position == restrictionReasonRow) {
-                        ArrayList<TLRPC.RestrictionReason> reasons = messageObject.messageOwner.restriction_reason;
+                        ArrayList<TLGen_RestrictionReason> reasons = messageObject.messageOwner.restriction_reason;
                         StringBuilder value = new StringBuilder();
-                        for (TLRPC.RestrictionReason reason : reasons) {
+                        for (TLGen_RestrictionReason reason : reasons) {
                             value.append(reason.reason);
                             value.append("-");
                             value.append(reason.platform);

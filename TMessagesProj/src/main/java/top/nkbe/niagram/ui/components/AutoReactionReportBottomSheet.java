@@ -20,7 +20,7 @@ import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
-import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.BottomSheet;
 import org.telegram.ui.ActionBar.Theme;
@@ -39,12 +39,12 @@ public class AutoReactionReportBottomSheet extends BottomSheet {
     private final BaseFragment fragment;
     private final int currentAccount;
     private final long dialogId;
-    private final TLRPC.Chat currentChat;
-    private final TLRPC.User user;
+    private final TLGen_Chat currentChat;
+    private final TLGen_User user;
     private final ReactionLatencyHelper.Info info;
     private final Runnable onReset;
 
-    public AutoReactionReportBottomSheet(BaseFragment fragment, int currentAccount, long dialogId, TLRPC.Chat currentChat, TLRPC.User user, ReactionLatencyHelper.Info info, Theme.ResourcesProvider resourcesProvider, Runnable onReset) {
+    public AutoReactionReportBottomSheet(BaseFragment fragment, int currentAccount, long dialogId, TLGen_Chat currentChat, TLGen_User user, ReactionLatencyHelper.Info info, Theme.ResourcesProvider resourcesProvider, Runnable onReset) {
         super(fragment != null ? fragment.getParentActivity() : null, false, resourcesProvider);
         this.fragment = fragment;
         this.currentAccount = currentAccount;

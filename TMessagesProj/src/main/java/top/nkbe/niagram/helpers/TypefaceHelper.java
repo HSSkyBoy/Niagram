@@ -19,7 +19,7 @@ import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.UserConfig;
-import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.TypefaceSpan;
 
@@ -248,7 +248,7 @@ public class TypefaceHelper {
     public static SpannableStringBuilder getTitleText(int currentAccount) {
         String title = NyaConfig.INSTANCE.getCustomTitle().String();
         if (NyaConfig.INSTANCE.getCustomTitleUserName().Bool()) {
-            TLRPC.User self = UserConfig.getInstance(currentAccount).getCurrentUser();
+            TLGen_User self = UserConfig.getInstance(currentAccount).getCurrentUser();
             if (self != null && self.first_name != null) {
                 title = self.first_name;
             }

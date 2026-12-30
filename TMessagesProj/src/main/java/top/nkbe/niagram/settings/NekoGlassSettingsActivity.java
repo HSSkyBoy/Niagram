@@ -772,7 +772,7 @@ public class NekoGlassSettingsActivity extends BaseFragment {
                 blurredGlassBitmap = sceneBitmap.copy(Bitmap.Config.ARGB_8888, true);
                 Utilities.stackBlurBitmap(blurredGlassBitmap, 6);
                 glassBitmapSource.setBitmap(blurredGlassBitmap);
-                glassBitmapSource.setParentSize(w, h, 0);
+                glassBitmapSource.setParentSize(w, h);
             }
 
             int menuDownscale = GlassConfigHelper.getMenuBlurDownscale();
@@ -793,7 +793,7 @@ public class NekoGlassSettingsActivity extends BaseFragment {
                     Utilities.stackBlurBitmap(blurredMenuBitmap, radius);
                 }
                 menuBitmapSource.setBitmap(blurredMenuBitmap);
-                menuBitmapSource.setParentSize(w, h, 0);
+                menuBitmapSource.setParentSize(w, h);
             }
         }
 

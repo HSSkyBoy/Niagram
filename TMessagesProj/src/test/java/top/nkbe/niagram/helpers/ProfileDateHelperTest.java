@@ -3,6 +3,7 @@ package top.nkbe.niagram.helpers;
 import org.junit.BeforeClass;
 import org.junit.Test;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -490,8 +491,8 @@ public class ProfileDateHelperTest {
         wrappedRegular.channelParticipant = inner;
         assertEquals(channelMemberDate, ProfileDateHelper.extractChatParticipantJoinDate(wrappedRegular));
 
-        TLRPC.TL_chatFull full = new TLRPC.TL_chatFull();
-        full.participants = new TLRPC.TL_chatParticipants();
+        TLGen_ChatFull_chatFull full = new TLGen_ChatFull_chatFull();
+        full.participants = new TLGen_ChatParticipants_chatParticipants();
         full.participants.participants.add(creator);
         full.participants.participants.add(member);
         full.participants.participants.add(admin);
@@ -512,44 +513,44 @@ public class ProfileDateHelperTest {
         int createdDate = (int) utcSec(2021, 6, 1, 0, 0, 0);
         int joinedDate = (int) utcSec(2024, 9, 15, 0, 0, 0);
 
-        TLRPC.TL_channel joinedChannel = new TLRPC.TL_channel();
+        TLGen_Chat_channel joinedChannel = new TLGen_Chat_channel();
         joinedChannel.left = false;
         joinedChannel.date = joinedDate;
         assertEquals(joinedDate, ProfileDateHelper.resolveSelfChatJoinDate(joinedChannel, null, 42L));
 
-        TLRPC.TL_channel leftChannel = new TLRPC.TL_channel();
+        TLGen_Chat_channel leftChannel = new TLGen_Chat_channel();
         leftChannel.left = true;
         leftChannel.date = createdDate;
         assertEquals(0, ProfileDateHelper.resolveSelfChatJoinDate(leftChannel, null, 42L));
 
-        TLRPC.TL_channel kickedChannel = new TLRPC.TL_channel();
+        TLGen_Chat_channel kickedChannel = new TLGen_Chat_channel();
         kickedChannel.kicked = true;
         kickedChannel.date = joinedDate;
         assertEquals(0, ProfileDateHelper.resolveSelfChatJoinDate(kickedChannel, null, 42L));
 
-        TLRPC.TL_channel deactivatedChannel = new TLRPC.TL_channel();
+        TLGen_Chat_channel deactivatedChannel = new TLGen_Chat_channel();
         deactivatedChannel.deactivated = true;
         deactivatedChannel.date = joinedDate;
         assertEquals(0, ProfileDateHelper.resolveSelfChatJoinDate(deactivatedChannel, null, 42L));
 
-        TLRPC.TL_channelForbidden forbidden = new TLRPC.TL_channelForbidden();
+        TLGen_Chat_channelForbidden forbidden = new TLGen_Chat_channelForbidden();
         forbidden.date = joinedDate;
         assertEquals(0, ProfileDateHelper.resolveSelfChatJoinDate(forbidden, null, 42L));
 
-        TLRPC.TL_chat basicChat = new TLRPC.TL_chat();
+        TLGen_Chat_chat basicChat = new TLGen_Chat_chat();
         basicChat.date = createdDate;
         assertEquals(0, ProfileDateHelper.resolveSelfChatJoinDate(basicChat, null, 42L));
 
-        TLRPC.TL_chatFull full = new TLRPC.TL_chatFull();
-        full.participants = new TLRPC.TL_chatParticipants();
+        TLGen_ChatFull_chatFull full = new TLGen_ChatFull_chatFull();
+        full.participants = new TLGen_ChatParticipants_chatParticipants();
         TLRPC.TL_chatParticipant selfMember = new TLRPC.TL_chatParticipant();
         selfMember.user_id = 42L;
         selfMember.date = joinedDate;
         full.participants.participants.add(selfMember);
         assertEquals(joinedDate, ProfileDateHelper.resolveSelfChatJoinDate(basicChat, full, 42L));
 
-        TLRPC.TL_chatFull creatorFull = new TLRPC.TL_chatFull();
-        creatorFull.participants = new TLRPC.TL_chatParticipants();
+        TLGen_ChatFull_chatFull creatorFull = new TLGen_ChatFull_chatFull();
+        creatorFull.participants = new TLGen_ChatParticipants_chatParticipants();
         TLRPC.TL_chatParticipantCreator selfCreator = new TLRPC.TL_chatParticipantCreator();
         selfCreator.user_id = 42L;
         selfCreator.date = createdDate;
@@ -562,14 +563,14 @@ public class ProfileDateHelperTest {
         int createdDate = (int) utcSec(2020, 4, 10, 0, 0, 0);
         int joinedDate = (int) utcSec(2025, 8, 20, 0, 0, 0);
 
-        TLRPC.TL_chat basicChat = new TLRPC.TL_chat();
+        TLGen_Chat_chat basicChat = new TLGen_Chat_chat();
         basicChat.date = createdDate;
         assertEquals(
                 new ProfileDateHelper.ChatCreationDate(ProfileDateHelper.ChatCreationKind.CREATED, createdDate),
                 ProfileDateHelper.resolveImmediateChatCreationDate(basicChat)
         );
 
-        TLRPC.TL_channel leftChannel = new TLRPC.TL_channel();
+        TLGen_Chat_channel leftChannel = new TLGen_Chat_channel();
         leftChannel.left = true;
         leftChannel.date = createdDate;
         assertEquals(
@@ -577,12 +578,12 @@ public class ProfileDateHelperTest {
                 ProfileDateHelper.resolveImmediateChatCreationDate(leftChannel)
         );
 
-        TLRPC.TL_channel joinedChannel = new TLRPC.TL_channel();
+        TLGen_Chat_channel joinedChannel = new TLGen_Chat_channel();
         joinedChannel.left = false;
         joinedChannel.date = joinedDate;
         assertNull(ProfileDateHelper.resolveImmediateChatCreationDate(joinedChannel));
 
-        assertNull(ProfileDateHelper.resolveImmediateChatCreationDate(new TLRPC.TL_chatForbidden()));
+        assertNull(ProfileDateHelper.resolveImmediateChatCreationDate(new TLGen_Chat_chatForbidden()));
     }
 
     @Test
@@ -592,7 +593,7 @@ public class ProfileDateHelperTest {
         TLRPC.TL_messageService createMsg = new TLRPC.TL_messageService();
         createMsg.id = 1;
         createMsg.date = date;
-        createMsg.action = new TLRPC.TL_messageActionChannelCreate();
+        createMsg.action = new TLGen_MessageAction_messageActionChannelCreate();
         assertEquals(
                 new ProfileDateHelper.ChatCreationDate(ProfileDateHelper.ChatCreationKind.CREATED, date),
                 ProfileDateHelper.resolveCreationFromFirstMessage(List.of(createMsg))
@@ -601,7 +602,7 @@ public class ProfileDateHelperTest {
         TLRPC.TL_messageService migrateMsg = new TLRPC.TL_messageService();
         migrateMsg.id = 1;
         migrateMsg.date = date;
-        migrateMsg.action = new TLRPC.TL_messageActionChannelMigrateFrom();
+        migrateMsg.action = new TLGen_MessageAction_messageActionChannelMigrateFrom();
         assertEquals(
                 new ProfileDateHelper.ChatCreationDate(ProfileDateHelper.ChatCreationKind.MIGRATED, date),
                 ProfileDateHelper.resolveCreationFromFirstMessage(List.of(migrateMsg))

@@ -56,6 +56,7 @@ import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.ActionBarMenuItem;
 import org.telegram.ui.ActionBar.ActionBarPopupWindow;
@@ -376,8 +377,8 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         avatarImageView.setRoundRadius(dp(21));
         addView(avatarImageView);
         if (avatarClickable) {
-            final TLRPC.Chat chat = parentFragment != null ? parentFragment.getCurrentChat() : null;
-            final TLRPC.User user = parentFragment != null ? parentFragment.getCurrentUser() : null;
+            final TLGen_Chat chat = parentFragment != null ? parentFragment.getCurrentChat() : null;
+            final TLGen_User user = parentFragment != null ? parentFragment.getCurrentUser() : null;
             final boolean hasLinkedCommunity = chat != null && chat.linked_community_id != 0
                 || user != null && user.linked_community_id != 0;
             if (isCentered() || hasLinkedCommunity) {
@@ -479,7 +480,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
                 });
             }
 
-            TLRPC.Chat chat = parentFragment.getCurrentChat();
+            TLGen_Chat chat = parentFragment.getCurrentChat();
             statusDrawables[0] = new TypingDotsDrawable(true);
             statusDrawables[1] = new RecordStatusDrawable(true);
             statusDrawables[2] = new SendingFileDrawable(true);
@@ -722,15 +723,15 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         if (parentFragment.getParentActivity() == null) {
             return false;
         }
-        TLRPC.Chat chat = parentFragment.getCurrentChat();
+        TLGen_Chat chat = parentFragment.getCurrentChat();
         if (chat != null && !ChatObject.canUserDoAdminAction(chat, ChatObject.ACTION_DELETE_MESSAGES)) {
             if (animatorTimeVisible.getValue()) {
                 parentFragment.showTimerHint();
             }
             return false;
         }
-        TLRPC.ChatFull chatInfo = parentFragment.getCurrentChatInfo();
-        TLRPC.UserFull userInfo = parentFragment.getCurrentUserInfo();
+        TLGen_ChatFull chatInfo = parentFragment.getCurrentChatInfo();
+        TLGen_UserFull userInfo = parentFragment.getCurrentUserInfo();
         int ttl = 0;
         if (userInfo != null) {
             ttl = userInfo.ttl_period;
@@ -753,8 +754,8 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
                     return;
                 }
                 parentFragment.getMessagesController().setDialogHistoryTTL(parentFragment.getDialogId(), time);
-                TLRPC.ChatFull chatInfo = parentFragment.getCurrentChatInfo();
-                TLRPC.UserFull userInfo = parentFragment.getCurrentUserInfo();
+                TLGen_ChatFull chatInfo = parentFragment.getCurrentChatInfo();
+                TLGen_UserFull userInfo = parentFragment.getCurrentUserInfo();
                 if (userInfo != null || chatInfo != null) {
                     UndoView undoView = parentFragment.getUndoView();
                     if (undoView != null) {
@@ -797,15 +798,15 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         if (byAvatar && (AndroidUtilities.isTablet() || AndroidUtilities.displaySize.x > AndroidUtilities.displaySize.y || !avatarImageView.getImageReceiver().hasNotThumb())) {
             byAvatar = false;
         }
-        TLRPC.User user = parentFragment.getCurrentUser();
-        TLRPC.Chat chat = parentFragment.getCurrentChat();
+        TLGen_User user = parentFragment.getCurrentUser();
+        TLGen_Chat chat = parentFragment.getCurrentChat();
         final boolean monoforum = chat != null && chat.monoforum;
         if (chat != null && chat.monoforum) {
-            TLRPC.Chat channel = parentFragment.getMessagesController().getChat(chat.linked_monoforum_id);
+            TLGen_Chat channel = parentFragment.getMessagesController().getChat(chat.linked_monoforum_id);
             if (channel == null) return;
             chat = channel;
             if (parentFragment.getSendMonoForumPeerId() != 0) {
-                TLRPC.User fromUser = parentFragment.getMessagesController().getUser(parentFragment.getSendMonoForumPeerId());
+                TLGen_User fromUser = parentFragment.getMessagesController().getUser(parentFragment.getSendMonoForumPeerId());
                 if (fromUser != null) {
                     user = fromUser;
                     chat = null;
@@ -1391,9 +1392,9 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
             if (parentFragment instanceof org.telegram.ui.ChatActivity) {
                 org.telegram.ui.ChatActivity ca = (org.telegram.ui.ChatActivity) parentFragment;
                 if (ca.getCurrentUser() != null) {
-                    verifiedType = ca.getCurrentUser().getVerifiedType();
+                    verifiedType = top.nkbe.niagram.helpers.NiagramVerifiedHelper.getUserVerifiedType(ca.getCurrentUser());
                 } else if (ca.getCurrentChat() != null) {
-                    verifiedType = ca.getCurrentChat().getVerifiedType();
+                    verifiedType = top.nkbe.niagram.helpers.NiagramVerifiedHelper.getChatVerifiedType(ca.getCurrentChat());
                 }
             }
             int defaultColor = getThemedColor(Theme.key_profile_verifiedBackground);
@@ -1547,8 +1548,8 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
             setSubtitle(BusinessLinksController.stripHttps(parentFragment.businessLink.link));
             return;
         }
-        TLRPC.User user = parentFragment.getCurrentUser();
-        TLRPC.Chat chat = parentFragment.getCurrentChat();
+        TLGen_User user = parentFragment.getCurrentUser();
+        TLGen_Chat chat = parentFragment.getCurrentChat();
         boolean showSavedMessagesHint = (
             UserObject.isUserSelf(user) &&
             parentFragment.getChatMode() == ChatActivity.MODE_DEFAULT &&
@@ -1684,10 +1685,10 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
                     newSubtitle = LocaleController.formatString(R.string.TopicProfileStatus, chat.title);
                 }
             } else if (chat != null) {
-                TLRPC.ChatFull info = parentFragment.getCurrentChatInfo();
+                TLGen_ChatFull info = parentFragment.getCurrentChatInfo();
                 newSubtitle = getChatSubtitle(chat, info, onlineCount);
             } else if (user != null) {
-                TLRPC.User newUser = MessagesController.getInstance(currentAccount).getUser(user.id);
+                TLGen_User newUser = MessagesController.getInstance(currentAccount).getUser(user.id);
                 if (newUser != null) {
                     user = newUser;
                 }
@@ -1780,7 +1781,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         checkActionBar(animated);
     }
 
-    public static CharSequence getChatSubtitle(TLRPC.Chat chat, TLRPC.ChatFull info, int onlineCount) {
+    public static CharSequence getChatSubtitle(TLGen_Chat chat, TLGen_ChatFull info, int onlineCount) {
         CharSequence newSubtitle = null;
         if (ChatObject.isChannel(chat)) {
             if (info != null && info.participants_count != 0) {
@@ -1845,7 +1846,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         return lastSubtitleColorKey;
     }
 
-    public void setChatAvatar(TLRPC.Chat chat) {
+    public void setChatAvatar(TLGen_Chat chat) {
         avatarDrawable.setInfo(currentAccount, chat);
         if (avatarImageView != null) {
             avatarImageView.setForUserOrChat(chat, avatarDrawable);
@@ -1853,11 +1854,11 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         }
     }
 
-    public void setUserAvatar(TLRPC.User user) {
+    public void setUserAvatar(TLGen_User user) {
         setUserAvatar(user, false);
     }
 
-    public void setUserAvatar(TLRPC.User user, boolean showSelf) {
+    public void setUserAvatar(TLGen_User user, boolean showSelf) {
         avatarDrawable.setInfo(currentAccount, user);
         if (UserObject.isReplyUser(user)) {
             avatarDrawable.setAvatarType(AvatarDrawable.AVATAR_TYPE_REPLIES);
@@ -1890,8 +1891,8 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
             return;
         }
 
-        TLRPC.User user = parentFragment.getCurrentUser();
-        TLRPC.Chat chat = parentFragment.getCurrentChat();
+        TLGen_User user = parentFragment.getCurrentUser();
+        TLGen_Chat chat = parentFragment.getCurrentChat();
         if (parentFragment.getChatMode() == ChatActivity.MODE_SAVED) {
             long dialogId = parentFragment.getSavedDialogId();
             if (dialogId >= 0) {
@@ -1943,12 +1944,12 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
             final long dialogId = parentFragment.getTopicId();
             if (ChatObject.canManageMonoForum(currentAccount, chat) && dialogId != 0) {
                 if (dialogId > 0) {
-                    final TLRPC.User user2 = parentFragment.getMessagesController().getUser(dialogId);
+                    final TLGen_User user2 = parentFragment.getMessagesController().getUser(dialogId);
                     avatarDrawable.setInfo(user2);
                     avatarImageView.setAnimatedEmojiDrawable(null);
                     avatarImageView.setForUserOrChat(user2, avatarDrawable);
                 } else {
-                    final TLRPC.Chat chat2 = parentFragment.getMessagesController().getChat(-dialogId);
+                    final TLGen_Chat chat2 = parentFragment.getMessagesController().getChat(-dialogId);
                     avatarDrawable.setInfo(chat2);
                     avatarImageView.setAnimatedEmojiDrawable(null);
                     avatarImageView.setForUserOrChat(chat2, avatarDrawable);
@@ -1975,20 +1976,20 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
             return;
         }
         onlineCount = 0;
-        TLRPC.ChatFull info = parentFragment.getCurrentChatInfo();
+        TLGen_ChatFull info = parentFragment.getCurrentChatInfo();
         if (info == null) {
             return;
         }
         int currentTime = ConnectionsManager.getInstance(currentAccount).getCurrentTime();
-        if (info instanceof TLRPC.TL_chatFull || info instanceof TLRPC.TL_channelFull && info.participants_count <= 50 && info.participants != null) {
+        if (info instanceof TLGen_ChatFull_chatFull || info instanceof TLGen_ChatFull_channelFull && info.participants_count <= 50 && info.participants != null) {
             for (int a = 0; a < info.participants.participants.size(); a++) {
                 TLRPC.ChatParticipant participant = info.participants.participants.get(a);
-                TLRPC.User user = MessagesController.getInstance(currentAccount).getUser(participant.user_id);
+                TLGen_User user = MessagesController.getInstance(currentAccount).getUser(participant.user_id);
                 if (user != null && user.status != null && (user.status.expires > currentTime || user.id == UserConfig.getInstance(currentAccount).getClientUserId()) && user.status.expires > 10000) {
                     onlineCount++;
                 }
             }
-        } else if (info instanceof TLRPC.TL_channelFull && info.participants_count > 50) {
+        } else if (info instanceof TLGen_ChatFull_channelFull && info.participants_count > 50) {
             onlineCount = info.online_count;
         }
     }

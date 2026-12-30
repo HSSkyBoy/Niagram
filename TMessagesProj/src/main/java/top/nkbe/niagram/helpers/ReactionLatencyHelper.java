@@ -18,6 +18,7 @@ import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
 import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
@@ -131,7 +132,7 @@ public final class ReactionLatencyHelper {
             return;
         }
         final TLRPC.Message owner = message.messageOwner;
-        final TLRPC.TL_messageReactions reactions = owner.reactions;
+        final TLGen_MessageReactions reactions = owner.reactions;
         if (reactions == null || reactions.recent_reactions == null || reactions.recent_reactions.isEmpty()) {
             return;
         }
@@ -145,8 +146,8 @@ public final class ReactionLatencyHelper {
         final long self = UserConfig.getInstance(account).getClientUserId();
         boolean changed = false;
         for (int i = 0, n = reactions.recent_reactions.size(); i < n; i++) {
-            final TLRPC.MessagePeerReaction reaction = reactions.recent_reactions.get(i);
-            if (reaction == null || !(reaction.peer_id instanceof TLRPC.TL_peerUser)) {
+            final TLGen_MessagePeerReaction reaction = reactions.recent_reactions.get(i);
+            if (reaction == null || !(reaction.peer_id instanceof TLGen_Peer_peerUser)) {
                 continue;
             }
             final long userId = reaction.peer_id.user_id;
@@ -157,7 +158,7 @@ public final class ReactionLatencyHelper {
             if (latency < 0) {
                 continue;
             }
-            final TLRPC.User user = MessagesController.getInstance(account).getUser(userId);
+            final TLGen_User user = MessagesController.getInstance(account).getUser(userId);
             if (user != null && user.bot) {
                 continue;
             }
@@ -180,7 +181,7 @@ public final class ReactionLatencyHelper {
                 continue;
             }
             final TLRPC.Message owner = msg.messageOwner;
-            final TLRPC.TL_messageReactions reactions = owner.reactions;
+            final TLGen_MessageReactions reactions = owner.reactions;
             if (reactions == null || reactions.recent_reactions == null || reactions.recent_reactions.isEmpty()) {
                 continue;
             }
@@ -190,8 +191,8 @@ public final class ReactionLatencyHelper {
             }
             final long self = UserConfig.getInstance(account).getClientUserId();
             for (int r = 0, rn = reactions.recent_reactions.size(); r < rn; r++) {
-                final TLRPC.MessagePeerReaction reaction = reactions.recent_reactions.get(r);
-                if (reaction == null || !(reaction.peer_id instanceof TLRPC.TL_peerUser)) {
+                final TLGen_MessagePeerReaction reaction = reactions.recent_reactions.get(r);
+                if (reaction == null || !(reaction.peer_id instanceof TLGen_Peer_peerUser)) {
                     continue;
                 }
                 final long userId = reaction.peer_id.user_id;
@@ -202,7 +203,7 @@ public final class ReactionLatencyHelper {
                 if (latency < 0) {
                     continue;
                 }
-                final TLRPC.User user = MessagesController.getInstance(account).getUser(userId);
+                final TLGen_User user = MessagesController.getInstance(account).getUser(userId);
                 if (user != null && user.bot) {
                     continue;
                 }
@@ -353,7 +354,7 @@ public final class ReactionLatencyHelper {
         scheduleSave();
     }
 
-    public static void banUserWithConfirmation(BaseFragment fragment, TLRPC.Chat currentChat, TLRPC.User targetUser, Runnable onBanned) {
+    public static void banUserWithConfirmation(BaseFragment fragment, TLGen_Chat currentChat, TLGen_User targetUser, Runnable onBanned) {
         if (fragment == null || fragment.getParentActivity() == null || currentChat == null || targetUser == null) {
             return;
         }
@@ -408,7 +409,7 @@ public final class ReactionLatencyHelper {
         if (dialogId >= 0) {
             return false;
         }
-        final TLRPC.Chat chat = MessagesController.getInstance(account).getChat(-dialogId);
+        final TLGen_Chat chat = MessagesController.getInstance(account).getChat(-dialogId);
         return chat != null && !(ChatObject.isChannel(chat) && !chat.megagroup);
     }
 

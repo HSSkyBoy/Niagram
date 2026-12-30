@@ -46,7 +46,7 @@ import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.SerializedData;
 import org.telegram.tgnet.TLObject;
-import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.BottomSheet;
@@ -113,7 +113,7 @@ public class BackButtonMenuRecent {
     private static void open(BaseFragment fragment, long dialogId) {
         if (fragment == null) return;
         MessagesController messagesController = fragment.getMessagesController();
-        TLRPC.Chat chat = messagesController.getChat(-dialogId);
+        TLGen_Chat chat = messagesController.getChat(-dialogId);
         if (chat != null && ChatObject.isForum(chat)) {
             Bundle args = new Bundle();
             args.putLong("chat_id", chat.id);
@@ -145,20 +145,20 @@ public class BackButtonMenuRecent {
     }
 
     private static int getPeerCategory(TLObject peer) {
-        if (peer instanceof TLRPC.User user) {
+        if (peer instanceof TLGen_User user) {
             return user.bot ? CATEGORY_BOTS : CATEGORY_USERS;
         }
-        if (peer instanceof TLRPC.Chat chat) {
+        if (peer instanceof TLGen_Chat chat) {
             return ChatObject.isChannelAndNotMegaGroup(chat) ? CATEGORY_CHANNELS : CATEGORY_GROUPS;
         }
         return CATEGORY_ALL;
     }
 
     private static String getPeerDisplayName(TLObject peer) {
-        if (peer instanceof TLRPC.Chat chat) {
+        if (peer instanceof TLGen_Chat chat) {
             return chat.title == null ? "" : chat.title;
         }
-        if (peer instanceof TLRPC.User user) {
+        if (peer instanceof TLGen_User user) {
             if (UserObject.isReplyUser(user)) {
                 return getString(R.string.RepliesTitle);
             }
@@ -174,17 +174,17 @@ public class BackButtonMenuRecent {
     }
 
     private static String getPeerUsername(TLObject peer) {
-        if (peer instanceof TLRPC.Chat chat) {
+        if (peer instanceof TLGen_Chat chat) {
             return ChatObject.getPublicUsername(chat);
         }
-        if (peer instanceof TLRPC.User user) {
+        if (peer instanceof TLGen_User user) {
             return UserObject.getPublicUsername(user);
         }
         return null;
     }
 
     private static boolean isUserOnline(int currentAccount, TLObject peer) {
-        if (!(peer instanceof TLRPC.User user)) {
+        if (!(peer instanceof TLGen_User user)) {
             return false;
         }
         if (user.bot || user.self || UserObject.isReplyUser(user) || UserObject.isDeleted(user)) {
@@ -758,7 +758,7 @@ public class BackButtonMenuRecent {
                 int pillColor = getThemedColor(Theme.key_featuredStickers_addButton);
                 boolean online = false;
 
-                if (peer instanceof TLRPC.Chat chat) {
+                if (peer instanceof TLGen_Chat chat) {
                     avatarView.setRoundRadius(chat.forum ? dp(12) : dp(22));
                     avatarDrawable.setInfo(chat);
                     if (chat.photo != null && chat.photo.strippedBitmap != null) {
@@ -772,7 +772,7 @@ public class BackButtonMenuRecent {
                         catLabel = getString(R.string.AccDescrGroup);
                         pillColor = getThemedColor(Theme.key_avatar_backgroundGreen);
                     }
-                } else if (peer instanceof TLRPC.User user) {
+                } else if (peer instanceof TLGen_User user) {
                     avatarView.setRoundRadius(dp(22));
                     if (user.photo != null && user.photo.strippedBitmap != null) {
                         thumb = user.photo.strippedBitmap;
@@ -805,7 +805,7 @@ public class BackButtonMenuRecent {
 
                 // Unread count / mark badge
                 MessagesController controller = MessagesController.getInstance(currentAccount);
-                TLRPC.Dialog dialog = controller.getDialog(dialogId);
+                TLGen_Dialog dialog = controller.getDialog(dialogId);
                 if (dialog != null && (dialog.unread_count > 0 || dialog.unread_mark)) {
                     boolean muted = controller.isDialogMuted(dialogId, 0);
                     int badgeColor = getThemedColor(muted ? Theme.key_chats_unreadCounterMuted : Theme.key_chats_unreadCounter);
@@ -854,7 +854,7 @@ public class BackButtonMenuRecent {
                 if (!TextUtils.isEmpty(username)) {
                     metaParts.add("@" + username);
                 }
-                if (peer instanceof TLRPC.Chat chat && chat.participants_count > 0) {
+                if (peer instanceof TLGen_Chat chat && chat.participants_count > 0) {
                     String pluralKey = ChatObject.isChannelAndNotMegaGroup(chat) ? "Subscribers" : "Members";
                     metaParts.add(LocaleController.formatPluralString(pluralKey, chat.participants_count));
                 } else if (online) {
