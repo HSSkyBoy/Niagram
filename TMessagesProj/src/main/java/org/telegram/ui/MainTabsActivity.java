@@ -694,6 +694,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         for (int a = 0, N = fragmentsArr.size(); a < N; a++) {
             final BaseFragment fragment = fragmentsArr.valueAt(a).fragment;
             if (fragment instanceof NewsActivity) {
+                fragment.setParentLayout(getParentLayout());
                 ((NewsActivity) fragment).openNewsSettings();
                 return true;
             }
