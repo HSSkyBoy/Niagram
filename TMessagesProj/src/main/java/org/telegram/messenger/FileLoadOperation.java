@@ -1495,8 +1495,8 @@ public class FileLoadOperation {
 
     private void cancelRequests(Runnable fullyCancelled) {
         FileLog.d("cancelRequests" + (fullyCancelled != null ? " with callback" : ""));
+        int[] waitingForCancelledCount = new int[1];
         if (requestInfos != null) {
-            int[] waitingForCancelledCount = new int[1];
             for (int a = 0; a < requestInfos.size(); a++) {
                 RequestInfo requestInfo = requestInfos.get(a);
                 if (requestInfo.requestToken != 0) {
@@ -1524,9 +1524,9 @@ public class FileLoadOperation {
                     }
                 }
             }
-            if (fullyCancelled != null && waitingForCancelledCount[0] == 0) {
-                fullyCancelled.run();
-            }
+        }
+        if (fullyCancelled != null && waitingForCancelledCount[0] == 0) {
+            fullyCancelled.run();
         }
     }
 
