@@ -24,7 +24,7 @@ import top.nkbe.niagram.utils.HttpClient;
 public class BingTranslatorRaw {
     private static final String PREF_NAME = "bing_translator_config";
     private static final String DEFAULT_HOST = "www.bing.com";
-    private static final String USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36 Edg/151.0.4129.59";
+    private static final String USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.0.0 Safari/537.36 Edg/160.0.0.0";
 
     private final OkHttpClient httpClient = HttpClient.INSTANCE.getInstance();
     private final AtomicInteger count = new AtomicInteger();
