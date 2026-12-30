@@ -235,6 +235,9 @@ public class TextCheckCell2 extends FrameLayout {
                 collapsedArrow.setAlpha(0.6f);
             }
         }
+        if (checkBoxClickArea != null) {
+            checkBoxClickArea.setEnabled(value);
+        }
     }
 
     public void setEnabled(boolean value, boolean animated) {
