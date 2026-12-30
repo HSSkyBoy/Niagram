@@ -173,6 +173,18 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         super(args);
     }
 
+    private boolean swipeBackAllowed;
+
+    @Override
+    public boolean isSwipeBackEnabled(MotionEvent event) {
+        boolean allowed = (searchResultsVisible || pager == null || !pager.checkTabsAnimationInProgress()) && canParentTabsSlide(event, false);
+        if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+            swipeBackAllowed = allowed;
+            return allowed;
+        }
+        return swipeBackAllowed && allowed;
+    }
+
     public static NewsActivity newStandalone() {
         Bundle args = new Bundle();
         args.putBoolean("hasMainTabs", false);
@@ -500,7 +512,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
             // (For you -> Chats, Added -> Chats), see canParentTabsSlide(). A swipe from a row's edge zone toward the
             // previous page is the row's.
             @Override protected boolean canScrollForward(MotionEvent e) {
-                return false;
+                return !hasMainTabs && !isPinching() && super.canScrollForward(e);
             }
             @Override protected boolean canScrollBackward(MotionEvent e) {
                 return !isPinching() && !isRowSwipeCandidate(false) && super.canScrollBackward(e);
