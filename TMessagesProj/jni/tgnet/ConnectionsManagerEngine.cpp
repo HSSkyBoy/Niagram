@@ -222,13 +222,21 @@ void ConnectionsManager::engineCollectAddresses(Datacenter *datacenter, bool med
     }
 }
 
+static std::string engineNormalizeProxyHost(const std::string &address) {
+    if (address.size() >= 2 && address.front() == '[' && address.back() == ']') {
+        return address.substr(1, address.size() - 2);
+    }
+    return address;
+}
+
 static void engineFillProxy(MTProxy &proxy, const std::string &address, uint16_t port, const std::string &username, const std::string &password, const std::string &secret, EngineSetupStorage &storage) {
     proxy = MTProxy{};
-    if (address.empty()) {
+    std::string host = engineNormalizeProxyHost(address);
+    if (host.empty()) {
         proxy.kind = MTProxyKindNone;
         return;
     }
-    proxy.host = storage.keep(address);
+    proxy.host = storage.keep(host);
     proxy.port = port;
     if (!secret.empty()) {
         proxy.kind = MTProxyKindMTProxy;
@@ -261,7 +269,7 @@ void ConnectionsManager::engineFillEnvironment(MTEnvironment &environment, std::
     environment.lang_code = engineString(strings.back());
     if (!proxyAddress.empty() && !proxySecret.empty()) {
         environment.has_proxy = 1;
-        strings.push_back(proxyAddress);
+        strings.push_back(engineNormalizeProxyHost(proxyAddress));
         environment.proxy_address = engineString(strings.back());
         environment.proxy_port = proxyPort;
     }
