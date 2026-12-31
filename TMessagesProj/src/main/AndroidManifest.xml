@@ -480,6 +480,12 @@
             </intent-filter>
             <intent-filter android:icon="@mipmap/icon_launcher" android:roundIcon="@mipmap/icon_launcher_round" android:priority="1">
                 <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="vless" />
+            </intent-filter>
+            <intent-filter android:icon="@mipmap/icon_launcher" android:roundIcon="@mipmap/icon_launcher_round" android:priority="1">
+                <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="ton" android:host="transfer" android:pathPrefix="/" />

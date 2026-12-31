@@ -7995,6 +7995,9 @@ public class MessageObject {
                 addEntitiesToText(linkDescription, webPageDescriptionEntities, isOut(), allowUsernames, false, !allowUsernames);
                 replaceAnimatedEmoji(linkDescription, webPageDescriptionEntities, Theme.chat_msgTextPaint.getFontMetricsInt());
             }
+            if (linkDescription instanceof Spannable) {
+                AndroidUtilities.addVlessLinks(linkDescription);
+            }
             if (hashtagsType != 0) {
                 if (!(linkDescription instanceof Spannable)) {
                     linkDescription = new SpannableStringBuilder(linkDescription);
@@ -8332,6 +8335,7 @@ public class MessageObject {
             }
 
             addEntitiesToText(caption, useManualParse);
+            AndroidUtilities.addVlessLinks(caption);
             caption = FormattedDateSpan.applyFormatedDateEntities(caption);
             if (isVideo()) {
                 addUrlsByPattern(isOutOwner(), caption, true, 3, (int) getDuration(), false);
@@ -9430,12 +9434,13 @@ public class MessageObject {
             messageText = new SpannableStringBuilder(messageText);
         }
         final boolean hasUrls = addEntitiesToText(messageText, useManualParse);
+        final boolean hasVlessUrls = AndroidUtilities.addVlessLinks(messageText);
         textLinksHidden = shouldHideLinks();
         if (textLinksHidden) {
             removeLinks(messageText);
             return false;
         }
-        return hasUrls;
+        return hasUrls || hasVlessUrls;
     }
 
     public static StaticLayout makeStaticLayout(CharSequence text_, TextPaint paint, int width, float lineSpacingMult, float lineSpacingAdd, boolean dontIncludePad) {

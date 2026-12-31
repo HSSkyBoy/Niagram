@@ -185,7 +185,11 @@ import org.telegram.ui.Components.RecyclerListView;
 import org.telegram.ui.Components.ShareAlert;
 import org.telegram.ui.Components.TableView;
 import org.telegram.ui.Components.TextHelper;
+import org.telegram.ui.Components.TextStyleSpan;
 import org.telegram.ui.Components.TypefaceSpan;
+import org.telegram.ui.Components.URLSpanBrowser;
+import org.telegram.ui.Components.URLSpanMono;
+import org.telegram.ui.Components.URLSpanNoUnderline;
 import org.telegram.ui.Components.URLSpanReplacement;
 import org.telegram.ui.Components.UndoView;
 import org.telegram.ui.Components.spoilers.SpoilersTextView;
@@ -196,6 +200,7 @@ import org.telegram.ui.Stories.StoryMediaAreasView;
 import org.telegram.ui.Stories.recorder.ButtonWithCounterView;
 import org.telegram.ui.ThemePreviewActivity;
 import org.telegram.ui.WallpapersListActivity;
+import org.telegram.utils.code.highlight.CodeHighlighting;
 import org.telegram.utils.pip.PipCoordinator;
 
 import java.io.BufferedInputStream;
@@ -1466,6 +1471,7 @@ public class AndroidUtilities {
         }
         if ((mask & Linkify.WEB_URLS) != 0) {
             gatherLinks(links, text, LinkifyPort.WEB_URL, new String[]{"http://", "https://", "tg://", "tonsite://"}, sUrlMatchFilter, internalOnly);
+            gatherVlessLinks(links, text);
         }
         pruneOverlaps(links);
         if (links.size() == 0) {
@@ -1492,6 +1498,225 @@ public class AndroidUtilities {
             text.setSpan(new URLSpan(url), link.start, link.end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         }
         return true;
+    }
+
+    private static final String VLESS_SCHEME = "vless://";
+
+    private static boolean isVlessPrefixAllowed(char c) {
+        return !Character.isLetterOrDigit(c) && c != '_' && c != '-' && c != '/' && c != ':' && c != '.';
+    }
+
+    private static boolean isVlessStopChar(char c) {
+        return Character.isWhitespace(c) || c == '\u00A0' || c == '\u200B'
+                || c == '<' || c == '>' || c == '"' || c == '\'' || c == '`';
+    }
+
+    private static boolean isVlessTrailingPunctuation(char c) {
+        return c == '.' || c == ',' || c == ';' || c == ':' || c == '!' || c == '?'
+                || c == '。' || c == '，' || c == '；' || c == '！' || c == '？'
+                || c == '）' || c == '」' || c == '】' || c == '》' || c == '”' || c == '’';
+    }
+
+    private static int indexOfVlessScheme(CharSequence text, int fromIndex) {
+        final int len = text.length();
+        final int schemeLen = VLESS_SCHEME.length();
+        final int limit = len - schemeLen;
+        for (int i = fromIndex; i <= limit; i++) {
+            char c = text.charAt(i);
+            if (c != 'v' && c != 'V') {
+                continue;
+            }
+            boolean matched = true;
+            for (int j = 1; j < schemeLen; j++) {
+                if (Character.toLowerCase(text.charAt(i + j)) != VLESS_SCHEME.charAt(j)) {
+                    matched = false;
+                    break;
+                }
+            }
+            if (matched) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private static int trimVlessCandidateEnd(CharSequence text, int start, int end) {
+        int openParens = 0;
+        int closeParens = 0;
+        int openBrackets = 0;
+        int closeBrackets = 0;
+        for (int i = start; i < end; i++) {
+            char c = text.charAt(i);
+            if (c == '(') openParens++;
+            else if (c == ')') closeParens++;
+            else if (c == '[') openBrackets++;
+            else if (c == ']') closeBrackets++;
+        }
+        while (end > start) {
+            char c = text.charAt(end - 1);
+            if (isVlessTrailingPunctuation(c)) {
+                end--;
+            } else if (c == ')' && closeParens > openParens) {
+                closeParens--;
+                end--;
+            } else if (c == ']' && closeBrackets > openBrackets) {
+                closeBrackets--;
+                end--;
+            } else {
+                break;
+            }
+        }
+        return end;
+    }
+
+    private static boolean isProtectedVlessSpan(URLSpan span) {
+        if (span instanceof URLSpanBrowser || span instanceof URLSpanNoUnderline) {
+            return false;
+        }
+        if (span instanceof URLSpanReplacement) {
+            TextStyleSpan.TextStyleRun run = ((URLSpanReplacement) span).getTextStyleRun();
+            // Telegram servers often classify uuid@domain inside vless:// as an email entity.
+            return !(run != null && run.urlEntity instanceof TLRPC.TL_messageEntityEmail);
+        }
+        return span.getClass() != URLSpan.class;
+    }
+
+    private static boolean canApplyVlessSpan(Spannable text, int start, int end, ArrayList<URLSpan> spansToRemove) {
+        URLSpanMono[] monos = text.getSpans(start, end, URLSpanMono.class);
+        for (URLSpanMono mono : monos) {
+            int s = text.getSpanStart(mono);
+            int e = text.getSpanEnd(mono);
+            if (s < end && e > start) {
+                return false;
+            }
+        }
+        CodeHighlighting.Span[] codes = text.getSpans(start, end, CodeHighlighting.Span.class);
+        for (CodeHighlighting.Span code : codes) {
+            int s = text.getSpanStart(code);
+            int e = text.getSpanEnd(code);
+            if (s < end && e > start) {
+                return false;
+            }
+        }
+        URLSpan[] existing = text.getSpans(start, end, URLSpan.class);
+        for (URLSpan span : existing) {
+            int s = text.getSpanStart(span);
+            int e = text.getSpanEnd(span);
+            if (e <= start || s >= end) {
+                continue;
+            }
+            if (s < start || e > end || isProtectedVlessSpan(span)) {
+                return false;
+            }
+            if (spansToRemove != null) {
+                spansToRemove.add(span);
+            }
+        }
+        return true;
+    }
+
+    private static void gatherVlessLinks(ArrayList<LinkSpec> links, Spannable text) {
+        if (text == null || text.length() < VLESS_SCHEME.length() + 4) {
+            return;
+        }
+        final int len = text.length();
+        int searchFrom = 0;
+        int added = 0;
+        while (searchFrom < len && added < MediaDataController.MAX_LINKS_COUNT) {
+            int start = indexOfVlessScheme(text, searchFrom);
+            if (start < 0) {
+                break;
+            }
+            if (start > 0 && !isVlessPrefixAllowed(text.charAt(start - 1))) {
+                searchFrom = start + VLESS_SCHEME.length();
+                continue;
+            }
+            int rawEnd = start + VLESS_SCHEME.length();
+            while (rawEnd < len && !isVlessStopChar(text.charAt(rawEnd))) {
+                rawEnd++;
+            }
+            searchFrom = rawEnd;
+            int end = trimVlessCandidateEnd(text, start, rawEnd);
+            if (end - start <= VLESS_SCHEME.length()) {
+                continue;
+            }
+            String candidate = text.subSequence(start, end).toString();
+            ProxySettings settings = ProxySettings.fromUri(Uri.parse(candidate));
+            if (settings == null || !settings.isValid()) {
+                continue;
+            }
+            if (!canApplyVlessSpan(text, start, end, null)) {
+                continue;
+            }
+            LinkSpec spec = new LinkSpec();
+            spec.url = candidate;
+            spec.start = start;
+            spec.end = end;
+            links.add(spec);
+            added++;
+        }
+    }
+
+    public static boolean addVlessLinks(CharSequence text) {
+        if (!(text instanceof Spannable) || text.length() < VLESS_SCHEME.length() + 4) {
+            return false;
+        }
+        Spannable spannable = (Spannable) text;
+        final int len = spannable.length();
+        int searchFrom = 0;
+        int count = 0;
+        boolean hasAny = false;
+        ArrayList<URLSpan> toRemove = null;
+        while (searchFrom < len && count < MediaDataController.MAX_LINKS_COUNT) {
+            int start = indexOfVlessScheme(spannable, searchFrom);
+            if (start < 0) {
+                break;
+            }
+            if (start > 0 && !isVlessPrefixAllowed(spannable.charAt(start - 1))) {
+                searchFrom = start + VLESS_SCHEME.length();
+                continue;
+            }
+            int rawEnd = start + VLESS_SCHEME.length();
+            while (rawEnd < len && !isVlessStopChar(spannable.charAt(rawEnd))) {
+                rawEnd++;
+            }
+            searchFrom = rawEnd;
+            int end = trimVlessCandidateEnd(spannable, start, rawEnd);
+            if (end - start <= VLESS_SCHEME.length()) {
+                continue;
+            }
+            String candidate = spannable.subSequence(start, end).toString();
+            ProxySettings settings = ProxySettings.fromUri(Uri.parse(candidate));
+            if (settings == null || !settings.isValid()) {
+                continue;
+            }
+            if (toRemove == null) {
+                toRemove = new ArrayList<>();
+            } else {
+                toRemove.clear();
+            }
+            if (!canApplyVlessSpan(spannable, start, end, toRemove)) {
+                continue;
+            }
+            if (toRemove.size() == 1) {
+                URLSpan only = toRemove.get(0);
+                if (only.getClass() == URLSpan.class
+                        && spannable.getSpanStart(only) == start
+                        && spannable.getSpanEnd(only) == end
+                        && candidate.equals(only.getURL())) {
+                    hasAny = true;
+                    count++;
+                    continue;
+                }
+            }
+            for (int i = 0; i < toRemove.size(); i++) {
+                spannable.removeSpan(toRemove.get(i));
+            }
+            spannable.setSpan(new URLSpan(candidate), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            hasAny = true;
+            count++;
+        }
+        return hasAny;
     }
 
     private static void pruneOverlaps(ArrayList<LinkSpec> links) {

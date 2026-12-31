@@ -52,6 +52,7 @@ import org.telegram.ui.ActionBar.BottomSheetTabs;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.BubbleActivity;
 import org.telegram.ui.LaunchActivity;
+import org.telegram.utils.proxy.ProxySettings;
 
 import java.lang.ref.WeakReference;
 import java.net.IDN;
@@ -371,7 +372,8 @@ public class Browser {
         if (!keepWebAuthTokens) {
             uri = withoutWebAuthTokens(uri);
         }
-        if (top.nkbe.niagram.config.NyaConfig.INSTANCE.getCleanTrackingParams().Bool()) {
+        if (top.nkbe.niagram.config.NyaConfig.INSTANCE.getCleanTrackingParams().Bool()
+                && ("http".equalsIgnoreCase(uri.getScheme()) || "https".equalsIgnoreCase(uri.getScheme()))) {
             uri = top.nkbe.niagram.utils.UrlCleaner.clean(uri);
         }
         final int currentAccount = UserConfig.selectedAccount;
@@ -797,6 +799,9 @@ public class Browser {
             return true;
         } else if ("tg".equals(uri.getScheme())) {
             return true;
+        } else if ("vless".equalsIgnoreCase(uri.getScheme())) {
+            ProxySettings proxySettings = ProxySettings.fromUri(uri);
+            return proxySettings != null && proxySettings.isValid();
         } else if ("telegram.dog".equals(host)) {
             String path = uri.getPath();
             if (path != null && path.length() > 1) {
