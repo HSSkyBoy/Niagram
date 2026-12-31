@@ -52138,7 +52138,8 @@ public class ChatActivity extends BaseFragment implements
                         options.add(nkbtn_repeatascopy);
                         icons.add(R.drawable.msg_repeat);
                     }
-                    if (chatMode != MODE_WELCOME_MESSAGES && !isAyuDeleted && !selectedObject.needDrawBluredPreview() && getMessageHelper().canSendMessageAsCopy(selectedObject, selectedObjectGroup)) {
+                    boolean noQuoteForwardAvailable = canForward && NyaConfig.INSTANCE.getShowNoQuoteForward().Bool();
+                    if (chatMode != MODE_WELCOME_MESSAGES && !noQuoteForwardAvailable && NyaConfig.INSTANCE.getShowForceForward().Bool() && !isAyuDeleted && !selectedObject.needDrawBluredPreview() && getMessageHelper().canSendMessageAsCopy(selectedObject, selectedObjectGroup)) {
                         items.add(LocaleController.getString(R.string.ForceForward));
                         options.add(nkbtn_force_forward);
                         icons.add(R.drawable.msg_forward);
