@@ -4141,10 +4141,6 @@ public class ChatActivity extends BaseFragment implements
                     return Theme.compactNightLift(ColorUtils.setAlphaComponent(getThemedColor(Theme.key_chat_messagePanelBackground), 255), themeDelegate);
                 }
 
-                final boolean isThemeLight = themeDelegate != null && !themeDelegate.isDark();
-                if (isThemeLight) {
-                    return ColorUtils.setAlphaComponent(super.getBackgroundColor(), 216);
-                }
                 return Theme.compactNightLift(super.getBackgroundColor(), themeDelegate);
             }
 
@@ -4217,10 +4213,6 @@ public class ChatActivity extends BaseFragment implements
                     return ColorUtils.setAlphaComponent(getThemedColor(Theme.key_windowBackgroundWhite), 255);
                 }
 
-                final boolean isThemeLight = themeDelegate != null && !themeDelegate.isDark();
-                if (isThemeLight) {
-                    return ColorUtils.setAlphaComponent(super.getBackgroundColor(), 216);
-                }
                 return super.getBackgroundColor();
             }
         };
@@ -4240,10 +4232,6 @@ public class ChatActivity extends BaseFragment implements
                     return ColorUtils.setAlphaComponent(getThemedColor(Theme.key_chat_messagePanelSend), 255);
                 }
 
-                final boolean isThemeLight = themeDelegate != null && !themeDelegate.isDark();
-                if (isThemeLight) {
-                    return ColorUtils.setAlphaComponent(super.getBackgroundColor(), 216);
-                }
                 return super.getBackgroundColor();
             }
         };

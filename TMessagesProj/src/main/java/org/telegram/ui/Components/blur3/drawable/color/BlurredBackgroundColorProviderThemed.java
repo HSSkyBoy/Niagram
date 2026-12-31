@@ -9,6 +9,7 @@ import org.telegram.messenger.LiteMode;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ActionBar.ThemeBind;
+import org.telegram.utils.glass.GlassEngine;
 
 import top.nkbe.niagram.helpers.GlassConfigHelper;
 
@@ -93,17 +94,20 @@ public class BlurredBackgroundColorProviderThemed implements BlurredBackgroundCo
     }
 
     private int themeGeneration = ThemeBind.generation();
+    private int glassGeneration = GlassEngine.getGlassSettingsGenerationId();
 
     // not a view: nothing dispatches updateColors() on theme switches for every owner, so the getters refresh lazily
     private void checkThemeGeneration() {
         final int generation = ThemeBind.generation();
-        if (themeGeneration != generation) {
+        final int glassGen = GlassEngine.getGlassSettingsGenerationId();
+        if (themeGeneration != generation || glassGeneration != glassGen) {
             updateColors();
         }
     }
 
     public void updateColors() {
         themeGeneration = ThemeBind.generation();
+        glassGeneration = GlassEngine.getGlassSettingsGenerationId();
         if (useConfiguredAlpha) {
             alpha = GlassConfigHelper.getGlassAlpha();
         }
