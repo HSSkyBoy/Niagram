@@ -33,13 +33,27 @@ public final class MediaStoreGallerySource implements GallerySource {
 
     @Override
     public boolean canRead() {
+        return canReadImages() || canReadVideos();
+    }
+
+    private boolean canReadImages() {
         if (Build.VERSION.SDK_INT < 23) {
             return true;
         }
         if (Build.VERSION.SDK_INT >= 33) {
             return context.checkSelfPermission(Manifest.permission.READ_MEDIA_IMAGES) == PackageManager.PERMISSION_GRANTED
-                || context.checkSelfPermission(Manifest.permission.READ_MEDIA_VIDEO) == PackageManager.PERMISSION_GRANTED
-                || context.checkSelfPermission(Manifest.permission.READ_MEDIA_AUDIO) == PackageManager.PERMISSION_GRANTED;
+                || (Build.VERSION.SDK_INT >= 34 && context.checkSelfPermission(Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED) == PackageManager.PERMISSION_GRANTED);
+        }
+        return context.checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    private boolean canReadVideos() {
+        if (Build.VERSION.SDK_INT < 23) {
+            return true;
+        }
+        if (Build.VERSION.SDK_INT >= 33) {
+            return context.checkSelfPermission(Manifest.permission.READ_MEDIA_VIDEO) == PackageManager.PERMISSION_GRANTED
+                || (Build.VERSION.SDK_INT >= 34 && context.checkSelfPermission(Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED) == PackageManager.PERMISSION_GRANTED);
         }
         return context.checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED;
     }
@@ -77,8 +91,11 @@ public final class MediaStoreGallerySource implements GallerySource {
 
     @Override
     public long[] queryKeys() {
-        final long[] photos = ids(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, false);
-        final long[] videos = ids(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, true);
+        final long[] photos = canReadImages() ? ids(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, false) : new long[0];
+        final long[] videos = canReadVideos() ? ids(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, true) : new long[0];
+        if (photos.length == 0 && videos.length == 0) {
+            return new long[0];
+        }
         final long[] keys = Arrays.copyOf(photos, photos.length + videos.length);
         System.arraycopy(videos, 0, keys, photos.length, videos.length);
         Arrays.sort(keys);
@@ -93,13 +110,17 @@ public final class MediaStoreGallerySource implements GallerySource {
         }
         final ArrayList<GalleryItem> photos = new ArrayList<>(), videos = new ArrayList<>();
         final HashMap<Integer, String> names = new HashMap<>();
-        for (int from = 0; from < photoIds.size(); from += BY_KEYS_CHUNK) {
-            final java.util.List<String> chunk = photoIds.subList(from, Math.min(photoIds.size(), from + BY_KEYS_CHUNK));
-            read(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, false, MediaStore.MediaColumns._ID + " IN (" + TextUtils.join(",", chunk) + ")", null, photos, names);
+        if (canReadImages()) {
+            for (int from = 0; from < photoIds.size(); from += BY_KEYS_CHUNK) {
+                final java.util.List<String> chunk = photoIds.subList(from, Math.min(photoIds.size(), from + BY_KEYS_CHUNK));
+                read(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, false, MediaStore.MediaColumns._ID + " IN (" + TextUtils.join(",", chunk) + ")", null, photos, names);
+            }
         }
-        for (int from = 0; from < videoIds.size(); from += BY_KEYS_CHUNK) {
-            final java.util.List<String> chunk = videoIds.subList(from, Math.min(videoIds.size(), from + BY_KEYS_CHUNK));
-            read(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, true, MediaStore.MediaColumns._ID + " IN (" + TextUtils.join(",", chunk) + ")", null, videos, names);
+        if (canReadVideos()) {
+            for (int from = 0; from < videoIds.size(); from += BY_KEYS_CHUNK) {
+                final java.util.List<String> chunk = videoIds.subList(from, Math.min(videoIds.size(), from + BY_KEYS_CHUNK));
+                read(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, true, MediaStore.MediaColumns._ID + " IN (" + TextUtils.join(",", chunk) + ")", null, videos, names);
+            }
         }
         return new Rows(photos.toArray(new GalleryItem[0]), videos.toArray(new GalleryItem[0]), names);
     }
@@ -107,8 +128,12 @@ public final class MediaStoreGallerySource implements GallerySource {
     private Rows query(String selection, String[] args) {
         final ArrayList<GalleryItem> photos = new ArrayList<>(), videos = new ArrayList<>();
         final HashMap<Integer, String> names = new HashMap<>();
-        read(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, false, selection, args, photos, names);
-        read(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, true, selection, args, videos, names);
+        if (canReadImages()) {
+            read(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, false, selection, args, photos, names);
+        }
+        if (canReadVideos()) {
+            read(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, true, selection, args, videos, names);
+        }
         return new Rows(photos.toArray(new GalleryItem[0]), videos.toArray(new GalleryItem[0]), names);
     }
 

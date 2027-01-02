@@ -1,5 +1,6 @@
 package org.telegram.utils.gallery;
 
+import android.content.ContentResolver;
 import android.content.Context;
 import android.database.ContentObserver;
 import android.os.Build;
@@ -118,6 +119,8 @@ public final class GalleryStore {
     private final ArrayList<Integer> pendingGuids = new ArrayList<>();
     private boolean changedWhilePaused;
     private boolean observing;
+    private boolean dirty;
+    private ContentObserver contentObserver;
     private final Runnable changeRunnable = this::onChangeDelayed;
     private final GalleryChangeScheduler changeScheduler = new GalleryChangeScheduler(CHANGE_FIRST_DELAY_MS, CHANGE_MIN_INTERVAL_MS, CHANGE_QUIET_DELAY_MS);
     /** Whether the last update could have been incremental: written on the gallery thread. */
@@ -211,15 +214,26 @@ public final class GalleryStore {
     }
 
     @MainThread
+    public boolean isDirty() {
+        return dirty;
+    }
+
+    @MainThread
     public void addListener(Listener listener) {
         if (!listeners.contains(listener)) {
+            final boolean wasEmpty = listeners.isEmpty();
             listeners.add(listener);
+            if (wasEmpty && requested) {
+                startObserving();
+            }
         }
     }
 
     @MainThread
     public void removeListener(Listener listener) {
-        listeners.remove(listener);
+        if (listeners.remove(listener) && listeners.isEmpty()) {
+            stopObserving();
+        }
     }
 
     /**
@@ -229,7 +243,11 @@ public final class GalleryStore {
     @MainThread
     public void load(int guid) {
         requested = true;
-        startObserving();
+        if (!listeners.isEmpty()) {
+            startObserving();
+        }
+        dirty = false;
+        changedWhilePaused = false;
         // while the first scan runs, a second request only needs the changes since it
         request(snapshot == null && !running ? GalleryUpdater.MODE_FULL : GalleryUpdater.MODE_UPDATE, guid);
     }
@@ -240,11 +258,16 @@ public final class GalleryStore {
         if (!requested) {
             return;
         }
+        if (listeners.isEmpty()) {
+            dirty = true;
+            return;
+        }
         AndroidUtilities.cancelRunOnUIThread(changeRunnable);
         // a change that waited for its update is a known change: without generations a check would compare ids only
-        final boolean changed = changedWhilePaused || changeScheduler.isScheduled();
+        final boolean changed = dirty || changedWhilePaused || changeScheduler.isScheduled();
         changeScheduler.cancel();
         changedWhilePaused = false;
+        dirty = false;
         request(changed ? GalleryUpdater.MODE_UPDATE : GalleryUpdater.MODE_CHECK, 0);
     }
 
@@ -252,7 +275,11 @@ public final class GalleryStore {
     @MainThread
     public void reload(int guid) {
         requested = true;
-        startObserving();
+        if (!listeners.isEmpty()) {
+            startObserving();
+        }
+        dirty = false;
+        changedWhilePaused = false;
         request(GalleryUpdater.MODE_FULL, guid);
     }
 
@@ -353,10 +380,13 @@ public final class GalleryStore {
             return;
         }
         observing = true;
-        final ContentObserver observer = new ContentObserver(null) {
+        contentObserver = new ContentObserver(null) {
             @Override
             public void onChange(boolean selfChange) {
                 AndroidUtilities.runOnUIThread(() -> {
+                    if (!observing || listeners.isEmpty()) {
+                        return;
+                    }
                     final long now = SystemClock.uptimeMillis();
                     final long runAt = changeScheduler.onChange(now, incrementalUpdates);
                     AndroidUtilities.cancelRunOnUIThread(changeRunnable);
@@ -365,16 +395,42 @@ public final class GalleryStore {
             }
         };
         try {
-            ApplicationLoader.applicationContext.getContentResolver().registerContentObserver(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, true, observer);
-            ApplicationLoader.applicationContext.getContentResolver().registerContentObserver(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, true, observer);
+            final ContentResolver resolver = ApplicationLoader.applicationContext.getContentResolver();
+            resolver.registerContentObserver(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, true, contentObserver);
+            resolver.registerContentObserver(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, true, contentObserver);
         } catch (Exception e) {
             FileLog.e(e);
+            stopObserving();
+        }
+    }
+
+    @MainThread
+    private void stopObserving() {
+        if (!observing) {
+            return;
+        }
+        observing = false;
+        dirty = true;
+        AndroidUtilities.cancelRunOnUIThread(changeRunnable);
+        changeScheduler.cancel();
+        changedWhilePaused = false;
+        if (contentObserver != null) {
+            try {
+                ApplicationLoader.applicationContext.getContentResolver().unregisterContentObserver(contentObserver);
+            } catch (Exception e) {
+                FileLog.e(e);
+            }
+            contentObserver = null;
         }
     }
 
     @MainThread
     private void onChangeDelayed() {
         changeScheduler.onRun(SystemClock.uptimeMillis());
+        if (listeners.isEmpty()) {
+            dirty = true;
+            return;
+        }
         if (ApplicationLoader.mainInterfacePaused) {
             // in background nobody looks at the gallery: onResume() checks it
             changedWhilePaused = true;

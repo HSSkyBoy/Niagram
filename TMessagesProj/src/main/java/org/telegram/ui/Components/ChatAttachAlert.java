@@ -2755,8 +2755,7 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
                         return;
                     }
                     if (Build.VERSION.SDK_INT >= 33) {
-                        if (activity.checkSelfPermission(Manifest.permission.READ_MEDIA_IMAGES) != PackageManager.PERMISSION_GRANTED ||
-                                activity.checkSelfPermission(Manifest.permission.READ_MEDIA_VIDEO) != PackageManager.PERMISSION_GRANTED) {
+                        if (!hasVisualMediaPermission(activity)) {
                             activity.requestPermissions(new String[]{Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VIDEO}, BasePermissionsActivity.REQUEST_CODE_EXTERNAL_STORAGE);
                             return;
                         }
@@ -5836,6 +5835,9 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
     /** A dismiss prompt was answered with Cancel and the sheet stays: a keyboard still up keeps it pinned. */
     void onDismissPromptCancelled() {
         if (!isDismissed() && containerView != null && currentAttachLayout != null) {
+            if (photoLayout != null && currentAttachLayout == photoLayout) {
+                photoLayout.attachGalleryListener();
+            }
             pinForKeyboardUp();
         }
     }
@@ -8070,6 +8072,8 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
 
             setCaptionAbove(captionAbove, false);
             updateDoneItemEnabled();
+        } else if (photoLayout != null && currentAttachLayout == photoLayout) {
+            photoLayout.attachGalleryListener();
         }
         // the tabs follow the keyboard as the layout shown now does
         tabsFollowFraction = tabsFollowOf(currentAttachLayout);
@@ -8336,10 +8340,18 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
     }
 
 
+    private static boolean hasVisualMediaPermission(Context context) {
+        if (Build.VERSION.SDK_INT >= 34
+            && ContextCompat.checkSelfPermission(context, Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED) == PackageManager.PERMISSION_GRANTED) {
+            return true;
+        }
+        return ContextCompat.checkSelfPermission(context, Manifest.permission.READ_MEDIA_IMAGES) == PackageManager.PERMISSION_GRANTED
+            && ContextCompat.checkSelfPermission(context, Manifest.permission.READ_MEDIA_VIDEO) == PackageManager.PERMISSION_GRANTED;
+    }
+
     private static boolean checkPhotoAndCameraPermission(Context context) {
         if (Build.VERSION.SDK_INT >= 33) {
-            return ContextCompat.checkSelfPermission(context, Manifest.permission.READ_MEDIA_IMAGES) == PackageManager.PERMISSION_GRANTED
-                && ContextCompat.checkSelfPermission(context, Manifest.permission.READ_MEDIA_VIDEO) == PackageManager.PERMISSION_GRANTED
+            return hasVisualMediaPermission(context)
                 && ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED;
         } else if (Build.VERSION.SDK_INT >= 23) {
             return ContextCompat.checkSelfPermission(context, Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED;
@@ -8350,8 +8362,7 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
 
     private static boolean checkPhotoAndDocumentsPermission(Context context) {
         if (Build.VERSION.SDK_INT >= 33) {
-            return ContextCompat.checkSelfPermission(context, Manifest.permission.READ_MEDIA_IMAGES) == PackageManager.PERMISSION_GRANTED
-                && ContextCompat.checkSelfPermission(context, Manifest.permission.READ_MEDIA_VIDEO) == PackageManager.PERMISSION_GRANTED;
+            return hasVisualMediaPermission(context);
         } else if (Build.VERSION.SDK_INT >= 23) {
             return ContextCompat.checkSelfPermission(context, Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED;
         }
@@ -8868,6 +8879,9 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
     private void removeFromRoot() {
         if (containerView != null) {
             containerView.setVisibility(View.INVISIBLE);
+        }
+        if (photoLayout != null) {
+            photoLayout.detachGalleryListener();
         }
         // a switch that outlives the close does not finish through destroyed layouts: the next open sets it apart
         // (see resetForOpen)

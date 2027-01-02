@@ -798,7 +798,6 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
         super(alert, context, resourcesProvider);
         this.forceDarkTheme = forceDarkTheme;
         this.needCamera = needCamera;
-        GalleryStore.getInstance().addListener(galleryListener);
         NotificationCenter.getGlobalInstance().addWeakObserver(this, NotificationCenter.cameraInitied);
         FrameLayout container = alert.getContainer();
         showAvatarConstructor = parentAlert.avatarPicker != 0;
@@ -2929,8 +2928,48 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
         updateAlbumsDropDown();
     }
 
+    void attachGalleryListener() {
+        if (!mediaEnabled) {
+            detachGalleryListener();
+            return;
+        }
+        if (Build.VERSION.SDK_INT >= 23) {
+            noGalleryPermissions = isNoGalleryPermissions();
+            if (noGalleryPermissions) {
+                detachGalleryListener();
+                return;
+            }
+        }
+        final GalleryStore store = GalleryStore.getInstance();
+        store.addListener(galleryListener);
+        final GallerySnapshot snapshot = store.snapshot();
+        if (snapshot != null && snapshot != gallery) {
+            onGalleryUpdate(snapshot);
+        }
+        if (snapshot == null || store.isDirty()) {
+            MediaController.loadGalleryPhotosAlbums(0);
+        }
+    }
+
+    void detachGalleryListener() {
+        final GalleryStore store = GalleryStore.peek();
+        if (store != null) {
+            store.removeListener(galleryListener);
+        }
+    }
+
     public void loadGalleryPhotos() {
-        if (GalleryStore.getInstance().snapshot() == null) {
+        if (!mediaEnabled) {
+            return;
+        }
+        if (Build.VERSION.SDK_INT >= 23) {
+            noGalleryPermissions = isNoGalleryPermissions();
+            if (noGalleryPermissions) {
+                return;
+            }
+        }
+        final GalleryStore store = GalleryStore.getInstance();
+        if (store.snapshot() == null || store.isDirty()) {
             MediaController.loadGalleryPhotosAlbums(0);
         }
     }
@@ -3624,21 +3663,28 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
         if (activity == null) {
             activity = parentAlert.baseFragment.getParentActivity();
         }
-        return Build.VERSION.SDK_INT >= 23 && (
-            activity == null ||
-                Build.VERSION.SDK_INT >= 33 && (
-                    activity.checkSelfPermission(Manifest.permission.READ_MEDIA_IMAGES) != PackageManager.PERMISSION_GRANTED ||
-                        activity.checkSelfPermission(Manifest.permission.READ_MEDIA_VIDEO) != PackageManager.PERMISSION_GRANTED
-                ) ||
-                Build.VERSION.SDK_INT < 33 && activity.checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED
-        );
+        if (Build.VERSION.SDK_INT < 23) {
+            return false;
+        }
+        if (activity == null) {
+            return true;
+        }
+        if (Build.VERSION.SDK_INT >= 33) {
+            final boolean hasPartial = Build.VERSION.SDK_INT >= 34
+                && activity.checkSelfPermission(Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED) == PackageManager.PERMISSION_GRANTED;
+            return !hasPartial && (
+                activity.checkSelfPermission(Manifest.permission.READ_MEDIA_IMAGES) != PackageManager.PERMISSION_GRANTED ||
+                    activity.checkSelfPermission(Manifest.permission.READ_MEDIA_VIDEO) != PackageManager.PERMISSION_GRANTED
+            );
+        }
+        return activity.checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED;
     }
 
     public void checkStorage() {
         if (noGalleryPermissions && Build.VERSION.SDK_INT >= 23) {
             noGalleryPermissions = isNoGalleryPermissions();
             if (!noGalleryPermissions) {
-                loadGalleryPhotos();
+                attachGalleryListener();
             }
             adapter.notifyDataSetChanged();
             cameraAttachAdapter.notifyDataSetChanged();
@@ -4068,7 +4114,7 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
     @Override
     public void onDestroy() {
         NotificationCenter.getGlobalInstance().removeObserver(this, NotificationCenter.cameraInitied);
-        GalleryStore.getInstance().removeListener(galleryListener);
+        detachGalleryListener();
         // a gallery waiting for the viewer to close must not reach the shared pool from a closed layout
         AndroidUtilities.cancelRunOnUIThread(pendingGalleryRunnable);
         pendingGallery = null;
@@ -4179,7 +4225,8 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
             cameraView.setAlpha(mediaEnabled ? 1.0f : 0.2f);
             cameraView.setEnabled(mediaEnabled);
         }
-        gallery = GalleryStore.getInstance().snapshot();
+        final GalleryStore store = GalleryStore.peek();
+        gallery = store != null ? store.snapshot() : null;
         pendingGallery = null;
         AndroidUtilities.cancelRunOnUIThread(pendingGalleryRunnable);
         if ((parentAlert.baseFragment instanceof ChatActivity || parentAlert.getChat() != null) && parentAlert.avatarPicker == 0) {
@@ -4312,6 +4359,7 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
         checkCameraViewPosition();
 
         resumeCameraPreview();
+        attachGalleryListener();
     }
 
     @Override
@@ -4344,6 +4392,7 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
 
     @Override
     public void onHide() {
+        detachGalleryListener();
         if (gridZoom != null) {
             gridZoom.cancel();
         }
@@ -4940,6 +4989,7 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
     @Override
     public void onDismissWithButtonClick(int item) {
         hideCamera(item != 0 && item != 2);
+        detachGalleryListener();
     }
 
     @Override
@@ -4955,6 +5005,7 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
             gridZoom.cancel();
         }
         hideCamera(true);
+        detachGalleryListener();
         return false;
     }
 
