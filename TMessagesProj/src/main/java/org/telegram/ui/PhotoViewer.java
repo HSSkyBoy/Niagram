@@ -5775,7 +5775,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                         } else if (currentMessageObject != null) {
                             if (AndroidUtilities.openForView(currentMessageObject, parentActivity, resourcesProvider, currentMessageObject.isVideo() || currentMessageObject.isPhoto() || currentMessageObject.isSticker())) {
                                 closePhoto(false, false);
-                            } else if (currentMessageObject.isVideo() && MediaStreamingProvider.openForStreaming(parentActivity, currentAccount, currentMessageObject.getDocument(), currentMessageObject)) {
+                            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && currentMessageObject.isVideo() && MediaStreamingProvider.openForStreaming(parentActivity, currentAccount, currentMessageObject.getDocument(), currentMessageObject)) {
                                 closePhoto(false, false);
                             } else {
                                 showDownloadAlert();
@@ -5783,7 +5783,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                         } else if (pageBlocksAdapter != null) {
                             if (AndroidUtilities.openForView(pageBlocksAdapter.getMedia(currentIndex), parentActivity)) {
                                 closePhoto(false, false);
-                            } else if (pageBlocksAdapter.isVideo(currentIndex) && MediaStreamingProvider.openForStreaming(parentActivity, currentAccount, (TLRPC.Document) pageBlocksAdapter.getMedia(currentIndex), pageBlocksAdapter.getParentObject())) {
+                            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && pageBlocksAdapter.isVideo(currentIndex) && MediaStreamingProvider.openForStreaming(parentActivity, currentAccount, (TLRPC.Document) pageBlocksAdapter.getMedia(currentIndex), pageBlocksAdapter.getParentObject())) {
                                 closePhoto(false, false);
                             } else {
                                 showDownloadAlert();
@@ -16222,6 +16222,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         }
         MessageObject.addUrlsByPattern(messageObject.isOutOwner(), message, true, 0, 0, true);
         MessageObject.addEntitiesToText(message, messageObject.messageOwner.translatedText.entities, messageObject.isOutOwner(), true, true, true);
+        AndroidUtilities.addVlessLinks(message);
         if (messageObject.isVideo()) {
             MessageObject.addUrlsByPattern(messageObject.isOutOwner(), message, true, 3, (int) messageObject.getDuration(), false);
         } else if (messageObject.isMusic() || messageObject.isVoice()) {

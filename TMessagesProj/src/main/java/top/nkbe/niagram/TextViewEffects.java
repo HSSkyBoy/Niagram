@@ -7,6 +7,8 @@ import android.graphics.Path;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffXfermode;
 import android.graphics.Rect;
+import android.graphics.Region;
+import android.os.Build;
 import android.text.Layout;
 import android.text.Spanned;
 import android.view.MotionEvent;
@@ -117,7 +119,11 @@ public class TextViewEffects extends LinkSpanDrawable.LinksTextView {
             Rect bounds = eff.getBounds();
             path.addRect(bounds.left + pl, bounds.top + pt, bounds.right + pl, bounds.bottom + pt, Path.Direction.CW);
         }
-        canvas.clipOutPath(path);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            canvas.clipOutPath(path);
+        } else {
+            canvas.clipPath(path, Region.Op.DIFFERENCE);
+        }
         updateAnimatedEmoji(false);
         super.onDraw(canvas);
         if (animatedEmojiDrawables != null) {

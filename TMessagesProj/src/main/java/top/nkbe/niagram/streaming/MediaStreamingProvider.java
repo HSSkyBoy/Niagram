@@ -7,6 +7,7 @@ import android.content.Intent;
 import android.database.Cursor;
 import android.database.MatrixCursor;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.ParcelFileDescriptor;
@@ -18,6 +19,7 @@ import android.system.OsConstants;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.RequiresApi;
 
 import androidx.media3.datasource.DataSource;
 import androidx.media3.datasource.DataSpec;
@@ -130,6 +132,9 @@ public class MediaStreamingProvider extends ContentProvider {
         if (!"r".equals(mode)) {
             throw new SecurityException("Can only open files for read");
         }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            throw new FileNotFoundException("Streaming requires Android 8.0 or higher");
+        }
         var callback = new StreamingProxyFileDescriptorCallback(uri);
         try {
             return storageManager.openProxyFileDescriptor(ParcelFileDescriptor.MODE_READ_ONLY, callback, callbackHandler);
@@ -154,6 +159,9 @@ public class MediaStreamingProvider extends ContentProvider {
     }
 
     public static boolean openForStreaming(Activity activity, int currentAccount, TLRPC.Document document, Object parent) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            return false;
+        }
         var uri = getStreamingUri(currentAccount, document, parent);
         if (uri == null) {
             return false;
@@ -165,6 +173,7 @@ public class MediaStreamingProvider extends ContentProvider {
         return true;
     }
 
+    @RequiresApi(Build.VERSION_CODES.O)
     private static class StreamingProxyFileDescriptorCallback extends ProxyFileDescriptorCallback {
         private long size;
         private final DataSource dataSource;

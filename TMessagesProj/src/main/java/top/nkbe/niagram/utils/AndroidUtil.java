@@ -276,6 +276,9 @@ public class AndroidUtil {
     }
 
     public static boolean isScreenHDR() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            return false;
+        }
         try {
             DisplayManager displayManager = (DisplayManager) ApplicationLoader.applicationContext.getSystemService(Context.DISPLAY_SERVICE);
             Display display = (displayManager != null) ? displayManager.getDisplay(DEFAULT_DISPLAY) : null;
