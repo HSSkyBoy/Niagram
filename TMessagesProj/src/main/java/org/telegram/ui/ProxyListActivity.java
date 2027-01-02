@@ -76,6 +76,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 
 import top.nkbe.niagram.helpers.LocalNetworkPermissionHelper;
 import top.nkbe.niagram.helpers.WebSocketHelper;
@@ -389,8 +390,7 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
         NotificationCenter.getGlobalInstance().addWeakObserver(this, NotificationCenter.proxyCheckDone);
         NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.didUpdateConnectionState);
 
-        final SharedPreferences preferences = MessagesController.getGlobalMainSettings();
-        useProxySettings = preferences.getBoolean("proxy_enabled", false) && !SharedConfig.proxyList.isEmpty();
+        useProxySettings = SharedConfig.isProxyEnabled();
         lastLocalNetworkPermissionGranted = LocalNetworkPermissionHelper.hasLocalNetworkPermission(ApplicationLoader.applicationContext);
 
         updateRows(true);
@@ -471,7 +471,17 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
                             SharedConfig.deleteProxy(info);
                         }
                     }
+                    useProxySettings = SharedConfig.isProxyEnabled();
+                    NotificationCenter.getGlobalInstance().removeObserver(ProxyListActivity.this, NotificationCenter.proxySettingsChanged);
+                    NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.proxySettingsChanged);
+                    NotificationCenter.getGlobalInstance().addWeakObserver(ProxyListActivity.this, NotificationCenter.proxySettingsChanged);
                     updateRows(true);
+                    if (listAdapter != null) {
+                        if (SharedConfig.currentProxy == null) {
+                            listAdapter.notifyItemChanged(useProxyRow, ListAdapter.PAYLOAD_CHECKED_CHANGED);
+                        }
+                        listAdapter.clearSelected();
+                    }
                 })
         );
         otherItem.addSubItem(na_menu_delete_unavailable, LocaleController.getString("DeleteUnavailableServer", R.string.DeleteUnavailableServer)).setOnClickListener((v) -> {
@@ -548,13 +558,20 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
                 ConnectionsManager.setProxySettings(useProxySettings, SharedConfig.currentProxy.settings);
                 if (useProxySettings) {
                     final ProxySettings selectedSettings = SharedConfig.currentProxy.settings;
+                    final boolean[] inCall = {true};
                     LocalNetworkPermissionHelper.ensurePermissionIfNeeded(getParentActivity(), selectedSettings, true, granted -> {
-                        if (Boolean.TRUE.equals(granted)) {
-                            lastLocalNetworkPermissionGranted = true;
+                        if (Boolean.TRUE.equals(granted)
+                                && !inCall[0]
+                                && SharedConfig.isProxyEnabled()
+                                && Objects.equals(SharedConfig.currentProxy.settings, selectedSettings)) {
+                            lastLocalNetworkPermissionGranted = LocalNetworkPermissionHelper.hasLocalNetworkPermission(
+                                    getParentActivity() != null ? getParentActivity() : ApplicationLoader.applicationContext
+                            );
                             ConnectionsManager.setProxySettings(true, selectedSettings);
                             checkProxyList(true);
                         }
                     });
+                    inCall[0] = false;
                 }
                 NotificationCenter.getGlobalInstance().removeObserver(ProxyListActivity.this, NotificationCenter.proxySettingsChanged);
                 NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.proxySettingsChanged);
@@ -610,13 +627,20 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
                 }
                 ConnectionsManager.setProxySettings(useProxySettings, SharedConfig.currentProxy.settings);
                 final ProxySettings selectedSettings = info.settings;
+                final boolean[] inCall = {true};
                 LocalNetworkPermissionHelper.ensurePermissionIfNeeded(getParentActivity(), selectedSettings, true, granted -> {
-                    if (Boolean.TRUE.equals(granted)) {
-                        lastLocalNetworkPermissionGranted = true;
+                    if (Boolean.TRUE.equals(granted)
+                            && !inCall[0]
+                            && SharedConfig.isProxyEnabled()
+                            && Objects.equals(SharedConfig.currentProxy.settings, selectedSettings)) {
+                        lastLocalNetworkPermissionGranted = LocalNetworkPermissionHelper.hasLocalNetworkPermission(
+                                getParentActivity() != null ? getParentActivity() : ApplicationLoader.applicationContext
+                        );
                         ConnectionsManager.setProxySettings(true, selectedSettings);
                         checkProxyList(true);
                     }
                 });
+                inCall[0] = false;
             } else if (position == proxyAddRow) {
                 presentFragment(new ProxySettingsActivity());
             } else if (position == deleteAllRow) {
@@ -630,7 +654,7 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
                             SharedConfig.deleteProxy(info);
                         }
                     }
-                    useProxySettings = false;
+                    useProxySettings = SharedConfig.isProxyEnabled();
                     NotificationCenter.getGlobalInstance().removeObserver(ProxyListActivity.this, NotificationCenter.proxySettingsChanged);
                     NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.proxySettingsChanged);
                     NotificationCenter.getGlobalInstance().addWeakObserver(ProxyListActivity.this, NotificationCenter.proxySettingsChanged);
@@ -913,6 +937,7 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
 
             updateRows(false);
         } else if (id == NotificationCenter.proxySettingsChanged) {
+            useProxySettings = SharedConfig.isProxyEnabled();
             updateRows(true);
         } else if (id == NotificationCenter.didUpdateConnectionState) {
             int state = ConnectionsManager.getInstance(account).getConnectionState();

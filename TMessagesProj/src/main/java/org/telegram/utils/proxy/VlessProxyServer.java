@@ -141,24 +141,57 @@ public final class VlessProxyServer {
     }
 
     private void handleClient(Socket clientSocket) {
+        final AtomicBoolean replied = new AtomicBoolean(false);
         try {
             clientSocket.setTcpNoDelay(true);
             clientSocket.setSoTimeout(HANDSHAKE_TIMEOUT_MS);
             InputStream clientIn = clientSocket.getInputStream();
             OutputStream clientOut = clientSocket.getOutputStream();
+            OutputStream handshakeOut = new OutputStream() {
+                private int written;
 
-            VlessProtocol.TargetAddress target = VlessProtocol.readSocks5Connect(clientIn, clientOut);
+                @Override
+                public void write(int b) throws IOException {
+                    if (written < 3) {
+                        written++;
+                        if (written > 2) {
+                            replied.set(true);
+                        }
+                    }
+                    clientOut.write(b);
+                }
+
+                @Override
+                public void write(byte[] b, int off, int len) throws IOException {
+                    if (written < 3 && len > 0) {
+                        if (len > 2 - written) {
+                            replied.set(true);
+                            written = 3;
+                        } else {
+                            written += len;
+                        }
+                    }
+                    clientOut.write(b, off, len);
+                }
+
+                @Override
+                public void flush() throws IOException {
+                    clientOut.flush();
+                }
+            };
+
+            VlessProtocol.TargetAddress target = VlessProtocol.readSocks5Connect(clientIn, handshakeOut);
             clientSocket.setSoTimeout(0);
             byte[] vlessHeader = VlessProtocol.encodeRequestHeader(config.uuidBytes, target);
 
             if (config.transport == VlessConfig.Transport.WS) {
-                handleWebSocket(clientSocket, clientIn, clientOut, vlessHeader);
+                handleWebSocket(clientSocket, clientIn, clientOut, vlessHeader, replied);
             } else {
-                handleStream(clientSocket, clientIn, clientOut, vlessHeader, config.transport == VlessConfig.Transport.HTTPUPGRADE);
+                handleStream(clientSocket, clientIn, clientOut, vlessHeader, config.transport == VlessConfig.Transport.HTTPUPGRADE, replied);
             }
         } catch (Throwable t) {
             try {
-                if (!clientSocket.isClosed()) {
+                if (!replied.get() && !clientSocket.isClosed()) {
                     VlessProtocol.sendSocks5Reply(clientSocket.getOutputStream(), (byte) 0x01);
                 }
             } catch (Throwable ignore) {
@@ -174,7 +207,8 @@ public final class VlessProxyServer {
             InputStream clientIn,
             OutputStream clientOut,
             byte[] vlessHeader,
-            boolean httpUpgrade
+            boolean httpUpgrade,
+            AtomicBoolean replied
     ) throws IOException {
         Socket upstream = null;
         try {
@@ -185,12 +219,15 @@ public final class VlessProxyServer {
             OutputStream upOut = upstream.getOutputStream();
 
             if (httpUpgrade) {
+                upstream.setSoTimeout(HANDSHAKE_TIMEOUT_MS);
                 performHttpUpgradeHandshake(upIn, upOut);
+                upstream.setSoTimeout(0);
             }
 
             upOut.write(vlessHeader);
             upOut.flush();
 
+            replied.set(true);
             VlessProtocol.sendSocks5Reply(clientOut, (byte) 0x00);
 
             final Socket finalUpstream = upstream;
@@ -281,19 +318,37 @@ public final class VlessProxyServer {
                 matched = b == '\r' ? 1 : 0;
             }
         }
+        if (matched != 4) {
+            throw new IOException("HTTPUpgrade response headers too large");
+        }
         String headers = new String(headerBuf.toByteArray(), StandardCharsets.ISO_8859_1);
         int lineEnd = headers.indexOf("\r\n");
         String statusLine = lineEnd >= 0 ? headers.substring(0, lineEnd) : headers;
-        if (!statusLine.contains(" 101 ")) {
+        if (!isHttp101StatusLine(statusLine)) {
             throw new IOException("HTTPUpgrade rejected: " + statusLine);
         }
+    }
+
+    private static boolean isHttp101StatusLine(String statusLine) {
+        if (statusLine.length() < 12 || !statusLine.startsWith("HTTP/1.")) {
+            return false;
+        }
+        char minor = statusLine.charAt(7);
+        if (minor != '0' && minor != '1') {
+            return false;
+        }
+        if (!statusLine.startsWith(" 101", 8)) {
+            return false;
+        }
+        return statusLine.length() == 12 || statusLine.charAt(12) == ' ';
     }
 
     private void handleWebSocket(
             Socket clientSocket,
             InputStream clientIn,
             OutputStream clientOut,
-            byte[] vlessHeader
+            byte[] vlessHeader,
+            AtomicBoolean replied
     ) throws IOException {
         String scheme = config.security == VlessConfig.Security.TLS ? "wss" : "ws";
         String urlHost = config.security == VlessConfig.Security.TLS
@@ -374,6 +429,7 @@ public final class VlessProxyServer {
             }
 
             synchronized (clientOutLock) {
+                replied.set(true);
                 VlessProtocol.sendSocks5Reply(clientOut, (byte) 0x00);
             }
 

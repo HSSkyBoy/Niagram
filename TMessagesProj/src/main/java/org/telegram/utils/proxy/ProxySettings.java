@@ -106,7 +106,7 @@ public final class ProxySettings {
         if (type == Type.VLESS) {
             return VlessConfig.isValidBasic(address, port, user, secret);
         }
-        return port > 0;
+        return port > 0 && port <= 65535;
     }
 
     public String getLink() {
@@ -301,12 +301,13 @@ public final class ProxySettings {
                 }
             } else if (scheme.equalsIgnoreCase("tg")) {
                 String url = uri.toString();
+                String lowerUrl = url.toLowerCase(Locale.ROOT);
 
-                if (url.startsWith("tg://socks") || url.startsWith("tg:socks")) {
+                if (lowerUrl.startsWith("tg://socks") || lowerUrl.startsWith("tg:socks")) {
                     type = Type.SOCKS5;
-                } else if (url.startsWith("tg://proxy") || url.startsWith("tg:proxy")) {
+                } else if (lowerUrl.startsWith("tg://proxy") || lowerUrl.startsWith("tg:proxy")) {
                     type = Type.MTPROTO;
-                } else if (url.startsWith("tg://webproxy") || url.startsWith("tg:webproxy")) {
+                } else if (lowerUrl.startsWith("tg://webproxy") || lowerUrl.startsWith("tg:webproxy")) {
                     type = Type.WEB;
                 } else {
                     return null;

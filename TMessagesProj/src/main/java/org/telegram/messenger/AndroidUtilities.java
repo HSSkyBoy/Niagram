@@ -21,6 +21,7 @@ import android.app.AppOpsManager;
 import android.app.Dialog;
 import android.app.KeyguardManager;
 import android.app.PictureInPictureParams;
+import android.content.ComponentName;
 import android.content.ContentResolver;
 import android.content.ContentUris;
 import android.content.Context;
@@ -31,6 +32,7 @@ import android.content.SharedPreferences;
 import android.content.pm.ActivityInfo;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.content.pm.Signature;
 import android.content.res.AssetFileDescriptor;
 import android.content.res.Configuration;
@@ -125,6 +127,7 @@ import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.annotation.DrawableRes;
 import androidx.annotation.NonNull;
@@ -155,6 +158,7 @@ import com.google.android.gms.tasks.Task;
 import org.telegram.PhoneFormat.PhoneFormat;
 import org.telegram.messenger.browser.Browser;
 import org.telegram.utils.proxy.ProxySettings;
+import org.telegram.utils.proxy.VlessConfig;
 import top.nkbe.niagram.helpers.LocalNetworkPermissionHelper;
 import org.telegram.messenger.utils.CustomHtml;
 import org.telegram.messenger.utils.DebugRecordingCanvas;
@@ -1455,8 +1459,11 @@ public class AndroidUtilities {
 
     @Deprecated // use addLinksSafe
     public static boolean addLinks(Spannable text, int mask, boolean internalOnly, boolean removeOldReplacements) {
-        if (text == null || containsUnsupportedCharacters(text.toString()) || mask == 0) {
+        if (text == null || mask == 0) {
             return false;
+        }
+        if (containsUnsupportedCharacters(text.toString())) {
+            return (mask & Linkify.WEB_URLS) != 0 && addVlessLinks(text);
         }
         URLSpan[] old = text.getSpans(0, text.length(), URLSpan.class);
         for (int i = old.length - 1; i >= 0; i--) {
@@ -1483,32 +1490,54 @@ public class AndroidUtilities {
             if (oldSpans != null && oldSpans.length > 0) {
                 for (int b = 0; b < oldSpans.length; b++) {
                     URLSpan o = oldSpans[b];
-                    text.removeSpan(o);
-
                     if (!(o instanceof URLSpanReplacement) || removeOldReplacements) {
                         text.removeSpan(o);
                     }
                 }
             }
             String url = link.url;
-            if (url != null) {
+            if (url != null && !isVlessUrl(url)) {
                 url = url.replaceAll("∕|⁄|%E2%81%84|%E2%88%95", "/");
             }
             if (Browser.isTonsitePunycode(url)) continue;
-            text.setSpan(new URLSpan(url), link.start, link.end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            text.setSpan(isVlessUrl(url) ? new URLSpanBrowser(url) : new URLSpan(url), link.start, link.end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         }
         return true;
     }
 
     private static final String VLESS_SCHEME = "vless://";
 
+    private static boolean isVlessUrl(String url) {
+        return url != null && url.regionMatches(true, 0, VLESS_SCHEME, 0, VLESS_SCHEME.length());
+    }
+
+    private static boolean isAsciiLetterOrDigit(char c) {
+        return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9');
+    }
+
     private static boolean isVlessPrefixAllowed(char c) {
-        return !Character.isLetterOrDigit(c) && c != '_' && c != '-' && c != '/' && c != ':' && c != '.';
+        return !isAsciiLetterOrDigit(c) && c != '_' && c != '-' && c != '/' && c != '.';
     }
 
     private static boolean isVlessStopChar(char c) {
         return Character.isWhitespace(c) || c == '\u00A0' || c == '\u200B'
+                || c == '\u200C' || c == '\u200D' || c == '\u200E' || c == '\u200F'
+                || c == '\uFEFF' || c == '\u2060'
                 || c == '<' || c == '>' || c == '"' || c == '\'' || c == '`';
+    }
+
+    private static boolean isClickableVlessCandidate(String candidate) {
+        if (candidate == null) {
+            return false;
+        }
+        try {
+            ProxySettings settings = ProxySettings.fromUri(Uri.parse(candidate));
+            if (settings != null && settings.isValid()) {
+                return true;
+            }
+        } catch (Exception ignore) {
+        }
+        return VlessConfig.looksLikeVlessLink(candidate);
     }
 
     private static boolean isVlessTrailingPunctuation(char c) {
@@ -1605,7 +1634,9 @@ public class AndroidUtilities {
             if (e <= start || s >= end) {
                 continue;
             }
-            if (s < start || e > end || isProtectedVlessSpan(span)) {
+            String url = span.getURL();
+            boolean isTelSpan = span.getClass() == URLSpan.class && url != null && url.regionMatches(true, 0, "tel:", 0, 4);
+            if (!isTelSpan && (s < start || e > end || isProtectedVlessSpan(span))) {
                 return false;
             }
             if (spansToRemove != null) {
@@ -1641,8 +1672,7 @@ public class AndroidUtilities {
                 continue;
             }
             String candidate = text.subSequence(start, end).toString();
-            ProxySettings settings = ProxySettings.fromUri(Uri.parse(candidate));
-            if (settings == null || !settings.isValid()) {
+            if (!isClickableVlessCandidate(candidate)) {
                 continue;
             }
             if (!canApplyVlessSpan(text, start, end, null)) {
@@ -1686,8 +1716,7 @@ public class AndroidUtilities {
                 continue;
             }
             String candidate = spannable.subSequence(start, end).toString();
-            ProxySettings settings = ProxySettings.fromUri(Uri.parse(candidate));
-            if (settings == null || !settings.isValid()) {
+            if (!isClickableVlessCandidate(candidate)) {
                 continue;
             }
             if (toRemove == null) {
@@ -1700,7 +1729,7 @@ public class AndroidUtilities {
             }
             if (toRemove.size() == 1) {
                 URLSpan only = toRemove.get(0);
-                if (only.getClass() == URLSpan.class
+                if (only.getClass() == URLSpanBrowser.class
                         && spannable.getSpanStart(only) == start
                         && spannable.getSpanEnd(only) == end
                         && candidate.equals(only.getURL())) {
@@ -1712,7 +1741,7 @@ public class AndroidUtilities {
             for (int i = 0; i < toRemove.size(); i++) {
                 spannable.removeSpan(toRemove.get(i));
             }
-            spannable.setSpan(new URLSpan(candidate), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            spannable.setSpan(new URLSpanBrowser(candidate), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             hasAny = true;
             count++;
         }
@@ -4986,11 +5015,77 @@ public class AndroidUtilities {
                     if (invoked) showProxyAlert(activity, proxySettings);
                     return true;
                 }
+                final String raw = data.toString();
+                if (VlessConfig.looksLikeVlessLink(raw)) {
+                    if (invoked) showUnsupportedVlessAlert(activity, raw);
+                    return true;
+                }
             }
         } catch (Exception ignore) {
 
         }
         return false;
+    }
+
+    public static void showUnsupportedVlessAlert(Activity activity, final String uriString) {
+        if (activity == null || activity.isFinishing() || TextUtils.isEmpty(uriString)) {
+            return;
+        }
+        String reason = VlessConfig.describeUnsupportedReason(uriString);
+        String message = TextUtils.isEmpty(reason)
+                ? getString(R.string.UseProxyVlessUnsupportedMessage)
+                : formatString(R.string.UseProxyVlessUnsupportedMessageReason, reason);
+        AlertDialog.Builder builder = new AlertDialog.Builder(activity);
+        builder.setTitle(getString(R.string.UseProxyVlessUnsupportedTitle));
+        builder.setMessage(message);
+        builder.setPositiveButton(getString(R.string.OpenInExternalApp), (di, w) -> openExternalVlessLink(activity, uriString));
+        builder.setNegativeButton(getString(R.string.CopyLink), (di, w) -> {
+            if (addToClipboard(uriString)) {
+                Toast.makeText(activity, getString(R.string.LinkCopied), Toast.LENGTH_SHORT).show();
+            }
+        });
+        builder.setNeutralButton(getString(R.string.Cancel), null);
+        builder.show();
+    }
+
+    private static void openExternalVlessLink(Activity activity, String uriString) {
+        try {
+            String normalized = isVlessUrl(uriString)
+                    ? VLESS_SCHEME + uriString.substring(VLESS_SCHEME.length())
+                    : uriString;
+            Uri uri = Uri.parse(normalized);
+            Intent intent = new Intent(Intent.ACTION_VIEW, uri);
+            intent.addCategory(Intent.CATEGORY_DEFAULT);
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+                String selfPackage = activity.getPackageName();
+                List<ResolveInfo> resolved = activity.getPackageManager().queryIntentActivities(intent, 0);
+                boolean hasExternal = false;
+                if (resolved != null) {
+                    for (ResolveInfo info : resolved) {
+                        if (info.activityInfo != null && !TextUtils.isEmpty(info.activityInfo.packageName)
+                                && !selfPackage.equals(info.activityInfo.packageName)) {
+                            hasExternal = true;
+                            break;
+                        }
+                    }
+                }
+                if (!hasExternal) {
+                    Toast.makeText(activity, getString(R.string.UseProxyVlessNoExternalApp), Toast.LENGTH_SHORT).show();
+                    return;
+                }
+            }
+            // Android 11+ omits <data android:scheme="vless"/> from <queries>, so pass
+            // EXTRA_EXCLUDE_COMPONENTS directly to the system chooser instead of pre-filtering.
+            Intent chooser = Intent.createChooser(intent, getString(R.string.OpenInExternalApp));
+            chooser.putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, new ComponentName[]{
+                    new ComponentName(activity, LaunchActivity.class)
+            });
+            activity.startActivity(chooser);
+        } catch (Exception e) {
+            FileLog.e(e);
+            Toast.makeText(activity, getString(R.string.UseProxyVlessNoExternalApp), Toast.LENGTH_SHORT).show();
+        }
     }
 
     public static float getAnimatorDurationScale() {
@@ -5880,6 +5975,27 @@ public class AndroidUtilities {
     public static boolean checkHostForPunycode(String url) {
         if (url == null) {
             return false;
+        }
+        if (url.length() > 2 && url.charAt(0) == '[' && url.charAt(url.length() - 1) == ']') {
+            boolean validIpv6 = true;
+            boolean hasColon = false;
+            for (int a = 1, N = url.length() - 1; a < N; a++) {
+                char ch = url.charAt(a);
+                if (ch == ':') {
+                    hasColon = true;
+                    continue;
+                }
+                if (ch == '.' || (ch >= '0' && ch <= '9')
+                        || (ch >= 'a' && ch <= 'f')
+                        || (ch >= 'A' && ch <= 'F')) {
+                    continue;
+                }
+                validIpv6 = false;
+                break;
+            }
+            if (validIpv6 && hasColon) {
+                return false;
+            }
         }
         boolean hasLatin = false;
         boolean hasNonLatin = false;

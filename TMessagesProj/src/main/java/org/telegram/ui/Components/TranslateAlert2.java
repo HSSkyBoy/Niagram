@@ -399,6 +399,7 @@ public class TranslateAlert2 extends BottomSheet implements NotificationCenter.N
                     TLRPC.TL_textWithEntities text = preprocess(textWithEntities, res);
                     CharSequence translated = SpannableStringBuilder.valueOf(text.text);
                     MessageObject.addEntitiesToText(translated, text.entities, false, true, false, false);
+                    AndroidUtilities.addVlessLinks(translated);
                     translated = preprocessText(translated);
                     textView.setText(translated);
                     adapter.updateMainView(textViewContainer);
@@ -442,6 +443,7 @@ public class TranslateAlert2 extends BottomSheet implements NotificationCenter.N
                     TLRPC.TL_textWithEntities text = preprocess(textWithEntities, ((TLGen_messages_TranslatedText) res).result.get(0));
                     CharSequence translated = SpannableStringBuilder.valueOf(text.text);
                     MessageObject.addEntitiesToText(translated, text.entities, false, true, false, false);
+                    AndroidUtilities.addVlessLinks(translated);
                     translated = preprocessText(translated);
                     textView.setText(translated);
                     adapter.updateMainView(textViewContainer);

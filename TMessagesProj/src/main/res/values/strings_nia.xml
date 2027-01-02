@@ -1062,4 +1062,8 @@
     <string name="UseProxyVlessParams">Parameters (optional, e.g. type=ws&amp;security=tls&amp;path=/ws)</string>
     <string name="UseProxyVlessRemark">Remark</string>
     <string name="UseProxyVlessInfo">Supports basic VLESS (TCP / WS / HTTPUpgrade with TLS or None). Copy a vless:// link to paste and fill automatically. REALITY and Vision are not supported.</string>
+    <string name="UseProxyVlessUnsupportedTitle">Unsupported VLESS Link</string>
+    <string name="UseProxyVlessUnsupportedMessage">Niagram\'s built-in VLESS engine currently supports TCP, WS, and HTTPUpgrade (with None or TLS security). You can copy this link or open it in another proxy app.</string>
+    <string name="UseProxyVlessUnsupportedMessageReason">Unsupported parameter: %1$s\n\nNiagram\'s built-in VLESS engine currently supports TCP, WS, and HTTPUpgrade (with None or TLS security). You can copy this link or open it in another proxy app.</string>
+    <string name="UseProxyVlessNoExternalApp">No external app found to open vless:// links.</string>
 </resources>

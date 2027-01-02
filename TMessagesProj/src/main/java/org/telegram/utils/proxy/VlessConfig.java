@@ -144,7 +144,7 @@ public final class VlessConfig {
         String remark = "";
         int hashIdx = rest.indexOf('#');
         if (hashIdx >= 0) {
-            remark = urlDecode(rest.substring(hashIdx + 1));
+            remark = percentDecode(rest.substring(hashIdx + 1));
             rest = rest.substring(0, hashIdx);
         }
 
@@ -165,12 +165,119 @@ public final class VlessConfig {
             rest = rest.substring(0, slashIdx);
         }
 
-        int atIdx = rest.lastIndexOf('@');
-        if (atIdx <= 0 || atIdx >= rest.length() - 1) {
+        ParsedAuthority authority = parseAuthority(rest, false);
+        if (authority == null) {
             return null;
         }
-        String rawUuid = urlDecode(rest.substring(0, atIdx));
-        String hostPort = rest.substring(atIdx + 1).trim();
+        String rawUuid = percentDecode(authority.user);
+        return fromParams(authority.host, authority.port, rawUuid, query, remark);
+    }
+
+    /**
+     * Returns true iff {@code uriString} has a syntactically valid {@code vless://user@host:port}
+     * authority (including bracketed IPv6) with no whitespace in the authority part, without
+     * rejecting unsupported modes such as REALITY, XTLS Vision flows, gRPC, or XHTTP.
+     */
+    public static boolean looksLikeVlessLink(String uriString) {
+        if (uriString == null) {
+            return false;
+        }
+        String s = uriString.trim();
+        if (s.length() < 10 || !s.regionMatches(true, 0, "vless://", 0, 8)) {
+            return false;
+        }
+        String rest = s.substring(8);
+
+        int hashIdx = rest.indexOf('#');
+        if (hashIdx >= 0) {
+            rest = rest.substring(0, hashIdx);
+        }
+
+        int queryIdx = rest.indexOf('?');
+        if (queryIdx >= 0) {
+            rest = rest.substring(0, queryIdx);
+        }
+
+        int slashIdx = rest.indexOf('/');
+        if (slashIdx >= 0) {
+            if (!rest.substring(slashIdx + 1).isEmpty()) {
+                return false;
+            }
+            rest = rest.substring(0, slashIdx);
+        }
+
+        return parseAuthority(rest, true) != null;
+    }
+
+    /**
+     * Returns a short non-null diagnostic for unsupported VLESS query options
+     * (e.g. {@code "security=reality"}, {@code "flow=xtls-rprx-vision"}, {@code "type=grpc"}),
+     * or {@code ""} if the link is supported or the reason is unknown.
+     */
+    public static String describeUnsupportedReason(String uriString) {
+        if (uriString == null) {
+            return "";
+        }
+        String s = uriString.trim();
+        if (s.length() < 10 || !s.regionMatches(true, 0, "vless://", 0, 8)) {
+            return "";
+        }
+        if (parseUri(s) != null) {
+            return "";
+        }
+        String rest = s.substring(8);
+        int hashIdx = rest.indexOf('#');
+        if (hashIdx >= 0) {
+            rest = rest.substring(0, hashIdx);
+        }
+        int queryIdx = rest.indexOf('?');
+        if (queryIdx < 0) {
+            return "";
+        }
+        Map<String, String> params = parseQuery(rest.substring(queryIdx + 1));
+
+        String security = trimLower(params.get("security"));
+        if (!security.isEmpty() && !"none".equals(security) && !"tls".equals(security)) {
+            return "security=" + security;
+        }
+        String flow = trim(params.get("flow"));
+        if (!flow.isEmpty()) {
+            return "flow=" + flow;
+        }
+        String type = trimLower(params.get("type"));
+        if (!type.isEmpty() && !"tcp".equals(type) && !"raw".equals(type)
+                && !"ws".equals(type) && !"httpupgrade".equals(type)) {
+            return "type=" + type;
+        }
+        String encryption = trimLower(params.get("encryption"));
+        if (!encryption.isEmpty() && !"none".equals(encryption)) {
+            return "encryption=" + encryption;
+        }
+        return "";
+    }
+
+    private static final class ParsedAuthority {
+        final String user;
+        final String host;
+        final int port;
+
+        ParsedAuthority(String user, String host, int port) {
+            this.user = user;
+            this.host = host;
+            this.port = port;
+        }
+    }
+
+    private static ParsedAuthority parseAuthority(String authority, boolean rejectWhitespace) {
+        if (rejectWhitespace && containsWhitespace(authority)) {
+            return null;
+        }
+        int atIdx = authority.lastIndexOf('@');
+        if (atIdx <= 0 || atIdx >= authority.length() - 1) {
+            return null;
+        }
+        String user = authority.substring(0, atIdx);
+        String hostPort = authority.substring(atIdx + 1).trim();
 
         String host;
         String portStr;
@@ -194,13 +301,29 @@ public final class VlessConfig {
             portStr = hostPort.substring(colonIdx + 1);
         }
 
+        if (host.trim().isEmpty()) {
+            return null;
+        }
+        String trimmedPort = portStr.trim();
+        if (trimmedPort.isEmpty()) {
+            return null;
+        }
+        for (int i = 0; i < trimmedPort.length(); i++) {
+            char c = trimmedPort.charAt(i);
+            if (c < '0' || c > '9') {
+                return null;
+            }
+        }
         int port;
         try {
-            port = Integer.parseInt(portStr.trim());
+            port = Integer.parseInt(trimmedPort);
         } catch (NumberFormatException e) {
             return null;
         }
-        return fromParams(host, port, rawUuid, query, remark);
+        if (port <= 0 || port > 65535) {
+            return null;
+        }
+        return new ParsedAuthority(user, host, port);
     }
 
     public static VlessConfig fromParams(String address, int port, String rawUuid, String paramsQuery, String remark) {
@@ -256,9 +379,18 @@ public final class VlessConfig {
             return null;
         }
 
-        String sni = trim(params.get("sni"));
-        String httpHost = trim(params.get("host"));
-        String path = trim(params.get("path"));
+        String rawSni = params.get("sni");
+        String rawHttpHost = params.get("host");
+        String rawPath = params.get("path");
+        if (containsCrlf(rawSni) || containsCrlf(rawHttpHost) || containsCrlf(rawPath)) {
+            return null;
+        }
+        String sni = trim(rawSni);
+        String httpHost = trim(rawHttpHost);
+        String path = trim(rawPath);
+        if (containsWhitespace(sni) || containsWhitespace(httpHost) || containsWhitespace(path)) {
+            return null;
+        }
         if (transport == Transport.WS || transport == Transport.HTTPUPGRADE) {
             if (path.isEmpty()) {
                 path = "/";
@@ -465,6 +597,17 @@ public final class VlessConfig {
         sb.append(urlEncode(key)).append('=').append(urlEncode(value));
     }
 
+    private static String percentDecode(String value) {
+        if (value == null || value.isEmpty()) {
+            return value == null ? "" : value;
+        }
+        try {
+            return URLDecoder.decode(value.replace("+", "%2B"), StandardCharsets.UTF_8.name());
+        } catch (Exception e) {
+            return value;
+        }
+    }
+
     private static String urlDecode(String value) {
         try {
             return URLDecoder.decode(value, StandardCharsets.UTF_8.name());
@@ -487,6 +630,19 @@ public final class VlessConfig {
 
     private static String trimLower(String value) {
         return value == null ? "" : value.trim().toLowerCase(Locale.ROOT);
+    }
+
+    private static boolean containsCrlf(String value) {
+        if (value == null) {
+            return false;
+        }
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            if (c == '\r' || c == '\n') {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static boolean containsWhitespace(String value) {

@@ -853,6 +853,7 @@ public class FeedItemCell extends FrameLayout implements ItemOptions.ScrimView {
         if (!TextUtils.isEmpty(postString)) {
             SpannableStringBuilder text = new SpannableStringBuilder(postString);
             MessageObject.addEntitiesToText(text, postEntities, false, true, false, false);
+            AndroidUtilities.addVlessLinks(text);
             bodyText = text;
         } else if (!serviceLabel || media.isEmpty()) {
             bodyText = message.messageText;

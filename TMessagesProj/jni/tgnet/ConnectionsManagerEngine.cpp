@@ -222,11 +222,32 @@ void ConnectionsManager::engineCollectAddresses(Datacenter *datacenter, bool med
     }
 }
 
-static std::string engineNormalizeProxyHost(const std::string &address) {
-    if (address.size() >= 2 && address.front() == '[' && address.back() == ']') {
-        return address.substr(1, address.size() - 2);
+static std::string engineTrimAsciiWhitespace(const std::string &value) {
+    size_t start = 0;
+    while (start < value.size()) {
+        unsigned char c = static_cast<unsigned char>(value[start]);
+        if (c != ' ' && c != '\t' && c != '\n' && c != '\r' && c != '\v' && c != '\f') {
+            break;
+        }
+        start++;
     }
-    return address;
+    size_t end = value.size();
+    while (end > start) {
+        unsigned char c = static_cast<unsigned char>(value[end - 1]);
+        if (c != ' ' && c != '\t' && c != '\n' && c != '\r' && c != '\v' && c != '\f') {
+            break;
+        }
+        end--;
+    }
+    return value.substr(start, end - start);
+}
+
+static std::string engineNormalizeProxyHost(const std::string &address) {
+    std::string trimmed = engineTrimAsciiWhitespace(address);
+    if (trimmed.size() >= 2 && trimmed.front() == '[' && trimmed.back() == ']') {
+        return engineTrimAsciiWhitespace(trimmed.substr(1, trimmed.size() - 2));
+    }
+    return trimmed;
 }
 
 static void engineFillProxy(MTProxy &proxy, const std::string &address, uint16_t port, const std::string &username, const std::string &password, const std::string &secret, EngineSetupStorage &storage) {
@@ -267,9 +288,10 @@ void ConnectionsManager::engineFillEnvironment(MTEnvironment &environment, std::
     environment.lang_pack = engineString(strings.back());
     strings.push_back(currentLangCode.empty() ? "en" : currentLangCode);
     environment.lang_code = engineString(strings.back());
-    if (!proxyAddress.empty() && !proxySecret.empty()) {
+    std::string normalizedProxyHost = engineNormalizeProxyHost(proxyAddress);
+    if (!normalizedProxyHost.empty() && !proxySecret.empty()) {
         environment.has_proxy = 1;
-        strings.push_back(engineNormalizeProxyHost(proxyAddress));
+        strings.push_back(normalizedProxyHost);
         environment.proxy_address = engineString(strings.back());
         environment.proxy_port = proxyPort;
     }
@@ -281,7 +303,7 @@ void ConnectionsManager::engineFillEnvironment(MTEnvironment &environment, std::
     *params = buffer;
     // What initConnection carries, so the engine sends it again when any of it changes.
     std::string hash = std::to_string(currentVersion) + "|" + std::to_string(currentLayer) + "|" + currentLangCode + "|" + currentSystemLangCode + "|" +
-                       currentRegId + "|" + proxyAddress + ":" + std::to_string(proxyPort) + "|" + std::to_string(currentDeviceTimezone) + "|" +
+                       currentRegId + "|" + normalizedProxyHost + ":" + std::to_string(proxyPort) + "|" + std::to_string(currentDeviceTimezone) + "|" +
                        std::to_string(currentPerformanceClass) + "|" + (cdn ? "cdn" : "");
     uint8_t digest[SHA256_DIGEST_LENGTH];
     SHA256((const uint8_t *) hash.data(), hash.size(), digest);

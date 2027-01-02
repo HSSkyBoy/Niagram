@@ -53,6 +53,7 @@ import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.BubbleActivity;
 import org.telegram.ui.LaunchActivity;
 import org.telegram.utils.proxy.ProxySettings;
+import org.telegram.utils.proxy.VlessConfig;
 
 import java.lang.ref.WeakReference;
 import java.net.IDN;
@@ -801,7 +802,7 @@ public class Browser {
             return true;
         } else if ("vless".equalsIgnoreCase(uri.getScheme())) {
             ProxySettings proxySettings = ProxySettings.fromUri(uri);
-            return proxySettings != null && proxySettings.isValid();
+            return (proxySettings != null && proxySettings.isValid()) || VlessConfig.looksLikeVlessLink(uri.toString());
         } else if ("telegram.dog".equals(host)) {
             String path = uri.getPath();
             if (path != null && path.length() > 1) {

@@ -260,6 +260,7 @@ class ChatMessagePoll {
             questionText = MessageObject.replaceAnimatedEmoji(questionText, title.entities, Theme.chat_audioTitlePaint.getFontMetricsInt(), true);
             MessageObject.addEntitiesToText(questionText, title.entities, cell.currentMessageObject.isOutOwner(), false, false, false);
         }
+        AndroidUtilities.addVlessLinks(questionText);
         cell.titleLayout = new StaticLayout(questionText, Theme.chat_audioTitlePaint, maxWidth + dp(2) - cell.getExtraTextX() * 2, Layout.Alignment.ALIGN_NORMAL, 1.0f, 0.0f, false);
         cell.animatedEmojiPollQuestion = AnimatedEmojiSpan.update(AnimatedEmojiDrawable.CACHE_TYPE_MESSAGES, cell, false, cell.animatedEmojiPollQuestion, cell.titleLayout);
         boolean titleRtl = false;
@@ -471,6 +472,7 @@ class ChatMessagePoll {
                     answerText = MessageObject.replaceAnimatedEmoji(answerText, pollAnswer.text.entities, Theme.chat_audioPerformerPaint.getFontMetricsInt(), true, 1.2f, emojisCount);
                     MessageObject.addEntitiesToText(answerText, pollAnswer.text.entities, cell.currentMessageObject.isOutOwner(), false, false, false);
                 }
+                AndroidUtilities.addVlessLinks(answerText);
                 emojisCount += (answerText instanceof Spannable ? ((Spannable) answerText).getSpans(0, answerText.length(), Emoji.EmojiSpan.class).length + ((Spannable) answerText).getSpans(0, answerText.length(), AnimatedEmojiSpan.class).length : 0);
 
                 PollButton prevButton = null;
@@ -654,6 +656,7 @@ class ChatMessagePoll {
                     answerText = MessageObject.replaceAnimatedEmoji(answerText, task.title.entities, Theme.chat_audioPerformerPaint.getFontMetricsInt(), true, 1.2f, emojisCount);
                     MessageObject.addEntitiesToText(answerText, task.title.entities, cell.currentMessageObject.isOutOwner(), false, false, false);
                 }
+                AndroidUtilities.addVlessLinks(answerText);
                 emojisCount += (answerText instanceof Spannable ? ((Spannable) answerText).getSpans(0, answerText.length(), Emoji.EmojiSpan.class).length + ((Spannable) answerText).getSpans(0, answerText.length(), AnimatedEmojiSpan.class).length : 0);
 
                 PollButton prevButton = null;

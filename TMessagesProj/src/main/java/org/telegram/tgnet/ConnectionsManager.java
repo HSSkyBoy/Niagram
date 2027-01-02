@@ -770,6 +770,9 @@ public class ConnectionsManager extends BaseController {
 
     public long checkProxy(ProxySettings settings, RequestTimeDelegate requestTimeDelegate) {
         if (settings == null || !settings.isValid()) {
+            if (requestTimeDelegate != null) {
+                requestTimeDelegate.run(-1);
+            }
             return 0;
         }
         if (WebSocketHelper.proxyServer.equals(settings.getAddress())) {

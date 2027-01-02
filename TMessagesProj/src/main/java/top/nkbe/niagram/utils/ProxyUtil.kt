@@ -402,10 +402,12 @@ object ProxyUtil {
 
             it.forEach { line ->
 
-                if (line.startsWith("tg://proxy") ||
-                    line.startsWith("tg://socks") ||
-                    line.startsWith("https://t.me/proxy") ||
-                    line.startsWith("https://t.me/socks") ||
+                if (line.startsWith("tg://proxy", ignoreCase = true) ||
+                    line.startsWith("tg://socks", ignoreCase = true) ||
+                    line.startsWith("tg:proxy", ignoreCase = true) ||
+                    line.startsWith("tg:socks", ignoreCase = true) ||
+                    line.startsWith("https://t.me/proxy", ignoreCase = true) ||
+                    line.startsWith("https://t.me/socks", ignoreCase = true) ||
                     line.startsWith("vless://", ignoreCase = true)) {
 
                     runCatching { proxies.add(SharedConfig.ProxyInfo.fromUrl(line)) }.onFailure {
@@ -430,10 +432,12 @@ object ProxyUtil {
 
                     str.forEach { line ->
 
-                        if (line.startsWith("tg://proxy") ||
-                            line.startsWith("tg://socks") ||
-                            line.startsWith("https://t.me/proxy") ||
-                            line.startsWith("https://t.me/socks") ||
+                        if (line.startsWith("tg://proxy", ignoreCase = true) ||
+                            line.startsWith("tg://socks", ignoreCase = true) ||
+                            line.startsWith("tg:proxy", ignoreCase = true) ||
+                            line.startsWith("tg:socks", ignoreCase = true) ||
+                            line.startsWith("https://t.me/proxy", ignoreCase = true) ||
+                            line.startsWith("https://t.me/socks", ignoreCase = true) ||
                             line.startsWith("vless://", ignoreCase = true)) {
 
                             runCatching { proxies.add(SharedConfig.ProxyInfo.fromUrl(line)) }.onFailure {

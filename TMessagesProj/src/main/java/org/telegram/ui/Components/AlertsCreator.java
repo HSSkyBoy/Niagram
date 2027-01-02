@@ -1938,8 +1938,11 @@ public class AlertsCreator {
     }
 
     private static boolean checkInternalBotApp(String url) {
+        if (url == null) {
+            return false;
+        }
         String path = Uri.parse(url).getPath();
-        return path.matches("^/\\w*/[^\\d]*(?:\\?startapp=.*?|)$");
+        return path != null && path.matches("^/\\w*/[^\\d]*(?:\\?startapp=.*?|)$");
     }
 
     public static AlertDialog createSupportAlert(BaseFragment fragment, Theme.ResourcesProvider resourcesProvider) {

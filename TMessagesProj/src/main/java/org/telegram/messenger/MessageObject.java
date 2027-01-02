@@ -6585,6 +6585,7 @@ public class MessageObject {
         if (text == null || text.text == null) return "";
         CharSequence taskText = new SpannableStringBuilder(text.text);
         addEntitiesToText(taskText, text.entities, out, false, photoViewer, false);
+        AndroidUtilities.addVlessLinks(taskText);
         taskText = Emoji.replaceEmoji(taskText, paint.getFontMetricsInt(), false);
         taskText = replaceAnimatedEmoji(taskText, text.entities, paint.getFontMetricsInt());
         return taskText;
@@ -6608,6 +6609,7 @@ public class MessageObject {
                 }
             }
         }
+        AndroidUtilities.addVlessLinks(out);
         return out;
     }
     public static boolean isBlueBlock(TL_iv.PageBlock block) {
@@ -8190,6 +8192,7 @@ public class MessageObject {
             quizExplanation = Emoji.replaceEmoji(text, Theme.chat_explanationTextPaint.getFontMetricsInt(), false);
             quizExplanation = replaceAnimatedEmoji(quizExplanation, entities, Theme.chat_explanationTextPaint.getFontMetricsInt(), false);
             addEntitiesToText(quizExplanation, entities, isOutOwner(), true, false, false);
+            AndroidUtilities.addVlessLinks(quizExplanation);
         } else {
             quizExplanation = null;
         }
@@ -14061,6 +14064,7 @@ public class MessageObject {
 //        if (factCheckText == null) {
             SpannableStringBuilder stringBuilder = new SpannableStringBuilder(factCheck.text.text);
             addEntitiesToText(stringBuilder, factCheck.text.entities, isOutOwner(), false, false, false);
+            AndroidUtilities.addVlessLinks(stringBuilder);
             factCheckText = stringBuilder;
 //        }
         return factCheckText;

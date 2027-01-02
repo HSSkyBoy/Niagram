@@ -1040,4 +1040,8 @@
     <string name="UseProxyVlessParams">參數（選填，如 type=ws&amp;security=tls&amp;path=/ws）</string>
     <string name="UseProxyVlessRemark">備註</string>
     <string name="UseProxyVlessInfo">支援基礎 VLESS（TCP / WS / HTTPUpgrade，搭配 TLS 或無加密）。複製 vless:// 連結即可於此一鍵貼上填入。暫不支援 REALITY 與 Vision。</string>
+    <string name="UseProxyVlessUnsupportedTitle">暫不支援的 VLESS 連結</string>
+    <string name="UseProxyVlessUnsupportedMessage">Niagram 內建的 VLESS 引擎目前僅支援 TCP、WS 與 HTTPUpgrade（無加密或 TLS）。您可以複製此連結，或在外部代理應用程式中開啟。</string>
+    <string name="UseProxyVlessUnsupportedMessageReason">暫不支援的參數：%1$s\n\nNiagram 內建的 VLESS 引擎目前僅支援 TCP、WS 與 HTTPUpgrade（無加密或 TLS）。您可以複製此連結，或在外部代理應用程式中開啟。</string>
+    <string name="UseProxyVlessNoExternalApp">找不到可開啟 vless:// 連結的外部應用程式。</string>
 </resources>

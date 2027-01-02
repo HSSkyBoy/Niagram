@@ -505,16 +505,10 @@ public class SharedConfig {
             Uri lnk = Uri.parse(url);
             if (lnk == null) throw new IllegalArgumentException(url);
             ProxySettings parsed = ProxySettings.fromUri(lnk);
-            if (parsed != null && parsed.isValid()) {
-                return new ProxyInfo(parsed);
+            if (parsed == null || !parsed.isValid()) {
+                throw new IllegalArgumentException(url);
             }
-            return new ProxyInfo(
-                    lnk.getQueryParameter("server"),
-                    Utilities.parseInt(lnk.getQueryParameter("port")),
-                    lnk.getQueryParameter("user"),
-                    lnk.getQueryParameter("pass"),
-                    lnk.getQueryParameter("secret")
-            );
+            return new ProxyInfo(parsed);
         }
     }
 

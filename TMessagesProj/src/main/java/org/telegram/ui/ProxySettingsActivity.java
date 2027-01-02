@@ -79,11 +79,10 @@ import org.telegram.ui.Components.SectionsScrollView;
 
 import top.nkbe.niagram.helpers.LocalNetworkPermissionHelper;
 
-import java.io.UnsupportedEncodingException;
-import java.net.URLDecoder;
 import java.net.URLEncoder;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.Objects;
 
 public class ProxySettingsActivity extends BaseFragment {
 
@@ -242,8 +241,7 @@ public class ProxySettingsActivity extends BaseFragment {
                     SharedPreferences.Editor editor = preferences.edit();
                     boolean enabled;
                     if (addingNewProxy) {
-                        SharedConfig.addProxy(currentProxyInfo);
-                        SharedConfig.currentProxy = currentProxyInfo;
+                        SharedConfig.currentProxy = SharedConfig.addProxy(currentProxyInfo);
                         editor.putBoolean("proxy_enabled", true);
                         enabled = true;
                     } else {
@@ -258,16 +256,21 @@ public class ProxySettingsActivity extends BaseFragment {
 
                     if ((addingNewProxy || SharedConfig.currentProxy == currentProxyInfo) && enabled) {
                         final ProxySettings savedSettings = currentProxyInfo.settings;
+                        final boolean[] inCall = {true};
                         LocalNetworkPermissionHelper.ensurePermissionIfNeeded(
                             LaunchActivity.instance != null ? LaunchActivity.instance : getParentActivity(),
                             savedSettings,
                             true,
                             granted -> {
-                                if (Boolean.TRUE.equals(granted)) {
+                                if (Boolean.TRUE.equals(granted)
+                                        && !inCall[0]
+                                        && SharedConfig.isProxyEnabled()
+                                        && Objects.equals(SharedConfig.currentProxy.settings, savedSettings)) {
                                     ConnectionsManager.setProxySettings(true, savedSettings);
                                 }
                             }
                         );
+                        inCall[0] = false;
                     }
 
                     NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.proxySettingsChanged);
@@ -545,15 +548,7 @@ public class ProxySettingsActivity extends BaseFragment {
                     }
 
                     if (!TextUtils.isEmpty(field)) {
-                        if (pasteType == ProxySettings.Type.VLESS && i == FIELD_SECRET) {
-                            inputFields[i].setText(field);
-                        } else {
-                            try {
-                                inputFields[i].setText(URLDecoder.decode(field, "UTF-8"));
-                            } catch (UnsupportedEncodingException e) {
-                                inputFields[i].setText(field);
-                            }
-                        }
+                        inputFields[i].setText(field);
                     } else {
                         inputFields[i].setText(null);
                     }
