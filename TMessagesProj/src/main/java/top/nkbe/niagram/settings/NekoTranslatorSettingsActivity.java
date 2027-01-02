@@ -235,11 +235,9 @@ public class NekoTranslatorSettingsActivity extends BaseNekoXSettingsActivity {
 
     private ListAdapter listAdapter;
     private int oldLlmProvider;
-    private final boolean isAutoTranslateEnabled;
 
     public NekoTranslatorSettingsActivity() {
         initialTranslationProvider = NyaConfig.translationProvider.Int();
-        isAutoTranslateEnabled = NyaConfig.INSTANCE.getTelegramUIAutoTranslate().Bool();
         oldLlmProvider = NyaConfig.INSTANCE.getLlmProviderPreset().Int();
         rebuildRowsForLlmProvider(oldLlmProvider);
         checkContextRows();
@@ -420,15 +418,10 @@ public class NekoTranslatorSettingsActivity extends BaseNekoXSettingsActivity {
                 int provider = NyaConfig.translationProvider.Int();
                 if (provider == Translator.providerTelegram) {
                     boolean isRealPremium = UserConfig.getInstance(currentAccount).isPremium();
-                    if (isAutoTranslateEnabled && !isRealPremium) {
-                        NyaConfig.INSTANCE.getTelegramUIAutoTranslate().setConfigBool(false);
-                        listAdapter.notifyItemChanged(cellGroup.rows.indexOf(useTelegramUIAutoTranslateRow));
+                    if (NyaConfig.INSTANCE.getTelegramUIAutoTranslate().Bool() && !isRealPremium) {
                         BulletinFactory.of(this).createSimpleBulletin(R.raw.info, getString(R.string.LoginEmailResetPremiumRequiredTitle)).show();
                         AndroidUtil.showInputError(((ConfigCellTextCheck) useTelegramUIAutoTranslateRow).cell);
                     }
-                } else {
-                    NyaConfig.INSTANCE.getTelegramUIAutoTranslate().setConfigBool(isAutoTranslateEnabled);
-                    listAdapter.notifyItemChanged(cellGroup.rows.indexOf(useTelegramUIAutoTranslateRow));
                 }
                 checkTranslationKeyRows();
                 listAdapter.notifyItemChanged(position);

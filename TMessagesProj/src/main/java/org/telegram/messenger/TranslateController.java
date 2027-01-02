@@ -106,6 +106,9 @@ public class TranslateController extends BaseController {
     }
 
     public boolean isFeatureAvailable(long dialogId) {
+        if (NyaConfig.translationProvider.Int() == Translator.providerTelegram && !getUserConfig().isPremium()) {
+            return hasDialogAccess(dialogId);
+        }
         return NyaConfig.INSTANCE.getTelegramUIAutoTranslate().Bool() && hasDialogAccess(dialogId);
     }
 
@@ -1164,7 +1167,6 @@ public class TranslateController extends BaseController {
                 }
             }), err -> AndroidUtilities.runOnUIThread(() -> {
                 messageObject.messageOwner.originalLanguage = UNKNOWN_LANGUAGE;
-                getMessagesStorage().updateMessageCustomParams(dialogId, messageObject.messageOwner);
                 pendingLanguageChecks.remove((Integer) hash);
                 Runnable cb = pendingLanguageCallbacks.remove(hash);
                 if (cb != null) {
@@ -1210,7 +1212,14 @@ public class TranslateController extends BaseController {
         final int unknownCount = translatableMessages.unknown.size();
         final int notTranslatableCount = translatableMessages.certainlyNotTranslatable.size();
         final int totalCount = translatableCount + unknownCount + notTranslatableCount;
-        final boolean autotranslation = isChatAutoTranslated(dialogId);
+        final TLGen_Chat chat = getMessagesController().getChat(-dialogId);
+        final boolean autotranslation = (
+            isFeatureAvailable(dialogId) &&
+            !DialogObject.isEncryptedDialog(dialogId) &&
+            getUserConfig().getClientUserId() != dialogId &&
+            chat != null &&
+            chat.autotranslation
+        );
         if (
             totalCount >= (autotranslation ? REQUIRED_TOTAL_MESSAGES_CHECKED_AUTOTRANSLATE : REQUIRED_TOTAL_MESSAGES_CHECKED) &&
             (autotranslation ?
@@ -1404,7 +1413,7 @@ public class TranslateController extends BaseController {
             }
 
             final String llmContext = buildLlmAutoTranslateContext(message);
-            Translator.translateWithContext(TranslatorKt.getCode2Locale(language), message.messageOwner.message, message.messageOwner.entities, llmContext, new Translator.Companion.TranslateCallBack2() {
+            Translator.translateWithContext(TranslatorKt.getCode2Locale(language), source.text, source.entities, llmContext, new Translator.Companion.TranslateCallBack2() {
                 @Override
                 public void onSuccess(@NonNull TLRPC.TL_textWithEntities finalText) {
                     synchronized (TranslateController.this) {
@@ -2280,13 +2289,13 @@ public class TranslateController extends BaseController {
             if ("null".equals(to)) to = null;
             if (from != null) {
                 detectedDialogLanguage.put(did, from);
-                if (!isLanguageRestricted(from)) {
-                    translatingDialogs.put(did, !disabled);
-                    translatableDialogs.add(did);
-                }
-                if (to != null) {
-                    translateDialogLanguage.put(did, to);
-                }
+            }
+            if (from == null || !isLanguageRestricted(from)) {
+                translatingDialogs.put(did, !disabled);
+                translatableDialogs.add(did);
+            }
+            if (to != null) {
+                translateDialogLanguage.put(did, to);
             }
         }
 
