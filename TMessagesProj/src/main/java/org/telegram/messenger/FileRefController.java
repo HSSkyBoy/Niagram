@@ -359,13 +359,18 @@ public class FileRefController extends BaseController {
             TLMethod_messages_sendMultiMedia req = (TLMethod_messages_sendMultiMedia) args[0];
             ArrayList<Object> parentObjects = (ArrayList<Object>) parentObject;
             multiMediaCache.put(req, args);
+            boolean requested = false;
             for (int a = 0, size = req.multi_media.size(); a < size; a++) {
                 TLGen_InputSingleMedia media = req.multi_media.get(a);
                 parentObject = parentObjects.get(a);
                 if (parentObject == null) {
                     continue;
                 }
+                requested = true;
                 requestReference(parentObject, media, req);
+            }
+            if (!requested) {
+                sendErrorToObject(args, 0);
             }
             return;
         } else if (args[0] instanceof TLRPC.TL_messages_sendMedia && ((TLRPC.TL_messages_sendMedia) args[0]).media instanceof TLRPC.TL_inputMediaPaidMedia && parentObject instanceof ArrayList) {
@@ -373,13 +378,18 @@ public class FileRefController extends BaseController {
             TLRPC.TL_inputMediaPaidMedia paidMedia = (TLRPC.TL_inputMediaPaidMedia) req.media;
             ArrayList<Object> parentObjects = (ArrayList<Object>) parentObject;
             multiMediaCache.put(req, args);
+            boolean requested = false;
             for (int a = 0, size = paidMedia.extended_media.size(); a < size; a++) {
                 TLRPC.InputMedia media = paidMedia.extended_media.get(a);
                 parentObject = parentObjects.get(a);
                 if (parentObject == null) {
                     continue;
                 }
+                requested = true;
                 requestReference(parentObject, media, req);
+            }
+            if (!requested) {
+                sendErrorToObject(args, 0);
             }
             return;
         } else if (args[0] instanceof TLMethod_ephemeral_sendMessage && ((TLMethod_ephemeral_sendMessage) args[0]).media instanceof TLRPC.TL_inputMediaPaidMedia && parentObject instanceof ArrayList) {
@@ -387,13 +397,18 @@ public class FileRefController extends BaseController {
             TLRPC.TL_inputMediaPaidMedia paidMedia = (TLRPC.TL_inputMediaPaidMedia) req.media;
             ArrayList<Object> parentObjects = (ArrayList<Object>) parentObject;
             multiMediaCache.put(req, args);
+            boolean requested = false;
             for (int a = 0, size = paidMedia.extended_media.size(); a < size; a++) {
                 TLRPC.InputMedia media = paidMedia.extended_media.get(a);
                 parentObject = parentObjects.get(a);
                 if (parentObject == null) {
                     continue;
                 }
+                requested = true;
                 requestReference(parentObject, media, req);
+            }
+            if (!requested) {
+                sendErrorToObject(args, 0);
             }
             return;
         }
@@ -1067,6 +1082,11 @@ public class FileRefController extends BaseController {
                 multiMediaCache.remove(req);
                 AndroidUtilities.runOnUIThread(() -> getSendMessagesHelper().performSendMessageRequestMulti(req, (ArrayList<MessageObject>) objects[1], (ArrayList<String>) objects[2], null, (SendMessagesHelper.DelayedMessage) objects[4], (Boolean) objects[5]));
             }
+        } else if (args[0] instanceof TLMethod_messages_sendMultiMedia && args.length >= 6 && args[1] instanceof ArrayList) {
+            TLMethod_messages_sendMultiMedia req = (TLMethod_messages_sendMultiMedia) args[0];
+            Object[] objects = multiMediaCache.remove(req);
+            final Object[] finalObjects = objects != null ? objects : args;
+            AndroidUtilities.runOnUIThread(() -> getSendMessagesHelper().performSendMessageRequestMulti(req, (ArrayList<MessageObject>) finalObjects[1], (ArrayList<String>) finalObjects[2], null, (SendMessagesHelper.DelayedMessage) finalObjects[4], (Boolean) finalObjects[5]));
         } else if ((args[0] instanceof TLRPC.TL_inputMediaDocument || args[0] instanceof TLRPC.TL_inputMediaPhoto) && args[1] instanceof TLRPC.TL_messages_sendMedia) {
             TLRPC.TL_messages_sendMedia req = (TLRPC.TL_messages_sendMedia) args[1];
             Object[] objects = multiMediaCache.get(req);
@@ -1081,6 +1101,11 @@ public class FileRefController extends BaseController {
                 multiMediaCache.remove(req);
                 AndroidUtilities.runOnUIThread(() -> getSendMessagesHelper().performSendMessageRequestMulti(req, (ArrayList<MessageObject>) objects[1], (ArrayList<String>) objects[2], null, (SendMessagesHelper.DelayedMessage) objects[4], (Boolean) objects[5]));
             }
+        } else if ((args[0] instanceof TLRPC.TL_messages_sendMedia && (((TLRPC.TL_messages_sendMedia) args[0]).media instanceof TLRPC.TL_inputMediaPaidMedia || ((TLRPC.TL_messages_sendMedia) args[0]).media instanceof TLRPC.TL_inputMediaPoll) || args[0] instanceof TLMethod_ephemeral_sendMessage && (((TLMethod_ephemeral_sendMessage) args[0]).media instanceof TLRPC.TL_inputMediaPaidMedia || ((TLMethod_ephemeral_sendMessage) args[0]).media instanceof TLRPC.TL_inputMediaPoll)) && args.length >= 6 && args[1] instanceof ArrayList) {
+            TLMethod<?> req = (TLMethod<?>) args[0];
+            Object[] objects = multiMediaCache.remove(req);
+            final Object[] finalObjects = objects != null ? objects : args;
+            AndroidUtilities.runOnUIThread(() -> getSendMessagesHelper().performSendMessageRequestMulti(req, (ArrayList<MessageObject>) finalObjects[1], (ArrayList<String>) finalObjects[2], null, (SendMessagesHelper.DelayedMessage) finalObjects[4], (Boolean) finalObjects[5]));
         } else if (args[0] instanceof TLRPC.TL_messages_sendMedia && !(((TLRPC.TL_messages_sendMedia) args[0]).media instanceof TLRPC.TL_inputMediaPaidMedia) && !(((TLRPC.TL_messages_sendMedia) args[0]).media instanceof TLRPC.TL_inputMediaPoll) || args[0] instanceof TLMethod_messages_editMessage || args[0] instanceof TLMethod_messages_addPollAnswer) {
             AndroidUtilities.runOnUIThread(() -> getSendMessagesHelper().performSendMessageRequest((TLMethod<?>) args[0], (MessageObject) args[1], (String) args[2], (SendMessagesHelper.DelayedMessage) args[3], (Boolean) args[4], (SendMessagesHelper.DelayedMessage) args[5], null, null, (Boolean) args[6]));
         } else if (args[0] instanceof TLMethod_ephemeral_sendMessage && !(((TLMethod_ephemeral_sendMessage) args[0]).media instanceof TLRPC.TL_inputMediaPaidMedia) && !(((TLMethod_ephemeral_sendMessage) args[0]).media instanceof TLRPC.TL_inputMediaPoll) || args[0] instanceof TLMethod_messages_editMessage || args[0] instanceof TLMethod_messages_addPollAnswer) {

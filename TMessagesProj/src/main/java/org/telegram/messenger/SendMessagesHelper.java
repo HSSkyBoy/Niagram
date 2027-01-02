@@ -949,6 +949,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                     getNotificationCenter().postNotificationName(NotificationCenter.messageSendError, obj.getId());
                     processSentMessage(obj.getId());
                     removeFromUploadingMessages(obj.getId(), scheduled);
+                    removeFromSendingMessages(obj.getId(), scheduled);
                 }
                 delayedMessages.remove( "group_" + groupId);
             } else {
@@ -959,6 +960,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                 getNotificationCenter().postNotificationName(NotificationCenter.messageSendError, obj.getId());
                 processSentMessage(obj.getId());
                 removeFromUploadingMessages(obj.getId(), scheduled);
+                removeFromSendingMessages(obj.getId(), scheduled);
             }
             sendDelayedRequests();
         }
@@ -6753,6 +6755,8 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
             if (newMsg != null) {
                 getNotificationCenter().postNotificationName(NotificationCenter.messageSendError, newMsg.id);
                 processSentMessage(newMsg.id);
+                removeFromUploadingMessages(newMsg.id, scheduleDate != 0);
+                removeFromSendingMessages(newMsg.id, scheduleDate != 0);
             }
         }
     }
@@ -7408,7 +7412,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                 message.performMediaUpload = false;
                 message.performCoverUpload = false;
             } else if (!message.messageObjects.isEmpty()) {
-                putToSendingMessages(message.messageObjects.get(message.messageObjects.size() - 1).messageOwner, message.finalGroupMessage != 0);
+                putToSendingMessages(message.messageObjects.get(message.messageObjects.size() - 1).messageOwner, message.scheduled);
             }
             sendReadyToSendGroup(message, add, true);
         } else if (message.type == 5) {
@@ -8002,6 +8006,10 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                 }
             }
             AndroidUtilities.runOnUIThread(() -> {
+                final int[] savedOldIds = new int[msgObjs.size()];
+                for (int i = 0; i < msgObjs.size(); i++) {
+                    savedOldIds[i] = msgObjs.get(i).messageOwner.id;
+                }
                 boolean isSentError = false;
                 if (error == null) {
                     SparseArray<TLRPC.Message> newMessages = new SparseArray<>();
@@ -8210,7 +8218,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                         }
                         getNotificationCenter().postNotificationName(NotificationCenter.messageSendError, newMsgObj.id);
                         processSentMessage(newMsgObj.id);
-                        removeFromSendingMessages(newMsgObj.id, scheduled);
+                        removeFromSendingMessages(savedOldIds[i], scheduled);
                     }
                 }
             });
@@ -8381,6 +8389,8 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                                 ((TLRPC.TL_inputMediaStakeDice) r.media).game_hash = game_hash;
                             }
                             performSendMessageRequest(r, msgObj, originalPath, parentMessage, check, delayedMessage, parentObject, params, scheduled);
+                        } else {
+                            removeFromSendingMessages(newMsgObj.id, scheduled);
                         }
                     });
                     return;
