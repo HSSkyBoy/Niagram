@@ -367,6 +367,8 @@ import org.telegram.ui.iv.RichEditorListView;
 import org.telegram.ui.iv.RichHtml;
 import org.telegram.utils.glass.GlassEngine;
 import org.telegram.utils.glass.positions.GlassPositionsArray;
+import org.telegram.utils.proxy.ProxySettings;
+import org.telegram.utils.proxy.VlessConfig;
 
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
@@ -548,16 +550,18 @@ public class ChatActivity extends BaseFragment implements
 
     private final ReferenceList<View> glassAttachedViews = new ReferenceList<>();
     private final ReferenceList<BlurredBackgroundDrawable> glassAttachedDrawables = new ReferenceList<>();
-    private final @Nullable DownscaleScrollableNoiseSuppressor scrollableViewNoiseSuppressor;
-    private final int recommendedAdditionalSizeY;
+    private @Nullable DownscaleScrollableNoiseSuppressor scrollableViewNoiseSuppressor;
+    private int recommendedAdditionalSizeY;
 
-    private final @Nullable GlassSourceRenderNode glassBackgroundSourceRenderNode;
-    private final @Nullable GlassSourceRenderNode glassBackgroundSourceFrostedRenderNode;
+    private @Nullable GlassSourceRenderNode glassBackgroundSourceRenderNode;
+    private @Nullable GlassSourceRenderNode glassBackgroundSourceFrostedRenderNode;
     private @NonNull BlurredBackgroundDrawableViewFactory glassBackgroundDrawableFactory;
     private @NonNull BlurredBackgroundDrawableViewFactory glassBackgroundDrawableFactoryFrosted;
 
     private final @NonNull GlassSourceWrapped navbarContentSourceWallpaper;
     private @NonNull BlurredBackgroundDrawableViewFactory navbarContentDrawableFactory;
+    private boolean glassInitChatBlurEnabled;
+    private boolean glassInitLiquidGlassEnabled;
 
     private Dialog closeChatDialog;
     private boolean showCloseChatDialogLater;
@@ -2997,11 +3001,13 @@ public class ChatActivity extends BaseFragment implements
     public boolean reversed;
     private long wallpaperRandomSeed;
 
-    public ChatActivity(Bundle args) {
-        super(args);
+    private void initGlassFactories() {
+        final boolean chatBlurEnabled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && SharedConfig.chatBlurEnabled();
+        final boolean liquidGlassEnabled = chatBlurEnabled && LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS);
+        glassInitChatBlurEnabled = chatBlurEnabled;
+        glassInitLiquidGlassEnabled = liquidGlassEnabled;
 
-        navbarContentSourceWallpaper = new GlassSourceWrapped();
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && SharedConfig.chatBlurEnabled()) {
+        if (chatBlurEnabled) {
             scrollableViewNoiseSuppressor = new DownscaleScrollableNoiseSuppressor();
 
             recommendedAdditionalSizeY = Math.max(0, dp(48) - Math.min(AndroidUtilities.navigationBarHeight, AndroidUtilities.statusBarHeight));
@@ -3013,7 +3019,7 @@ public class ChatActivity extends BaseFragment implements
             glassBackgroundDrawableFactoryFrosted = new BlurredBackgroundDrawableViewFactory(glassBackgroundSourceFrostedRenderNode);
             glassBackgroundDrawableFactoryFrosted.setLiquidGlassEffectAllowed(true);
 
-            if (LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS)) {
+            if (liquidGlassEnabled) {
                 glassBackgroundSourceRenderNode = new GlassSourceRenderNode(navbarContentSourceWallpaper);
                 glassBackgroundSourceRenderNode.setScrollableNoiseSuppressor(scrollableViewNoiseSuppressor, DownscaleScrollableNoiseSuppressor.DRAW_GLASS);
                 glassBackgroundSourceRenderNode.setUnderSource(navbarContentSourceWallpaper);
@@ -3037,11 +3043,18 @@ public class ChatActivity extends BaseFragment implements
         navbarContentDrawableFactory.setLinkedViewsRef(glassAttachedViews);
         glassBackgroundDrawableFactory.setLinkedViewsRef(glassAttachedViews);
         glassBackgroundDrawableFactoryFrosted.setLinkedViewsRef(glassAttachedViews);
-        scrimBlur3Factory.setLinkedViewsRef(new ReferenceList<>());
 
         navbarContentDrawableFactory.setLinkedDrawablesRef(glassAttachedDrawables);
         glassBackgroundDrawableFactory.setLinkedDrawablesRef(glassAttachedDrawables);
         glassBackgroundDrawableFactoryFrosted.setLinkedDrawablesRef(glassAttachedDrawables);
+    }
+
+    public ChatActivity(Bundle args) {
+        super(args);
+
+        navbarContentSourceWallpaper = new GlassSourceWrapped();
+        initGlassFactories();
+        scrimBlur3Factory.setLinkedViewsRef(new ReferenceList<>());
         scrimBlur3Factory.setLinkedDrawablesRef(glassAttachedDrawables);
     }
 
@@ -4118,6 +4131,11 @@ public class ChatActivity extends BaseFragment implements
 
         final GlassEngine glassEngine = getGlassEngine();
         if (parentChatActivity == null) {
+            final boolean chatBlurEnabled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && SharedConfig.chatBlurEnabled();
+            final boolean liquidGlassEnabled = chatBlurEnabled && LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS);
+            if (chatBlurEnabled != glassInitChatBlurEnabled || liquidGlassEnabled != glassInitLiquidGlassEnabled) {
+                initGlassFactories();
+            }
             glassEngine.setGlassInvalidationListener(this::invalidateBlurCaptures);
             if (scrollableViewNoiseSuppressor != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 glassEngine.addNoiseSuppressor(scrollableViewNoiseSuppressor);
@@ -4661,10 +4679,17 @@ public class ChatActivity extends BaseFragment implements
                 } else if (id == search) {
                     openSearchWithText(isSupportedTags() ? "" : null);
                 } else if (id == translate) {
-                    getMessagesController().getTranslateController().setHideTranslateDialog(getDialogId(), false, true);
-                    if (!getMessagesController().getTranslateController().toggleTranslatingDialog(getDialogId(), true)) {
-                        updateTopPanel(true);
+                    final long did = getDialogId();
+                    TranslateController translateController = getMessagesController().getTranslateController();
+                    if (translateController.isTranslatingDialog(did)) {
+                        translateController.toggleTranslatingDialog(did, false);
+                    } else {
+                        translateController.setHideTranslateDialog(did, false, true);
+                        if (!translateController.toggleTranslatingDialog(did, true)) {
+                            updateTopPanel(true);
+                        }
                     }
+                    updateTranslateItemVisibility();
                 } else if (id == call || id == video_call) {
                     if (currentUser != null && getParentActivity() != null) {
                         VoIPHelper.startCall(currentUser, id == video_call, userInfo != null && userInfo.video_calls_available, getParentActivity(), getMessagesController().getUserFull(currentUser.id), getAccountInstance());
@@ -12069,7 +12094,10 @@ public class ChatActivity extends BaseFragment implements
         if (canSendMessages) {
             actionModeOtherItem.addSubItem(nkbtn_repeatascopy, R.drawable.msg_repeat, LocaleController.getString(R.string.RepeatAsCopy));
         }
-        actionModeOtherItem.addSubItem(nkbtn_force_forward, R.drawable.msg_forward, LocaleController.getString(R.string.ForceForward));
+        if (currentEncryptedChat == null) {
+            actionModeOtherItem.addSubItem(nkbtn_force_forward, R.drawable.msg_forward, LocaleController.getString(R.string.ForceForward));
+            actionModeOtherItem.hideSubItem(nkbtn_force_forward);
+        }
         actionModeOtherItem.addSubItem(nkbtn_hide, R.drawable.msg_disable, LocaleController.getString(R.string.Hide));
         actionModeOtherItem.addSubItem(nkbtn_report, R.drawable.msg_report, LocaleController.getString(R.string.ReportChat));
         actionModeOtherItem.addSubItem(nkbtn_detail,R.drawable.msg_info,LocaleController.getString(R.string.MessageDetails));
@@ -13111,7 +13139,15 @@ public class ChatActivity extends BaseFragment implements
         if (translateItem == null) {
             return;
         }
-        translateItem.setVisibility(getMessagesController().getTranslateController().isTranslateDialogHidden(getDialogId())/* && getMessagesController().getTranslateController().isDialogTranslatable(getDialogId())*/ ? View.VISIBLE : View.GONE);
+        final long did = getDialogId();
+        final boolean show = !searchItemVisible
+                && !DialogObject.isEncryptedDialog(did)
+                && did != getUserConfig().getClientUserId();
+        translateItem.setVisibility(show ? View.VISIBLE : View.GONE);
+        if (show) {
+            final boolean translating = getMessagesController().getTranslateController().isTranslatingDialog(did);
+            translateItem.setText(LocaleController.getString(translating ? R.string.ShowOriginalButton : R.string.TranslateMessage));
+        }
     }
 
     private Animator infoTopViewAnimator;
@@ -16027,7 +16063,10 @@ public class ChatActivity extends BaseFragment implements
         } else if (which == attach_gallery) {
             final Activity activity = getParentActivity();
             if (Build.VERSION.SDK_INT >= 33) {
-                if (activity.checkSelfPermission(Manifest.permission.READ_MEDIA_IMAGES) != PackageManager.PERMISSION_GRANTED) {
+                boolean hasMediaPermission = activity.checkSelfPermission(Manifest.permission.READ_MEDIA_IMAGES) == PackageManager.PERMISSION_GRANTED
+                        || (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
+                        && activity.checkSelfPermission(Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED) == PackageManager.PERMISSION_GRANTED);
+                if (!hasMediaPermission) {
                     try {
                         getParentActivity().requestPermissions(new String[]{Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VIDEO}, BasePermissionsActivity.REQUEST_CODE_EXTERNAL_STORAGE);
                     } catch (Throwable ignore) {}
@@ -19180,6 +19219,30 @@ public class ChatActivity extends BaseFragment implements
         if (!firstLoading && !paused && !inPreviewMode && (chatMode == 0 || chatMode == MODE_SUGGESTIONS) && !getMessagesController().ignoreSetOnline) {
             int scheduledRead = 0;
             if ((maxPositiveUnreadId != Integer.MIN_VALUE || maxNegativeUnreadId != Integer.MAX_VALUE)) {
+                if (maxPositiveUnreadId != Integer.MIN_VALUE && !isThreadChat() && forwardEndReached[0]) {
+                    int maxHiddenTrailingId = maxPositiveUnreadId;
+                    int maxHiddenTrailingDate = maxUnreadDate;
+                    boolean allTrailingHidden = true;
+                    for (int a = 0; a < messages.size(); a++) {
+                        MessageObject msg = messages.get(a);
+                        int id = msg.getId();
+                        if (id <= maxPositiveUnreadId) {
+                            continue;
+                        }
+                        if (!shouldHideChatMessage(msg)) {
+                            allTrailingHidden = false;
+                            break;
+                        }
+                        maxHiddenTrailingId = Math.max(maxHiddenTrailingId, id);
+                        if (msg.messageOwner != null) {
+                            maxHiddenTrailingDate = Math.max(maxHiddenTrailingDate, msg.messageOwner.date);
+                        }
+                    }
+                    if (allTrailingHidden && maxHiddenTrailingId > maxPositiveUnreadId) {
+                        maxPositiveUnreadId = maxHiddenTrailingId;
+                        maxUnreadDate = maxHiddenTrailingDate;
+                    }
+                }
                 int counterDecrement = 0;
                 for (int a = 0; a < messages.size(); a++) {
                     MessageObject messageObject = messages.get(a);
@@ -22308,7 +22371,16 @@ public class ChatActivity extends BaseFragment implements
                 }
                 if (forceForwardItem != null) {
                     boolean noQuoteForwardAvailable = canForward && NyaConfig.INSTANCE.getShowNoQuoteForward().Bool();
-                    forceForwardItem.setVisibility(chatMode != MODE_SCHEDULED && !noQuoteForwardAvailable && NyaConfig.INSTANCE.getShowForceForward().Bool() && getMessageHelper().canSendMessagesAsCopy(getSelectedMessages1()) ? View.VISIBLE : View.GONE);
+                    ArrayList<MessageObject> selectedMessages = getSelectedMessages1();
+                    boolean hasSelectedBlurredPreview = false;
+                    for (int i = 0; i < selectedMessages.size(); i++) {
+                        MessageObject msg = selectedMessages.get(i);
+                        if (msg != null && msg.needDrawBluredPreview()) {
+                            hasSelectedBlurredPreview = true;
+                            break;
+                        }
+                    }
+                    forceForwardItem.setVisibility(currentEncryptedChat == null && chatMode != MODE_SCHEDULED && chatMode != MODE_WELCOME_MESSAGES && !noQuoteForwardAvailable && !hasSelectedAyuDeletedMessage && !hasSelectedBlurredPreview && NyaConfig.INSTANCE.getShowForceForward().Bool() && getMessageHelper().canSendMessagesAsCopy(selectedMessages) ? View.VISIBLE : View.GONE);
                 }
                 if (reportItem != null) {
                     reportItem.setVisibility(canReport);
@@ -24351,6 +24423,12 @@ public class ChatActivity extends BaseFragment implements
 
                 Pair<Integer, Integer> msgIds = AyuHistoryHook.getMinAndMaxIds(messArr);
 
+                boolean resolveSecretRange = false;
+                boolean checkDialogMinMax = false;
+                int dialogTopMessage = 0;
+                long fallbackStartId = minVal;
+                long fallbackEndId = minVal;
+
                 if (!DialogObject.isEncryptedDialog(dialogId)) {
                     if (!messArr.isEmpty()) {
                         int msg1 = msgIds.first; // smaller
@@ -24371,21 +24449,31 @@ public class ChatActivity extends BaseFragment implements
                             }
                         }
 
-                        Pair<Integer, Integer> minMaxRes = getMessagesStorage().getMinAndMaxForDialog(dialogId);
                         if (dialog != null && DialogObject.isUserDialog(dialogId) && (startId == endId && endId == dialog.top_message) && messArr.size() <= 1) { // empty user dialog, so load as much as we can
                             startId = minVal;
                             endId = maxVal;
                         } else if (isChannelComment) { // deleted messages loading in comments
                             startId = threadMaxOutboxReadId == 0 ? minVal : threadMessageId;
                             endId = threadMaxOutboxReadId == 0 ? minVal : threadMaxOutboxReadId;
-                        } else if (dialog != null && (dialog.top_message == endId || (minMaxRes.second == endId && dialog.top_message <= minMaxRes.second)) || topic != null && topic.top_message == endId) { // allows loading messages that are under bottom messages
+                        } else if (dialog != null && dialog.top_message == endId || topic != null && topic.top_message == endId) { // allows loading messages that are under bottom messages
                             endId = maxVal; // startId is the smallest in the current batch
-                        } else if (messArr.size() == 1 && messArr.get(0).messageOwner instanceof TLRPC.TL_messageService) { // TL_messageService
-                            startId = minVal;
-                            endId = AyuUtils.getMinRealId(messages);
-                        } else if (messArr.size() < count && !isCache && (load_type == 2 || load_type == 1) && !messArr.isEmpty()) { // allows loading messages that are uppermore than the dialog
-                            startId = minVal;
-                            endId = Math.min(msg1, msg2);
+                        } else {
+                            fallbackStartId = startId;
+                            fallbackEndId = endId;
+                            if (messArr.size() == 1 && messArr.get(0).messageOwner instanceof TLRPC.TL_messageService) { // TL_messageService
+                                fallbackStartId = minVal;
+                                fallbackEndId = AyuUtils.getMinRealId(messages);
+                            } else if (messArr.size() < count && !isCache && (load_type == 2 || load_type == 1) && !messArr.isEmpty()) { // allows loading messages that are uppermore than the dialog
+                                fallbackStartId = minVal;
+                                fallbackEndId = Math.min(msg1, msg2);
+                            }
+                            if (dialog != null) {
+                                checkDialogMinMax = true;
+                                dialogTopMessage = dialog.top_message;
+                            } else {
+                                startId = fallbackStartId;
+                                endId = fallbackEndId;
+                            }
                         }
                     } else {
                         if (!messages.isEmpty() && load_type != 1) { // for loading uppermore
@@ -24401,38 +24489,19 @@ public class ChatActivity extends BaseFragment implements
                         }
                     }
                 } else { // works for secret chats only, because they're all cached
-                    Pair<Integer, Integer> secretRes = getMessagesStorage().getMinAndMaxForDialog(dialogId);
-                    int secretStartId = secretRes.second; // bigger
-                    int secretEndId = secretRes.first; // smaller
-
-                    int msg1 = msgIds.second; // bigger
-                    int msg2 = msgIds.first; // smaller
-
-                    if (Math.abs(secretStartId - secretEndId) == 1 || (secretStartId == msg1 && secretEndId == msg2)) { // empty dialog, so load as much as we can
-                        startId = minVal;
-                        endId = maxVal;
-                    } else if (secretStartId == msg1) { // loaded up to top
-                        startId = minVal;
-                        endId = msg2;
-                    } else if (secretEndId == msg2) { // loaded up to bottom
-                        startId = msg1;
-                        endId = maxVal;
-                    } else { // just between some messages
-                        startId = msg1;
-                        endId = msg2;
-                    }
+                    resolveSecretRange = true;
                 }
 
-                if (startId > endId) {
+                if (!checkDialogMinMax && !resolveSecretRange && startId > endId) {
                     long t = startId;
                     startId = endId;
                     endId = t;
                 }
 
-                if (!isChannelComment && !isInScheduleMode() && chatMode != MODE_PINNED && (startId != minVal || endId != minVal)) {
+                if (!isChannelComment && !isInScheduleMode() && chatMode != MODE_PINNED && (resolveSecretRange || checkDialogMinMax || startId != minVal || endId != minVal)) {
                     boolean needToReset = messArr.size() == count;
                     int limit = 200;
-                    AyuHistoryHook.doHookAsync(currentAccount, startId, endId, dialogId, limit, topicId, load_type, isChannelComment, threadMessageId, isTopic);
+                    AyuHistoryHook.doHookAsync(currentAccount, startId, endId, dialogId, limit, topicId, load_type, isChannelComment, threadMessageId, isTopic, resolveSecretRange, checkDialogMinMax, dialogTopMessage, minVal, maxVal, msgIds.first, msgIds.second, fallbackStartId, fallbackEndId);
                     if (needToReset) {
                         count = messArr.size();
                     }
@@ -41435,6 +41504,33 @@ public class ChatActivity extends BaseFragment implements
         getConnectionsManager().sendRequest(req, null);
     }
 
+    private static String getMonoSpanText(URLSpanMono span, MessageObject messageObject) {
+        if (span == null || messageObject == null) {
+            return null;
+        }
+        String text = getSpanText(messageObject.messageText, span);
+        if (text != null) {
+            return text;
+        }
+        text = getSpanText(messageObject.caption, span);
+        if (text != null) {
+            return text;
+        }
+        return getSpanText(messageObject.linkDescription, span);
+    }
+
+    private static String getSpanText(CharSequence text, CharacterStyle span) {
+        if (text instanceof Spanned) {
+            Spanned spanned = (Spanned) text;
+            int start = spanned.getSpanStart(span);
+            int end = spanned.getSpanEnd(span);
+            if (start >= 0 && end > start && end <= spanned.length()) {
+                return spanned.subSequence(start, end).toString();
+            }
+        }
+        return null;
+    }
+
     private void didPressMessageUrl(CharacterStyle url, boolean longPress, MessageObject messageObject, ChatMessageCell cell) {
         if (url == null || getParentActivity() == null) {
             return;
@@ -41442,6 +41538,27 @@ public class ChatActivity extends BaseFragment implements
         boolean noforwards = isPeerNoForwards() || (messageObject != null && messageObject.messageOwner != null && messageObject.messageOwner.noforwards);
         boolean noforwardsOverride = ProtectedContentPolicyHelper.shouldBlockNoForwards(noforwards, NyaConfig.INSTANCE.getAllowCopyProtectedContent().Bool());
         if (url instanceof URLSpanMono) {
+            if (!longPress) {
+                String monoText = getMonoSpanText((URLSpanMono) url, messageObject);
+                if (monoText != null) {
+                    String trimmed = monoText.trim();
+                    if (trimmed.length() >= 10 && trimmed.regionMatches(true, 0, "vless://", 0, 8)) {
+                        Uri vlessUri = null;
+                        boolean isVless = false;
+                        try {
+                            vlessUri = Uri.parse(trimmed);
+                            ProxySettings settings = ProxySettings.fromUri(vlessUri);
+                            isVless = (settings != null && settings.isValid()) || VlessConfig.looksLikeVlessLink(trimmed);
+                        } catch (Exception ignore) {
+                            vlessUri = null;
+                        }
+                        if (isVless && vlessUri != null) {
+                            Browser.openUrl(getParentActivity(), vlessUri, false, false);
+                            return;
+                        }
+                    }
+                }
+            }
             if (!noforwardsOverride || getDialogId() == UserObject.VERIFY) {
                 ((URLSpanMono) url).copyToClipboard();
                 UndoView undoView = getUndoView();
@@ -43589,9 +43706,8 @@ public class ChatActivity extends BaseFragment implements
             // NekoX: hide viewInChat Item when searching
             if (viewInChatItem != null)
                 viewInChatItem.setVisibility(View.VISIBLE);
-            if (translateItem != null)
-                translateItem.setVisibility(View.VISIBLE);
             searchItemVisible = false;
+            updateTranslateItemVisibility();
             // after the flag: with it still set the sidebar's button stays hidden and the �?comes back in its place
             updateTopicsPanelItem();
             getMediaDataController().clearFoundMessageObjects();
@@ -49419,7 +49535,7 @@ public class ChatActivity extends BaseFragment implements
                 return;
             Bundle args = new Bundle();
             args.putLong("chat_id", chatInfo.id);
-            args.putLong("message_id", threadMessageId);
+            args.putInt("message_id", (int) threadMessageId);
             if (!getMessagesController().checkCanOpenChat(args, ChatActivity.this))
                 return;
             presentFragment(new ChatActivity(args), true);
@@ -51707,7 +51823,7 @@ public class ChatActivity extends BaseFragment implements
                     options.add(OPTION_REPLY);
                     icons.add(R.drawable.menu_reply);
                 }
-                if (!noforwardsOrPaidMedia && !selectedObject.isSponsored() && selectedObject.contentType == ChatItemType.MESSAGE && chatMode == MODE_DEFAULT && !isInsideContainer && currentChat != null && currentUser == null && selectedObject.messageOwner.peer_id.user_id == 0 && selectedObject.messageOwner.from_id.user_id > 0 && selectedObject.messageOwner.from_id.user_id != getUserConfig().getClientUserId() && !isAyuDeleted) {
+                if (!noforwardsOrPaidMedia && !selectedObject.isSponsored() && selectedObject.contentType == ChatItemType.MESSAGE && chatMode == MODE_DEFAULT && !isInsideContainer && currentChat != null && currentUser == null && selectedObject.messageOwner != null && selectedObject.messageOwner.peer_id != null && selectedObject.messageOwner.from_id != null && selectedObject.messageOwner.peer_id.user_id == 0 && selectedObject.messageOwner.from_id.user_id > 0 && selectedObject.messageOwner.from_id.user_id != getUserConfig().getClientUserId() && !isAyuDeleted) {
                     allowReplyPm = true;
                     if (NyaConfig.INSTANCE.getShowReplyInPrivate().Bool()) {
                         items.add(LocaleController.getString(R.string.ReplyInPrivate));
@@ -52158,7 +52274,7 @@ public class ChatActivity extends BaseFragment implements
                 }
                 boolean canViewStats = false;
                 if (message.messageOwner.views > 0 || message.messageOwner.forwards > 0) {
-                    if (message.messageOwner.fwd_from != null && message.messageOwner.fwd_from.channel_post != 0) {
+                    if (message.messageOwner.fwd_from != null && message.messageOwner.fwd_from.channel_post != 0 && message.messageOwner.fwd_from.from_id != null) {
                         TLGen_Chat fwdChat = getMessagesController().getChat(message.messageOwner.fwd_from.from_id.channel_id);
                         canViewStats = ChatObject.hasAdminRights(fwdChat);
                     } else if (!message.isForwarded()) {

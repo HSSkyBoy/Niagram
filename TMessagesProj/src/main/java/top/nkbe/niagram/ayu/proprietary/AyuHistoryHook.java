@@ -31,9 +31,54 @@ import java.util.Set;
 public abstract class AyuHistoryHook {
 
     public static void doHookAsync(int currentAccount, long startId, long endId, long dialogId, int limit, long topicId, int loadType, boolean isChannelComment, long threadMessageId, boolean isTopic) {
+        doHookAsync(currentAccount, startId, endId, dialogId, limit, topicId, loadType, isChannelComment, threadMessageId, isTopic, false, false, 0, 0, 0, 0, 0, startId, endId);
+    }
+
+    public static void doHookAsync(int currentAccount, long startId, long endId, long dialogId, int limit, long topicId, int loadType, boolean isChannelComment, long threadMessageId, boolean isTopic, boolean resolveSecretRange, boolean checkDialogMinMax, int dialogTopMessage, int minVal, int maxVal, int msgMinId, int msgMaxId, long fallbackStartId, long fallbackEndId) {
         MessagesStorage storage = MessagesStorage.getInstance(currentAccount);
         MessagesController messagesController = MessagesController.getInstance(currentAccount);
         storage.getStorageQueue().postRunnable(() -> {
+            long resolvedStartId = startId;
+            long resolvedEndId = endId;
+            if (resolveSecretRange) {
+                Pair<Integer, Integer> secretRes = storage.getMinAndMaxForDialog(dialogId);
+                int secretStartId = secretRes.second; // bigger
+                int secretEndId = secretRes.first; // smaller
+
+                int msg1 = msgMaxId; // bigger
+                int msg2 = msgMinId; // smaller
+
+                if (Math.abs(secretStartId - secretEndId) == 1 || (secretStartId == msg1 && secretEndId == msg2)) { // empty dialog, so load as much as we can
+                    resolvedStartId = minVal;
+                    resolvedEndId = maxVal;
+                } else if (secretStartId == msg1) { // loaded up to top
+                    resolvedStartId = minVal;
+                    resolvedEndId = msg2;
+                } else if (secretEndId == msg2) { // loaded up to bottom
+                    resolvedStartId = msg1;
+                    resolvedEndId = maxVal;
+                } else { // just between some messages
+                    resolvedStartId = msg1;
+                    resolvedEndId = msg2;
+                }
+            } else if (checkDialogMinMax) {
+                Pair<Integer, Integer> minMaxRes = storage.getMinAndMaxForDialog(dialogId);
+                if (minMaxRes.second == resolvedEndId && dialogTopMessage <= minMaxRes.second) { // allows loading messages that are under bottom messages
+                    resolvedEndId = maxVal; // startId is the smallest in the current batch
+                } else {
+                    resolvedStartId = fallbackStartId;
+                    resolvedEndId = fallbackEndId;
+                }
+            }
+            if (resolvedStartId > resolvedEndId) {
+                long t = resolvedStartId;
+                resolvedStartId = resolvedEndId;
+                resolvedEndId = t;
+            }
+            if ((resolveSecretRange || checkDialogMinMax) && resolvedStartId == minVal && resolvedEndId == minVal) {
+                return;
+            }
+
             long clientUserId = UserConfig.getInstance(currentAccount).clientUserId;
             AyuMessagesController ayuController = AyuMessagesController.getInstance();
             LongSparseArray<TLRPC.TL_message> messagesById = new LongSparseArray<>();
@@ -42,11 +87,11 @@ public abstract class AyuHistoryHook {
             List<DeletedMessageFull> deletedMessages;
 
             if (isChannelComment) {
-                deletedMessages = ayuController.getThreadMessages(clientUserId, dialogId, threadMessageId, startId, endId, limit);
+                deletedMessages = ayuController.getThreadMessages(clientUserId, dialogId, threadMessageId, resolvedStartId, resolvedEndId, limit);
             } else if (isTopic && topicId != 0) {
-                deletedMessages = ayuController.getTopicMessages(clientUserId, dialogId, topicId, startId, endId, limit);
+                deletedMessages = ayuController.getTopicMessages(clientUserId, dialogId, topicId, resolvedStartId, resolvedEndId, limit);
             } else {
-                deletedMessages = ayuController.getMessages(clientUserId, dialogId, startId, endId, limit);
+                deletedMessages = ayuController.getMessages(clientUserId, dialogId, resolvedStartId, resolvedEndId, limit);
             }
 
             if (deletedMessages.isEmpty()) {
@@ -200,21 +245,12 @@ public abstract class AyuHistoryHook {
     }
 
     private static int doHook_compareMessages(MessageObject a, MessageObject b) {
-        int aId = a.getId();
-        int bId = b.getId();
         int aDate = a.messageOwner.date;
         int bDate = b.messageOwner.date;
-        if (aId > 0 && bId > 0) {
-            return Integer.compare(bId, aId);
-        } else if (aId >= 0 || bId >= 0) {
+        if (aDate != bDate) {
             return Integer.compare(bDate, aDate);
-        } else {
-            if (aDate != bDate) {
-                return Integer.compare(bDate, aDate);
-            } else {
-                return Integer.compare(aId, bId);
-            }
         }
+        return Integer.compare(b.getId(), a.getId());
     }
 
     private static TLRPC.TL_message map(DeletedMessageFull deletedMessageFull, int accountId) {

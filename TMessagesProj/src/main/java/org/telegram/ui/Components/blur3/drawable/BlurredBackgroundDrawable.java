@@ -397,13 +397,15 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
                     top.nkbe.niagram.helpers.GlassConfigHelper.scaleRimColor(strokeColorTop, rimScale),
                     top.nkbe.niagram.helpers.GlassConfigHelper.scaleRimWidth(boundProps.strokeWidthBottom, rimScale),
                     top.nkbe.niagram.helpers.GlassConfigHelper.scaleRimColor(strokeColorBottom, rimScale),
-                    outlineWidth, outlineColor)
+                    top.nkbe.niagram.helpers.GlassConfigHelper.scaleRimWidth(outlineWidth, rimScale),
+                    top.nkbe.niagram.helpers.GlassConfigHelper.scaleRimColor(outlineColor, rimScale))
                 : GlassRim.of(lightAngle,
                     top.nkbe.niagram.helpers.GlassConfigHelper.scaleRimWidth(boundProps.strokeWidthTop, rimScale),
                     top.nkbe.niagram.helpers.GlassConfigHelper.scaleRimColor(strokeColorTop, rimScale),
                     top.nkbe.niagram.helpers.GlassConfigHelper.scaleRimWidth(boundProps.strokeWidthBottom, rimScale),
                     top.nkbe.niagram.helpers.GlassConfigHelper.scaleRimColor(strokeColorBottom, rimScale),
-                    outlineWidth, outlineColor);
+                    top.nkbe.niagram.helpers.GlassConfigHelper.scaleRimWidth(outlineWidth, rimScale),
+                    top.nkbe.niagram.helpers.GlassConfigHelper.scaleRimColor(outlineColor, rimScale));
         }
         return rimFromColors;
     }
